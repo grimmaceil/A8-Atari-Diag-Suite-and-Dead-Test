@@ -181,11 +181,7 @@ noskip
 	.endif
 	.endif
 
-	.ifdef NOCRUMB		; testing: yellow, or the RAM test's crumb (it
-	lda #C_YELLOW		; goes on here: defs.asm's CRUMB)
-	.else
-	lda #CRUMB_RAM
-	.endif
+	lda #C_WORK
 	sta COLBK
 	lda DISPOK
 	beq rl_go

@@ -120,8 +120,8 @@ dc_cp	lda dl_src,x
 	sta ATRACT			; the shadows, so the OS's VBI keeps the
 	sta IRQEN			; screen as it is while the piece loads
 	.ifdef DLBOOT			; (SIOV turns on the serial IRQs it needs)
-	sta SDMCTL			; the boot: no screen, a yellow border
-	lda #C_YELLOW
+	sta SDMCTL			; the boot: no screen, the working border
+	lda #C_WORK
 	sta COLOR4
 	.else
 	sta DLPTR
@@ -150,7 +150,7 @@ dc_ns	sta SDMCTL
 	sta COLOR1
 	lda #C_TEXTBG
 	sta COLOR2
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLOR4
 	.ifndef NOPBCHK
 	lda PORTB		; XL/XE: the OS in (SIOV), BASIC out, main RAM:
@@ -252,7 +252,7 @@ dl_ag				; (ruling T7-1: a disk error is never a dead end)
 	.endif
 	lda #AUD_OFF
 	sta AUDC1
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLOR4
 	jmp DLDR+[dl_new-dl_src]
 

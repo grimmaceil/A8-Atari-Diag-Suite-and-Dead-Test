@@ -104,10 +104,9 @@ CODECOLS = ('meaning', 'shape', 'status', 'part', 'phrase', 'screen', 'serial', 
 MAXPOS = 31                     # the dead test's tune positions: Y bits 1-5 (skind.asm's
                                 # skind; position 31 is the one past a 30-long code's end)
 # The status colours ([colours]' names): the steady border says how it went
-# (G14: red, green and yellow; purple, waiting for an answer; orange, the
-# friendly warning). No part's crumb is one of them (the flow-first plan's
+# (G14: red, green and yellow; orange, the dead test's friendly warning). No part's crumb is one of them (the flow-first plan's
 # Task 3: crumbrule), so a crumb never reads as a result.
-STATUS = ('green', 'yellow', 'red', 'orange', 'purple')
+STATUS = ('green', 'yellow', 'red', 'orange')
 
 # The tables' layout: (the code's name for the kind, the element or tune,
 # the assembler condition it is under). A tune takes a kind a note.

@@ -26,8 +26,8 @@
 ; or by the dead test's finding (ruling T2b-2: every group INSTAT drops is
 ; told), or fire held (no group's since ruling FR-2, 2026-12-21: named in
 ; INOK's bit 6, never a console key dropped for it), the friendly warning
-; plays: three "pew" shots with the whole screen bright
-; orange (signals.txt row 9; the dead test's pw_go is the same sound), its
+; plays: three "pew" shots, the border as it is
+; (signals.txt row 9; the dead test's pw_go is the same sound), its
 ; step in MTMP. Read: SKSTAT bit 2
 ; (a key), CONSOL bits 0-2 (START, SELECT, OPTION), TRIG0 and TRIG1 (fire),
 ; PORTA (bits 0-3 stick 1, 4-7 stick 2, any direction).
@@ -83,9 +83,7 @@ ib_w
 	.endif
 	lda #16			; the warning's shots, their step (scan
 	sta MTMP		; lines) 16, 12, then 8
-iw_sh	lda #SG_ORANGE
-	sta COLBK
-	lda #$AA		; (a pure tone, volume 10)
+iw_sh	lda #$AA		; (a pure tone, volume 10)
 	ldy #$10		; (the first pitch, 1.9 kHz)
 iw_gp	sta AUDC1
 iw_sw	sty AUDF1		; (in the gap too: silent)
@@ -96,8 +94,7 @@ iw_w	sta WSYNC
 	iny
 	beq iw_nx		; Y round to 0: the shot and its gap done
 	bpl iw_sw		; below $80: the beep
-	lda #AUD_OFF		; $80-$FF: the gap, quiet, and near black
-	sta COLBK
+	lda #AUD_OFF		; $80-$FF: the gap, quiet
 	bmi iw_gp
 iw_nx	lda MTMP
 	sec

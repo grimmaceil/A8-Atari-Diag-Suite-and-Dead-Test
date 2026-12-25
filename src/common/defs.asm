@@ -16,19 +16,18 @@ ret
 .endm
 
 ; WAITMS ms: busy-wait about that many milliseconds. Clobbers A/X/Y.
-; delay counts X + 256*(Y-1) scanlines, so Y is the scanline count
-; rounded up to whole pages.
+; delay counts X + 256*Y scan lines, two at a time.
 .macro WAITMS
-	ldx #<[:1*157/10]
-	ldy #>[:1*157/10+255]
+	ldx #<[:1*157/20*2]
+	ldy #>[:1*157/20*2]
 	NCALL RET2, delay
 .endm
 
 ; WAITLN lines: busy-wait that many scan lines (a quiet the signals file
-; gives: build/signals.asm's SG_SU_* counts). Clobbers A/X/Y.
+; gives: build/signals.asm's SG_SU_* counts, even). Clobbers A/X/Y.
 .macro WAITLN
 	ldx #<[:1]
-	ldy #>[:1+255]
+	ldy #>[:1]
 	NCALL RET2, delay
 .endm
 
@@ -60,19 +59,29 @@ C_GFLASH = C_GREEN+4
 ; image sees the flags (NOTICE), not only the part with the table.
 	icl '../../build/signals.asm'
 
-; CRUMB PART: the border in PART's crumb (build/signals.asm's CRUMB_<PART>,
-; from signals.txt's part rows) as a test of that part starts (the
-; flow-first plan's Task 3; Mike: "change the screen color for each test
-; then if it gets stuck we know where"), so a machine that stops in it
-; shows where; the result's status colour takes the border back. The
-; suite's: the RAM test (tape1's ramtest, stage 2's entry), test 1's reads
-; (t_rom.asm), the cartridge's chip probes (chipchk.asm). Not where the
-; image has no room (NOCRUMB: build.py's crumb_report prints which), which
-; keeps v0.16's yellow "testing" there.
-.macro CRUMB
-	.ifndef NOCRUMB
-	lda #CRUMB_:1
-	sta COLBK
+; ROWCOL: each text row's background, 0-23, then a 0 for what is below them (ANTIC has one colour
+; for all text: COLPF2). scr_on clears it, board.asm writes it. In low RAM, the OS's printer
+; buffer (PRNBUF), which nothing here uses.
+ROWCOL	= $03C4
+; PAINT: one scan line on, and COLPF2 is that line's row's. Every wait runs it (delay, vsync,
+; waitrel), so the CPU does what a display list interrupt would, with no NMI to trust. After WSYNC
+; the CPU goes on at cycle 105 and VCOUNT steps at 111: the read is at 112, the write at 13 of the
+; new line (its first character at 24), also on a row's first line, which leaves the CPU about
+; 10 cycles more. Uses A; Y = VCOUNT/4, C its bit 1. Above the rows it reads other bytes: blank lines.
+; NOROWS (the long memory test, which has no line of the board): the scan line alone.
+.macro PAINT
+	sta WSYNC
+	.ifndef NOROWS
+	nop
+	nop
+	.endif
+	lda VCOUNT
+	lsr
+	lsr
+	tay
+	.ifndef NOROWS
+	lda ROWCOL-4,y		; (row 0 is line 32, VCOUNT 16)
+	sta COLPF2
 	.endif
 .endm
 

@@ -82,12 +82,12 @@ fails it as stuck.
 
 **Let go of a key once it has acted.** After a press is taken the
 diagnostic waits for the key, console key or stick to be let go before it
-shows the next screen. It waits about eight seconds at most (five with
-the screen off; since v0.16.29; before, for ever, so a key
+shows the next screen. It waits about eight seconds at most (under six
+with the screen off; since v0.16.29; before, for ever, so a key
 that stuck, or a chip that died, in the middle of a run stopped
 everything). An input still down then is taken for stuck: you get the
-same friendly warning as at the start (the screen orange, three "pew"
-beeps), and only what is down is ignored from then on (the keyboard; the
+same friendly warning as at the start (three "pew" beeps, the border
+unchanged), and only what is down is ignored from then on (the keyboard; the
 console keys; the stick in that port), the other ways still answer, and
 the RAM test's row 21 names it (`HELD: KEY`, `HELD: SELECT`, `HELD: STK1`)
 the next time that screen shows. The tests of those inputs (2, 3 and 4)
@@ -168,7 +168,7 @@ It plays its code three times, about half a minute, then goes on (its row
 22 says so), so a machine left alone runs on to the ROM test. SPACE,
 START or right goes on at once; T, SELECT, down, F, OPTION or up stops
 the count, and then it waits. Every question
-waits too, with a purple border, and a test that asks about a sound keeps
+waits too, the border blue, and a test that asks about a sound keeps
 playing it until you answer.
 
 **A key counts only when its chip answers** (every format: the
@@ -326,8 +326,8 @@ Switch on with it in:
    round, until you press SPACE, START or a stick's right (a round is about 20 s,
    21 s on an XL/XE); on a fault it says what is wrong, round after
    round too.
-2. The RAM test starts (green border and a chirp, then darkest red, the
-   RAM's crumb, while it tests: see [The crumbs](#the-crumbs)) and ends
+2. The RAM test starts (green border and a chirp, then blue while it
+   tests) and ends
    on the RAM summary, which plays its code three times
    and then goes on by itself, as on the boot disk. Just before the
    summary it checks ANTIC, GTIA, POKEY and the PIA again, as the dead
@@ -1682,9 +1682,9 @@ A key, a console key or a joystick switch that sticks reads as a press that
 never ends (a joystick switch connects its line to ground, so a pinched
 cable or a bad port pin does the same). Nobody holds one while the machine
 starts, so each program looks for one held then, and warns in the same
-friendly way: three short "pew" beeps, like a toy ray gun, each with the
-whole screen flashing bright orange, a little quicker each time. Never red,
-never the fault buzz: it is a warning, not a fault.
+friendly way: three short "pew" beeps, like a toy ray gun, each a little
+quicker (in the dead test each with the whole screen flashing bright
+orange). Never red, never the fault buzz: it is a warning, not a fault.
 
 The 8 Mbit cartridge's dead test does it at each round's start: a key,
 START, SELECT, OPTION, a fire button or a stick (each port by itself), each only when its chip answers (not with
@@ -1701,7 +1701,7 @@ each only when its chip answers. It first waits, up to two seconds, for
 every input to be let go (the key that left the dead test may still be
 down), then looks 32 times in an eighth of a second, and an input down at
 any of those looks is held: the same three pews
-and orange flashes, the RAM test's row 21 says `HELD:` and which (`HELD:
+(no flash), the RAM test's row 21 says `HELD:` and which (`HELD:
 START`, `HELD: KEY`, ...), and that key, or its group (the keyboard; the
 console keys; the stick in that port), is ignored for the rest of
 the run, so it never holds up a screen. A fire button held is warned of
@@ -1728,11 +1728,11 @@ test at the start of every tape and disk: each of the three chips is
 asked first (POKEY for the keyboard, GTIA for the console keys and fire,
 the PIA for the sticks; the sound, hello and controls tapes, which have
 no RAM test screen to name it on, don't look at fire), then every input is looked at, each stick by
-itself: the same pews and orange
-flashes, `HELD:` on the RAM test's row 21 where there is one (the 16k and
+itself: the same pews (no
+flash), `HELD:` on the RAM test's row 21 where there is one (the 16k and
 32k+ RAM tapes, the boot disk), and the held key or group
 ignored for the rest of the program. A key held while a tape loads is
-let go by then. An 8k tape in two parts (every one but the sound tape)
+let go by then. An 8k tape, in two parts,
 does it twice: its first part before it loads the second (`HELD:` on its
 `PART 1` screen), and the second as it starts, so a key or stick that got
 stuck while it loaded is dropped too. The 8k RAM tape does it again at
@@ -1839,11 +1839,11 @@ unreadable or the screen is switched off:
 |---|---|---|---|
 | ![](img/color-green.png) | green | `#009B58` | alive (just after loading); everything passed |
 | ![](img/color-green-flash.png) | bright green flash | `#4CE5AB` | a pass: the charge, then, 2 s later, one short high beep and flash per RAM bank or test that passed (in fours), again every 5 s |
-| ![](img/color-yellow.png) | yellow | `#F0C55A` | testing (a test that paints its part's crumb shows that instead: see [The crumbs](#the-crumbs)). If it stays yellow and silent, the machine hung in that test. Memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (S, SELECT or left), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
+| ![](img/color-blue.png) | blue | `#0036AE` | at work: loading, testing, or waiting for your answer to a question. If it stays blue and silent, the machine hung in that test |
+| ![](img/color-yellow.png) | yellow | `#F0C55A` | memory test: an intermittent fault has been seen. At the end, with the notice (long, short, long, at one pitch): nothing failed, but not every test ran (or a cartridge hid some RAM). The same at test 1's result on the boot disk, the cartridge and the 32k+ tape when the RAM wasn't tested or had a fault (see [Only on RAM that passed](#only-on-ram-that-passed)), on the cartridge when its count of its banks was skipped (S, SELECT or left), there and at the end, and when the PIA didn't switch a ROM in (see [When the PIA doesn't switch](#when-the-pia-doesnt-switch)). `diag-8k-memtest` on an XL/XE: use `diag-16k-memtest` |
 | ![](img/color-red.png) | red | `#891104` | a fault; the beep code follows |
 | ![](img/color-red-flash.png) | bright red flash | `#D15D57` | a fault beep (see the beep code below) |
-| ![](img/color-purple.png) | purple | `#AD3C9F` | waiting for you: a question to answer |
-| ![](img/color-orange.png) | bright orange flash | `#C06A22` | at switch-on (the 8 Mbit dead test: at each round's start), with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down)) |
+| ![](img/color-orange.png) | bright orange flash | `#C06A22` | the 8 Mbit dead test, at each round's start, with a "pew" beep: a key, button or joystick held down (see [A key or button held down](#a-key-or-button-held-down)) |
 | ![](img/color-white.png) | white flash | `#F2EAF7` | with a sound like typing: a cartridge in the way, the RAM under it untested (see [A cartridge in the way](#a-cartridge-in-the-way)) |
 | ![](img/color-black.png) | black | `#000000` | the short gap between two flashes, and the moment after you answer a question |
 | ![](img/color-text.png) | light grey on black | `#CBC3D0` | the text screens |
@@ -1863,22 +1863,20 @@ stops, the border's colour says where.** When the result shows, its colour
 (green, yellow, red, orange) or the code's flashes take the border back;
 no crumb is ever one of those. The dead test on the 8 Mbit cartridge does
 this for every test, every round (see **The border while it tests** in
-[The dead test](#the-dead-test)); the suite does it for its RAM test,
-test 1 and the cartridge's chip probes after its RAM test, wherever the
-program has room (the boot disk's test 1 too since
-v0.16.29). The standalone dead test has none: its border stays black
+[The dead test](#the-dead-test)). The full tests have one working colour
+instead, blue: the screen says which test it is. The standalone dead test has none: its border stays black
 while it tests.
 
 <!-- signals: parts -->
 
 | Part | Its colour | Its crumb: the border while its test runs | The tests that paint it |
 |---|---|---|---|
-| RAM | red `$38` `#D15D57` (its codes) | darkest red `$30` `#290000` | the RAM test: the dead test's, every round, and the suite's |
-| OS ROM | white `$0E` `#F2EAF7` | dark grey `$04` `#353336` | the dead test's OS reads (with no RAM: its machine test and each region's line); test 1 (the ROM test) |
-| PIA | cyan `$AC` `#5DD8FF` | dark cyan `$A4` `#004875` | the dead test's PIA check (with no RAM: its line); the cartridge's chip probes after its RAM test |
-| POKEY | pink `$4A` `#FD7FB6` | dark pink `$44` `#8B0A43` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and a fault's words (from each phrase's start; a pass's words keep the border green); the cartridge's chip probes |
-| ANTIC | blue `$86` `#3E5CD7` | dark blue `$84` `#0036AE` | the dead test's ANTIC check (with no RAM: its line); the cartridge's chip probes |
-| GTIA | violet `$68` `#B060DF` | dark violet `$64` `#67219A` | the dead test's GTIA check (with no RAM: its line); the cartridge's chip probes |
+| RAM | red `$38` `#D15D57` (its codes) | darkest red `$30` `#290000` | the RAM test: the dead test's, every round |
+| OS ROM | white `$0E` `#F2EAF7` | dark grey `$04` `#353336` | the dead test's OS reads (with no RAM: its machine test and each region's line) |
+| PIA | cyan `$AC` `#5DD8FF` | dark cyan `$A4` `#004875` | the dead test's PIA check (with no RAM: its line) |
+| POKEY | pink `$4A` `#FD7FB6` | dark pink `$44` `#8B0A43` | the dead test's POKEY check (with no RAM: its line), its probes before each round's sounds, and a fault's words (from each phrase's start; a pass's words keep the border green) |
+| ANTIC | blue `$86` `#3E5CD7` | dark blue `$84` `#0036AE` | the dead test's ANTIC check (with no RAM: its line) |
+| GTIA | violet `$68` `#B060DF` | dark violet `$64` `#67219A` | the dead test's GTIA check (with no RAM: its line) |
 
 <!-- /signals: parts -->
 
@@ -1886,8 +1884,8 @@ You never need colour to read a result: a result's colour comes with a
 sound, and on a working screen with text as well. Each flash comes with
 its sound (green and red a beep, white a click, orange a pew), steady
 red comes with the doom, steady green with the charge, and steady yellow at a
-result comes with the notice. Silent are: yellow while a test runs, the
-crumbs, purple (unless the question is about a sound), black, and the
+result comes with the notice. Silent are: blue (unless a question is
+about a sound), the crumbs, black, and the
 dead test's row colours (each row says its result in words). From the ROM
 test on, with the picture confirmed, a code plays with the border
 steady: the sound, no flash, until **F, OPTION** or a stick's up
@@ -2715,7 +2713,7 @@ plays a tone over and over until you answer.
    console keys are what it tests, so none of them does either).
 2. The keys seen so far, in inverse.
 3. The question about the speaker: Y, START or right = yes, N, SELECT or
-   down = no. The border is purple while it waits.
+   down = no. The border stays blue while it waits.
 
 With GTIA's console port out the test doesn't run (every format):
 `TEST 3 NOT TESTED (GTIA)`. SPACE goes on only while POKEY's keyboard
@@ -3075,8 +3073,7 @@ blaming a chip.
   - no green chirp after loading: the RAM it loaded into is bad
   - the doom, one long beep, then the closer, with no picture: it
     didn't load into RAM correctly
-  - a crash or a hang (the border stays yellow, or the crumb of the test
-    it was in: see [The crumbs](#the-crumbs), and silent) partway through
+  - a crash or a hang (the border stays blue, and silent) partway through
 - **Red border and the low tone on and off, right after loading:** not a
   fault. The tape needs more RAM than the machine has; use a smaller set.
   From the long memory test (`diag-16k-memtest`, or line 9 of the
@@ -3210,7 +3207,7 @@ each disk in the set loads once and runs only its own test, as a tape
 does, so a keyboard or joystick can still be tested when something else
 is failing.
 
-Like the tapes, every disk but the sound disk loads in two parts (a
+Like the tapes, every disk loads in two parts (a
 `PART 1` screen first, then `LOADING...`), a few seconds in all: the
 second part is on the same disk and loads by itself.
 
@@ -3261,8 +3258,7 @@ question.
 
 **Use the biggest set your machine has the RAM for**, in this order:
 - **8K or more**, the 8k set: `diag-8k-01-ram` to `diag-8k-06-video`, six
-  small tapes of about 3 minutes each (the sound tape 2), each but the
-  sound tape in two parts that load one after the other by themselves;
+  small tapes of about 3 minutes each, in two parts that load one after the other by themselves;
   memory test `diag-8k-memtest` (400/800).
 - **16K or more**, the 16k set: `diag-16k-01-ram`, `diag-16k-02-system`
   (and `diag-16k-03-hello`, the sound test with the sampled "hello"),
@@ -3303,7 +3299,7 @@ All the tapes:
 | `diag-8k-02-rom` | 8K | 3 min (two parts) | test 1, the ROMs |
 | `diag-8k-03-input` | 8K | 3 min (two parts) | tests 2 and 3, the keyboard and the console keys |
 | `diag-8k-04-ports` | 8K | 3 min (two parts) | tests 4 and 5, the joysticks and the paddles |
-| `diag-8k-05-sound` | 8K | 2 min | test 6, the sound (POKEY) |
+| `diag-8k-05-sound` | 8K | 3 min (two parts) | test 6, the sound (POKEY) |
 | `diag-8k-06-video` | 8K | 3 min (two parts) | test 7, the video (GTIA/ANTIC), both pages |
 | `diag-8k-memtest` | 8K | 3 min (two parts) | the memory test, until you stop it (a 400/800's RAM; on an XL/XE it stops at once: use `diag-16k-memtest`) |
 | `diag-16k-01-ram` | 16K | 2.5 min | the whole RAM test in one load: all the RAM, the tape's own, under an XL/XE's OS, and a 130XE's extra RAM |
@@ -3314,8 +3310,8 @@ All the tapes:
 | `diag-controls` | 16K | 2 min | tests 2, 4 and 5 only: keyboard, joysticks, paddles |
 | `diag-bascrc` | BASIC in | about 1 min | BASCRC, the BASIC check, as a listing for `ENTER "C:"` (see [BASCRC](#bascrc-the-basic-check-on-its-own)) |
 
-**The 8k tapes are in two parts** (all but `diag-8k-05-sound`; since
-v0.16.29). 8K of RAM doesn't hold a tape's test together with
+**The 8k tapes are in two parts** (since v0.16.29; the sound tape after
+v0.16.30). 8K of RAM doesn't hold a tape's test together with
 the check of the keys at its start and the three ways of answering, so
 the tape's first part is only the start: the green chirp, low RAM, the
 check of the keys (`HELD:` if one is down), and a screen with the tape's
@@ -3405,8 +3401,7 @@ SPACE/START/→=AGAIN` (after up to 35 seconds of waiting): play the tape's
 with 16K or more, `diag-8k-01-ram` has a **third part**: its RAM test runs
 for a while before you go on to it, and by then AspeQt has played past
 it. When the same message comes, play `diag-8k-01-ram-part3.cas` and
-press SPACE or START: it tries again. The other tapes (the sound tape,
-the 16k set, the 32k+ tape, `diag-controls`) are a single part.
+press SPACE or START: it tries again. The other tapes (the 16k set, the 32k+ tape, `diag-controls`) are a single part.
 
 #### From a real cassette recorder
 

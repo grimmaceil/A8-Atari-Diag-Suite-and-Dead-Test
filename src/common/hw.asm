@@ -57,7 +57,7 @@ NMIEN	= $D40E
 C_GREEN	= $C8
 C_YELLOW = $1C
 C_RED	= $34
-C_PURPLE = $56		; last chance on the video check
+C_WORK	= $84			; the suite at work: its one working border
 C_BLACK	= $00
 C_WHITE	= $0E		; a cartridge in the way (report.asm's typing)
 

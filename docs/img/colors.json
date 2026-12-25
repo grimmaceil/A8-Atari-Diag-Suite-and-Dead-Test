@@ -18,10 +18,16 @@
   "meaning": "a fault beep: long = where, short = which bit or item"
  },
  {
+  "name": "blue",
+  "atari": "$84",
+  "rgb": "#0036AE",
+  "meaning": "at work: testing (a hang shows blue), a question waiting"
+ },
+ {
   "name": "yellow",
   "atari": "$1C",
   "rgb": "#F0C55A",
-  "meaning": "testing (a hang shows yellow); memory test: an intermittent fault seen"
+  "meaning": "not every test ran; memory test: an intermittent fault seen"
  },
  {
   "name": "red",
@@ -30,16 +36,10 @@
   "meaning": "a fault: the beep code follows"
  },
  {
-  "name": "purple",
-  "atari": "$56",
-  "rgb": "#AD3C9F",
-  "meaning": "waiting for you: a question"
- },
- {
   "name": "orange",
   "atari": "$28",
   "rgb": "#C06A22",
-  "meaning": "a stuck joystick at switch-on, with a \"pew\" beep"
+  "meaning": "the dead test: a stuck joystick, with a \"pew\" beep"
  },
  {
   "name": "white",

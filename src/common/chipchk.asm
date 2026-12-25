@@ -51,10 +51,7 @@
 ; AUDCTL go back as the suite has them ($40, the keyboard latch for S,
 ; boot.asm; 0, the tones' 64 kHz clock): P_TIMER leaves IRQEN 0, P_POKEY1 1.
 ; Uses A, X, Y and CK*: zero page the suite's library leaves alone
-; (undercart.asm, before the RAM test, uses $8A-$8B too). Each probe paints
-; the border with its part's crumb as it starts (defs.asm's CRUMB: the
-; flow-first plan's Task 3), so a machine that stops in one shows which;
-; the RAM summary's status takes the border back.
+; (undercart.asm, before the RAM test, uses $8A-$8B too).
 GRAFP0	= $D00D			; player 0, written directly (no P/M DMA)
 HITCLR	= $D01E			; clears the collision registers
 P0PF	= $D004			; player 0's playfield collisions
@@ -71,8 +68,7 @@ CKCNT	= CKRND			; ANTIC's reads of 131 or 156 above the top (before
 	icl '../deadtest/probe.asm'	; (macros: P_POKEY0, P_TIMER, P_POKEY1,
 					; FRAMESX, P_PIAF)
 
-chipchk	CRUMB ANTIC
-	lda #0
+chipchk	lda #0
 	sta CKBAD
 	sta CKTRY
 ck_try	inc CKTRY		; ANTIC: VCOUNT's top and its wraps
@@ -130,8 +126,7 @@ ck_vb	lda CKTRY		; again, up to three times
 				; menu, the tests in order, test 7 NOT TESTED
 				; (NO PICTURE)
 
-ck_g	CRUMB GTIA
-	lda DISPOK		; GTIA: the picture up (the RAM test's screen,
+ck_g	lda DISPOK		; GTIA: the picture up (the RAM test's screen,
 	beq ck_p		; stage 2's scr_on: its text under player 0)
 	lda CKBAD		; and ANTIC good (its only bit so far)
 	bne ck_p
@@ -195,8 +190,7 @@ ck_gn	lda INOK
 	lda #4			; so: dprereq, the three-ways plan's ruling T2c-1),
 	ora CKBAD		; so its port's failure is GTIA's verdict: BAD (its
 	sta CKBAD		; code, the menu's DEAD TEST  GTIA BAD)
-ck_pc	CRUMB POKEY
-	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
+ck_pc	P_POKEY0 ck_pb		; POKEY: the probes, then RANDOM and timer 1
 	P_TIMER ck_pb
 	P_POKEY1 ck_pk, CKRND
 ck_pb	lda CKBAD
@@ -218,7 +212,6 @@ ck_pq	lda #$40		; IRQEN and AUDCTL as the suite has them
 ; let go after the boot's probe, with PBCTL's $3C in force (A1 at 0: a
 ; write meant for PBCTL lands in port B's latch), meets its reads first
 ; (port A and port B there, not $3C): nothing written.
-	CRUMB PIA
 	jsr piachk
 	bcc ck_x
 	lda CKBAD

@@ -173,40 +173,55 @@ tt_gap	SG_TT_GAP
 	.endif
 
 ; ---------------------------------------------------------------------------
-; delay: X + 256*(Y-1) scanlines, timed by WSYNC. While SPKMASK=$08 it also
-; drives the console speaker at ~980 Hz, so a beep is still heard if POKEY is
-; dead. (The OS keyclick drives CONSOL the same way.) It also notes START
-; held down (SLATCH), so a short tap during a tone isn't lost: hold and
-; rpkey take it as a press. INOKS (ruling T3-1): every 256 lines (16 ms,
-; about 2 lines longer each: 0.8%) rdfn's console keys and sticks (no key:
-; their bits are every prompt's) into SLATCH, once low RAM passed (rdfn
-; needs the stack), so a tap inside a code's long notes and its gaps is
-; taken as START's always was; a key's tap POKEY latches (IRQST), read
-; with the prompt's own keys at its next look (rdfn). Returns via RET2.
-delay
-dl_lp	sta WSYNC
-	txa
-	and #7
+; delay: X + 256*Y scan lines, X even, two a turn. The second is always even, as a row's first is,
+; so PAINT there gives every row its colour, and all the rest is done on the odd one: a row's first
+; line leaves the CPU too little. While SPKMASK=$08 it drives the console speaker at ~980 Hz, a flip
+; each 8 lines, so a beep is still heard if POKEY is dead. (The OS keyclick drives CONSOL the same
+; way.) INOKS (ruling T3-1): once a frame, below the rows (VCOUNT 112), rdfn's console keys and
+; sticks (no key: their bits are every prompt's) into SLATCH, once low RAM passed (rdfn needs the
+; stack), so a tap inside a code's long notes and its gaps is taken: hold and rpkey take it as a
+; press; it costs 2 lines a frame (0.8%). A key's tap POKEY latches (IRQST), read with the prompt's
+; own keys at its next look (rdfn). Before low RAM passes: BSS alone, and what ROWCOL then holds
+; colours nothing (no screen yet). Returns via RET2.
+delay	sty PCY			; (putc's: none prints here)
+dl_al
+	.ifndef NOROWS
+	sta WSYNC		; onto an odd line: VCOUNT, at cycle 108 and 116, steps
+	ldy VCOUNT		; between them only into an even one
+	nop
+	nop
+	cpy VCOUNT
+	bne dl_al
+	.endif
+dl_nk	txa
+	bne dl_lp
+	dec PCY
+	bmi dl_x
+dl_lp	and #7			; (A = X)
 	bne dl_nt
-dl_ns	lda SPKPH
+	lda SPKPH
 	eor SPKMASK
 	sta SPKPH
 	sta CONSOL
-dl_nt	dex
-	bne dl_lp
+dl_nt	PAINT
+	sta WSYNC
+	dex
+	dex
+	bcs dl_nk		; (Y, C: PAINT's)
+	cpy #112/4
+	bne dl_nk
 	lda STACKOK
 	beq dl_nk
-	tya
+	txa
 	pha
-	jsr rdfn		; (X 0: KD_NONE, and kept)
+	ldx #KD_NONE
+	jsr rdfn
 	ora SLATCH
 	sta SLATCH
 	pla
-	tay
-dl_nk
-	dey
-	bne dl_lp
-	jmp (RET2)
+	tax
+	jmp dl_al
+dl_x	jmp (RET2)
 
 ; tone: flash and beep tone X of the table, then its pause, black and
 ; silent (200 ms; the charge's notes run on); the notice's kinds (from
@@ -845,8 +860,8 @@ ce_q	lda QUIET
 
 ; typing: a cartridge in the way: nine clicks of noise, the border white on
 ; each, the gaps between them uneven, like keys being typed. About 0.8 s,
-; and unlike every other signal (red a fault, green a pass, yellow testing,
-; orange and "pew" a stuck joystick). Each click on the console speaker
+; and unlike every other signal (red a fault, green a pass, blue testing,
+; "pew" a stuck joystick). Each click on the console speaker
 ; too (G7, the design's row 8; the signals' Task 16b): its bit X's bit 3
 ; inverted, flipped every 8 lines (about 980 Hz, as the OS's keyclick),
 ; $08 (at rest) on the click's first and last lines; CONSOL's key bits
@@ -1118,9 +1133,9 @@ rf_k3	.byte $FF, $3E, $FF, $FF, $16
 ; Never for ever (ruling T9b-1, 2026-12-21, and FW-1 on it: 8 s, not the
 ; start test's 2: a person rarely holds a button that long once it has
 ; acted, a stuck one is still caught): WR_N x 256 looks, counted in SLATCH
-; and AUTON (both 0 at the end anyway; each look rdfn and this loop, about
-; 175 cycles: 5.2 s with the screen off or no ANTIC, 8 s under a text
-; screen's DMA; nothing but the CPU asked: no WSYNC, no frame clock). What
+; and AUTON (both 0 at the end anyway; each look PAINT, rdfn and this loop,
+; 2 lines with the screen off, 5.6 s, 2.8 under a text screen's DMA, 8 s;
+; no frame clock asked, and with no ANTIC WSYNC holds nothing). What
 ; is still down then is stuck, or its chip went after the boot's probe:
 ; only its group is read no more, named for the RAM test's row 21, with
 ; the friendly warning: wrdrop.asm, in the cartridge's system banks'
@@ -1157,8 +1172,16 @@ WRLOWU	= 1
 	.elseif .not .def ROM	; (a one-part tape, a long test: the start test is
 WRSAMP	= 1			; in the image, inset.asm: its sample again)
 	.endif
+	.ifndef NOROWS
+WR_N	= 173
+pnt	PAINT			; (vsync's too)
+	rts
+waitrel	jsr pnt
+	.else			; (no PAINT: about 175 cycles a look)
 WR_N	= 208
-waitrel	ldx #KD_NONE
+waitrel
+	.endif
+	ldx #KD_NONE
 	jsr rdfn
 	ora JPREV
 	bne wr_dn

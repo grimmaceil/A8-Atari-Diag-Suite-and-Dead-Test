@@ -162,6 +162,9 @@ PIA = {'PIACHK': 1}
 # signals.txt's images column, rows 1 and 12, says so). The typing's
 # clicks and the too-little-RAM tone on the speaker fit every image that
 # has them.
+# NOROWS: a program that shows no coloured line of the board has none of the
+# code for it (defs.asm's PAINT, about 50 bytes): the long memory test
+# (tape2), and with no room for it the boot disk's RAM8 and VIDEO.
 # NOPBCHK (the flow-first plan's Task 7): a boot disk piece with no room
 # for its loader's port B check (dload.asm's dchain: PORTB $FF only where
 # PORTB and PBCTL read differently, so A1 lost can't put the $FF in PBCTL,
@@ -180,7 +183,7 @@ TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (FOUND: mai
                NONOTE=1)),
          ('system', 'diag-8k-04-ports', ['main.asm'],
           dict(P2, **S8, **PIA, TAPENO=4, WANT_JOY=1, WANT_PAD=1)),
-         ('system', 'diag-8k-05-sound', ['main.asm'], dict(S8, **PIA, TAPENO=5, WANT_POK=1)),
+         ('system', 'diag-8k-05-sound', ['main.asm'], dict(P2, **S8, **PIA, TAPENO=5, WANT_POK=1)),
          ('system', 'diag-8k-06-video', ['main.asm'],     # (as before: no PIACHK)
           dict(P2, **S8, TAPENO=6, WANT_GTIA=1)),
          ('one16', 'diag-16k-01-ram', [], dict(N16, **PIA)),
@@ -340,6 +343,8 @@ def rowproof():
     runs['board-ALL'] = {'BOARD': 1} | {f'IN_{k}': 1 for k in screens}
     for name, d in runs.items():
         mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / name, d)
+    for k in screens:                      # (and the suite's printer over it: op-suite-text, op-suite-rows)
+        mads('common', 'boardproof.asm', BUILD / 'rowproof' / f'suite-{k}', {f'IN_{k}': 1})
     print("the board's texts and tables (board.asm), bytes for each screen alone: " + ', '.join(
         f"{k} {(BUILD / 'rowproof' / f'board-{k}.bin').stat().st_size}" for k in screens))
 
@@ -1369,7 +1374,7 @@ def build_disk(fast, out=None):
         # bad load: no room, 17 bytes free), which loads SUM8, its summary (the results
         # screen, the RAM's code, the wait by the three ways, the hand-over to MENU; R8TOP:
         # RAM8's TSTART, for the summary's OWN RAM line)
-        mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1, V16CODES=1))
+        mads('tape1', 'main.asm', BUILD / 'disk-ram8', dict(f, DISK=1, NORAMK=1, V16CODES=1, NOROWS=1))   # (no room; no result is shown here)
         mads('tape1', 'main.asm', BUILD / 'disk-sum8',
              dict(f, DISK=1, SUM8=1, R8TOP=labels(BUILD / 'disk-ram8.lab')['TSTART']))
         return {'RAM8': BUILD / 'disk-ram8.bin', 'SUM8': BUILD / 'disk-sum8.bin',
@@ -1385,7 +1390,7 @@ def build_disk(fast, out=None):
                                                         # 1's result. So it has the room for
                                                         # what it lacked: its loader's low
                                                         # tone on the speaker and port B
-                                                        # check, test 1's crumb. NOXLREPL: no
+                                                        # check. NOXLREPL: no
                                                         # XL/XE replacements' names, as the
                                                         # RESULTS piece, which has no room
                                                         # for them: the same name numbers)
@@ -1399,7 +1404,9 @@ def build_disk(fast, out=None):
                                                         # 1's result, with the new codes)
                 'PORTS': system('PORTS', WANT_JOY=1, WANT_PAD=1),
                 'SOUND': system('SOUND', WANT_POK=1),
-                'VIDEO': system('VIDEO', WANT_GTIA=1),
+                'VIDEO': system('VIDEO', WANT_GTIA=1, NOROWS=1),
+                                                        # (NOROWS, defs.asm: 18 bytes short with
+                                                        # the rows' colours, and it shows none yet)
                 'HELLO': hello,
                 'MEM': build_bounce('disk-mem', dict(MEMDEFS, **PIA, CART=1, DISK=1, **f),
                                     '', img=True)[0]}
@@ -1511,12 +1518,12 @@ def build_diskset(fast):
     byte (a tape in parts: its later parts, build/'s; else mkatr.cas_image),
     so its title bar and its NEXT line name the disk to load next. The OS
     boots it from sector 1 as from tape:
-      - a tape in parts (TAPES' PART2: every 8K tape but the sound tape):
+      - a tape in parts (TAPES' PART2: every 8K tape):
         its start part built for the disk (part1's DSKLD: the block for low
         RAM reads sectors), then its later parts, sector after sector;
       - diag-8k-05-sound and diag-8k-memtest: a boot (src/disk/setboot.asm)
-        that picks by the RAM: under 16K the tape's program (the memory
-        test's: its start part, which loads the rest), 16K and up the sound
+        that picks by the RAM: under 16K the tape's (its start part,
+        which loads the rest), 16K and up the sound
         test with the sampled "hello" (HELLO16: the recording in the image)
         or diag-16k-memtest's.
     Also the 16k memtest's own disk, for disks/. Needs the tapes built.
@@ -1537,7 +1544,7 @@ def build_diskset(fast):
         out.append(BUILD / f'{n}.atr')
     build('system', 'dset-sound16', ['main.asm'],
           dict(f, **N16, **PIA, SETNO=0, TAPENO=5, WANT_POK=1, HELLO16=1, BIGSTAGE=1), '')
-    for n, small, big in (('diag-8k-05-sound', [tape('diag-8k-05-sound')], 'dset-sound16'),
+    for n, small, big in (('diag-8k-05-sound', parts('diag-8k-05-sound', mkatr.FIRST), 'dset-sound16'),
                           ('diag-8k-memtest', parts('diag-8k-memtest', mkatr.FIRST),
                            'diag-16k-memtest')):
         imgs = [small, [tape(big)]]
@@ -1848,40 +1855,6 @@ def speaker_report():
               for what, (new, old, *_, also) in have.items()))
 
 
-# The flow-first plan's Task 3: every image or piece with a suite test that
-# paints its part's crumb, by build/'s name (CODEIMGS': the cartridge's chip
-# probes are in its test 2 bank since BB1), and the label that marks it: the
-# RAM test (tape1/main.asm's ramtest, stage2.asm's entry2), test 1's reads
-# (t_rom.asm's tr_rd), the chip probes (chipchk.asm's chipchk)
-CRUMBIMGS = CODEIMGS
-CRUMBTESTS = {'RAMTEST': 'the RAM test', 'ENTRY2': 'the RAM test', 'TR_RD': 'test 1',
-              'CHIPCHK': 'the chip probes'}
-
-
-def crumb_report():
-    """The flow-first plan's Task 3, printed: the images and pieces whose
-    suite tests paint the border with their part's crumb as they start
-    (defs.asm's CRUMB: the RAM test RAM's, test 1's reads the OS's, the
-    cartridge's chip probes each chip's), and those given NOCRUMB
-    (build_disk: no room), which keep v0.16's yellow "testing" there (and
-    their disks in the disk set: the same programs). The 8 Mbit dead test
-    paints a crumb at every test's start; the 8K standalone none (no room:
-    main.asm)."""
-    have, none = [], []
-    for n, w in CRUMBIMGS.items():
-        what = []
-        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab', BUILD / f'{n}.sys.lab'):
-            if f.exists():
-                nocrumb = ' -d:NOCRUMB=' in open(f, encoding='latin-1').read(4096)
-                what += [(CRUMBTESTS[k], nocrumb) for k in CRUMBTESTS if k in labels(f)]
-        for t, nocrumb in dict.fromkeys(what):
-            (none if nocrumb else have).append(f'{w} ({t})')
-    print("the crumbs (a test paints the border with its part's crumb while it runs): the "
-          "8 Mbit dead test's tests; the suite's in " + ', '.join(have)
-          + " (and their disks in the disk set); not (no room, v0.16's yellow): "
-          + ', '.join(none + ['the 8K standalone dead test']))
-
-
 def signals_report():
     """The signals' alternates (src/common/signals.txt's [alternates]),
     printed: which this build takes (--signals v16, --signal NAME=v16),
@@ -2008,7 +1981,6 @@ def make(a):
     codes_report()
     speaker_report()
     pbchk_report()
-    crumb_report()
     signals_report()
     (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')
     if a.fast:                      # FAST builds skip test patterns: not for use,

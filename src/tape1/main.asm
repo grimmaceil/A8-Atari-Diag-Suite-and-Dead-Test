@@ -1,7 +1,7 @@
 ; A8 DIAG tape 1, stage 1: boot and RAM, abstract (beep/flash) reporting.
 ;
 ;   green + chirp       alive: the CPU is running the loaded code
-;   yellow              testing (a hang shows yellow)
+;   blue                testing (a hang shows blue)
 ;   red + beep code     fail; see report.asm for the code
 ;   green + jingle      pass; then one long flash per 16K bank tested
 ;
@@ -393,7 +393,7 @@ ag_n	inx
 	bne ag_cl
 	lda #$08
 	sta SPKPH
-	lda #C_GREEN
+	lda #C_WORK
 	sta COLBK
 	.ifdef DISK
 	jmp ck_go		; (just loaded again: its sum first)
@@ -405,8 +405,7 @@ ag_n	inx
 ; ---------------------------------------------------------------------------
 ; RAM test, bank by bank (16K each) from TSTART to RAMTOP, minus the screen
 ; block (tested in findscr). Below TSTART is low RAM (tested) and this stage.
-ramtest	CRUMB RAM		; (its crumb: defs.asm's CRUMB)
-	lda RAMTOP		; one long beep per 16K bank at a pass, every bank
+ramtest	lda RAMTOP		; one long beep per 16K bank at a pass, every bank
 	clc			; the RAM reaches: bank 1 too when this stage sits
 	adc #$3F		; over all of its part (the 32k+ image, above
 	asl			; $4000). (XL/XE banks 4-8: xlram.asm adds them.)
@@ -523,7 +522,7 @@ ib_len	= *-ib_src
 	.endif
 
 ramscreen jsr scr_on
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLBK
 	lda #<s_hram
 	ldy #>s_hram

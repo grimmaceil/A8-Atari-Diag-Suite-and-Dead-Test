@@ -27,9 +27,9 @@ All of them show the same tests, screens and colours, and play the
 same beeps but where an image has no room for the newer sounds and
 keeps the older ones: the 8K standalone dead test and four 8K tapes
 (see the guide's [beep
-code](docs/USER-GUIDE.md#the-beep-code)); the border's colour while a
-test runs ([the crumbs](docs/USER-GUIDE.md#the-crumbs)) is missing from
-the standalone dead test. **The
+code](docs/USER-GUIDE.md#the-beep-code)); the border's colour for each
+test ([the crumbs](docs/USER-GUIDE.md#the-crumbs)) is the 8 Mbit
+cartridge's dead test's alone. **The
 cartridge is the best test:** it runs from its own ROM, so it needs the
 least RAM and nothing loads: plug it in and switch on. It takes an
 8 Mbit MaxFlash flash cartridge (Atarimax), which you
@@ -47,7 +47,7 @@ at all.
 | **Disk set** | `disk-set/diag-8k-01-ram.atr` to `diag-8k-06-video.atr`, `diag-8k-memtest.atr` | any Atari (8K) with a disk drive or an SIO adapter | the 8k tapes as disks, the same programs: one test to a disk, no menu, no DOS. With 16K or more the RAM disk tests the rest by itself, the sound disk adds the "hello", and the memtest disk runs `diag-16k-memtest` |
 | **Memory test disk** | `disks/diag-16k-memtest.atr` | 16K; a disk drive or an SIO adapter | boots straight into the long memory test (`diag-16k-memtest`) |
 | **BASCRC disk** | `disks/diag-bascrc.atr` | the BASIC cartridge in (or an XL/XE's built-in BASIC); a disk drive or an SIO adapter | boots to the BASIC check on its own (BASCRC), no DOS; on it for DOS too: `BASCRC.XEX`, the same check, and `BASCRC.LST`, the BASIC listing |
-| **Cassette** | the 8k set: `diag-8k-01-ram` to `diag-8k-06-video` | 8K: every Atari | six small tapes, about 3 minutes each (the sound tape 2); long test `diag-8k-memtest` (400/800). Each but the sound tape loads in two parts, both in its one file; the `-part2` files (and the RAM tape's `-part3`, its 16K part) are those parts alone, for when one didn't load |
+| **Cassette** | the 8k set: `diag-8k-01-ram` to `diag-8k-06-video` | 8K: every Atari | six small tapes, about 3 minutes each; long test `diag-8k-memtest` (400/800). Each loads in two parts, both in its one file; the `-part2` files (and the RAM tape's `-part3`, its 16K part) are those parts alone, for when one didn't load |
 | | the 16k set: `diag-16k-01-ram`, `diag-16k-02-system`, `diag-16k-03-hello` | 16K | about 2.5-3.5 minutes each; long test `diag-16k-memtest` |
 | | `diag-32k-xl-xe` | 32K | one tape, about 5 minutes: the RAM test, then every test with the menu |
 | | `diag-controls` | 16K | keyboard, joysticks and paddles only: goes with Atari's SALT disks, no test harness needed |
@@ -98,7 +98,7 @@ any key, not fire. Each screen's bottom rows name its ways
 (`SPACE/START/→=GO ON`), and the guide's [Keys](docs/USER-GUIDE.md#keys)
 has the table and the few places where three can't be. Each way is
 read only once its chip answers. A key, console key, fire button or
-stick held from switch-on gets three "pew" beeps and orange flashes as
+stick held from switch-on gets three "pew" beeps as
 the program starts and is then ignored (`HELD:` on the RAM test's
 screen; each stick by itself, so a worn one in port 1 leaves port 2's;
 a fire button is named and nothing else is ignored for it). One that
@@ -110,7 +110,7 @@ diagnostic. With none left that could go on, or with GTIA out (no
 picture), it goes on to the full diagnostic by itself (bank 1 of the RAM
 good, also with POKEY out when bank 1 is proved, by START or the stick's
 right, or by itself with no way left; with bank 1 not proved it loops). Every tape and disk runs the same check of
-the keys as it starts (the 8k tapes but the sound one load in two parts
+the keys as it starts (the 8k tapes load in two parts
 to have the room for it).
 
 **Dirty contacts cause a lot of "faults".** An unpaid recommendation from

@@ -26,6 +26,12 @@ so_clr	sta (CUR),y
 	inc CUR+1
 	dex
 	bne so_clr
+	.ifndef NOROWS
+	ldx #24			; and no row has a colour (defs.asm)
+so_rc	sta ROWCOL,x
+	dex
+	bpl so_rc
+	.endif
 
 	lda #<SCRDL		; CUR = display list
 	sta CUR

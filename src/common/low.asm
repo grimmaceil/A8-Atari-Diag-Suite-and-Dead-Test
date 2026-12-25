@@ -162,7 +162,7 @@ ln_wp	jsr ln_in		; a press (no wait for "all let go" first: a stuck
 	bne ln_wp
 ln_ag	lda #AUD_OFF
 	sta AUDC1
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLOR4
 	jmp ln_new
 

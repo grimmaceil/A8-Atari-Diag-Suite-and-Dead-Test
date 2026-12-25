@@ -101,6 +101,8 @@ gm_g	lda gmramp,y
 	sta (CUR),y
 	dey
 	bpl gm_g
+	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
+				; doesn't answer; before the colors: PAINT's COLPF2)
 	ldx #7			; the colors: COLPM0-3 (GTIA 10), COLPF0-3
 gm_cl	lda gmcols,x
 	sta COLPM0,x
@@ -111,8 +113,6 @@ gm_cl	lda gmcols,x
 	jsr gdlist		; the display list, and ANTIC on
 	lda #0
 	sta GPX
-	jsr waitrel		; (INOKS: it primes the sticks: a stick held now
-				; doesn't answer)
 gm_lp	ldx #0			; (raster-timed: the bare poll in a two-byte count,
 	ldy #0			; as t_gtia.asm's gt_lp; X and Y are set after)
 gm_vl	lda VCOUNT		; GTIA 9, 10, 11: PRIOR and COLBK on the blank
@@ -169,10 +169,10 @@ gm_end	lda #0
 	sta PRIOR
 	sta HSCROL
 	sta VSCROL
-	jsr waitrel
 	lda #<s_t7
 	ldy #>s_t7
 	jsr tpage		; the test's page again, for the result
+	jsr waitrel
 				; not answered (NOIN): out (tnoans: with page 1's
 	lda GTANS		; no, its item 1)
 	cmp #3

@@ -157,14 +157,14 @@ border, the low tone on and off).
 | Builder | Tapes | How |
 |---|---|---|
 | `tape1` | `diag-8k-01-ram` | in parts (`PART2`, below): the start part, then `src/tape1/main.asm`, stage 1 (fits 8K), then `stage2.asm` as a third file on the tape, loaded through the OS's SIOV on 16K and up. `-part2.cas` is stage 1 alone and `-part3.cas` stage 2, for players that can't wait. |
-| `system` | `diag-8k-02-rom` ... `-06-video`, `diag-16k-02-system`, `diag-16k-03-hello`, `diag-controls` | `src/system/main.asm`; the `WANT_*` defines pick the tests, `MENU` adds the menu, `TAPENO`/`SETNO` the names and the "next tape" line. The 8k ones but `-05-sound` in parts (`PART2`) |
+| `system` | `diag-8k-02-rom` ... `-06-video`, `diag-16k-02-system`, `diag-16k-03-hello`, `diag-controls` | `src/system/main.asm`; the `WANT_*` defines pick the tests, `MENU` adds the menu, `TAPENO`/`SETNO` the names and the "next tape" line. The 8k ones in parts (`PART2`) |
 | `build_one16` | `diag-16k-01-ram` | stage 1 (`ONE16`) with stage 2 inserted into the same image at the address it was built for, one load |
 | `build_one32` | `diag-32k-xl-xe` | stage 1 (`ONE32`), stage 2 and the system tests in one image; the addresses depend on the sizes, so a few rounds settle them |
 | `tape2` | `diag-8k-memtest` | `src/tape2/main.asm` with `OWNTEST` (page-tests its own RAM), `NOXL`; in parts (`PART2`) |
 | `build_bounce` | `diag-16k-memtest` | the same source with `BOUNCE`: two copies that take turns, each testing the other's RAM; a relocation bitmap made by assembling at $0800 and $0C00, checked byte for byte against both. `BOUNCE` sets `XSWEEP`: one March C- over a range list of all the RAM the copy reaches, cut at the bank edges so each range's errors go to its own bank (`ramtest.asm`'s `rngbank`), the RAM under an XL/XE's OS in the same sweep (`xlram.asm`'s `osout`); no address test on main RAM. Then, in copy A's half, the refresh check (`retain`, `rwait`): the list filled with $00 and with $FF, each left 5 s with the screen and NMIs off and the CPU in a frame-counting loop, then read back; the 130XE banks' cross-bank values wait the same 5 s |
 
-**An 8K tape in parts** (`PART2` in its `TAPES` defines: every 8K tape but
-the sound tape; the three-ways plan's Task 8, [The 8K tapes in
+**An 8K tape in parts** (`PART2` in its `TAPES` defines: every 8K tape,
+the sound tape since the board's `PAINT` took its last 38 bytes; the three-ways plan's Task 8, [The 8K tapes in
 parts](#the-8k-tapes-in-parts-three-ways-the-three-ways-plans-task-8)):
 8K won't hold its tests with the start test and the three ways' reads, so
 `build` makes a start part (`src/common/part1.asm`, one source for all,
@@ -259,7 +259,7 @@ piece](#the-boot-disk-three-ways-in-every-piece-the-three-ways-plans-task-7).
 
 `disk-set/` holds the 8k tapes as disks (`build_diskset`), each named as
 its tape and holding the tape's own program, byte for byte (a tape in
-parts: its later parts as `build/` has them; the sound tape's and the 16K
+parts: its later parts as `build/` has them; the 16K
 programs': `mkatr.cas_image` takes them from the tape file, the $FC
 records, as many as the header counts), so the title bars and `NEXT:`
 lines name the disks (and test 1's `DIAG TAPE` and the video disk's `LAST
@@ -276,7 +276,7 @@ machine itself (`common/boot.asm`: POKEY, ANTIC, the motor).
 |---|---|---|
 | `diag-8k-02-rom`, `-03-input`, `-04-ports`, `-06-video` | the start part from sector 1, then the program (`mkatr.plain`) | the start part booted by the OS; the program read by the block in low RAM (`low.asm`'s `DSKLD`: through SIOV, a sector at a time into the cassette buffer, from `LSEC` on) |
 | `diag-8k-01-ram` | the start part, stage 1, stage 2 | the same; stage 2 (16K and up) from the sector after stage 1's last, where the block's `LSEC` stands by then |
-| `diag-8k-05-sound`, `diag-8k-memtest` | boot (4), the 8K program, the 16K one (`mkatr.choice`) | `src/disk/setboot.asm`: RAMTOP under $40 the tape's program (the memory test's: its start part, `DSKAT` 5, then its program behind it), else the 16K one, loaded by `dload.asm`'s DLBOOT from `build/settab.asm` (`SETTAB`: each program's first part) and entered at $0806. The 16K sound program is `system` with `HELLO16` (`SAMPLED` with the recording in the image, as `diag-16k-03-hello`), named as the 8k sound tape; the 16K memtest is `diag-16k-memtest`'s |
+| `diag-8k-05-sound`, `diag-8k-memtest` | boot (4), the 8K program, the 16K one (`mkatr.choice`) | `src/disk/setboot.asm`: RAMTOP under $40 the tape's program (its start part, `DSKAT` 5, then its program behind it), else the 16K one, loaded by `dload.asm`'s DLBOOT from `build/settab.asm` (`SETTAB`: each program's first part) and entered at $0806. The 16K sound program is `system` with `HELLO16` (`SAMPLED` with the recording in the image, as `diag-16k-03-hello`), named as the 8k sound tape; the 16K memtest is `diag-16k-memtest`'s |
 
 `disks/diag-16k-memtest.atr` is `diag-16k-memtest`'s program the same way
 (`mkatr.plain`).
@@ -1679,22 +1679,16 @@ no RAM each line's crumb lasts its check (0.02-0.17 s) and the words' a
 phrase (0.9-1.8 s), red between. A round with a good RAM page is a frame
 longer (stage A's frame waits: a pass 17.45 s), the no-RAM round as
 before (49.69 s). The
-suite (`defs.asm`'s `CRUMB PART`, where the image has room; `NOCRUMB` keeps
-v0.16's yellow: only the boot disk's ROM piece, 3 bytes free; `build.py`'s
-`crumb_report` prints which): its RAM test (`tape1/main.asm`'s `ramtest`,
-and `stage2.asm`'s entry, whose yellow became the crumb), test 1's reads
-(`t_rom.asm`'s `tr_rd`, OS: the crumb lasts to test 1's result, the
-cartridge's count of its banks included) and the cartridge's chip probes
-(`chipchk.asm`: ANTIC, GTIA, POKEY, PIA). The checks: `crumb-order` (a good
+suite had crumbs too (`defs.asm`'s `CRUMB PART`) until the board: it has one
+working colour now (below: [The board](#the-board-rowstxt-boardasm)). The checks: `crumb-order` (a good
 round's crumbs in order), `crumb-order-noram` (the no-RAM round's: the RAM
 test, the probes, the machine test and the OS turns, then each chip's
 turn), `crumb-stop-ram` (`sim.py --cpustop @SBBEG`: the CPU stopped at stage
 B's first instruction, a hang there, and the border's last write is RAM's
-crumb) and `crumb-suite` (the cartridge's suite: RAM, ANTIC, GTIA, POKEY, PIA,
-then the OS), each with its XL/XE twin; `deadtest.py`'s `crumbs` (the crumbs
+crumb), each with its XL/XE twin; `deadtest.py`'s `crumbs` (the crumbs
 in that order among the border's writes) and `last_colbk`. `--static` (and
 the build) checks that no crumb is a status colour (`mksignals.py`'s
-`STATUS`: green $C8, yellow $1C, red $34, orange $28, purple $56) and that
+`STATUS`: green $C8, yellow $1C, red $34, orange $28) and that
 no two parts share one. Since the flow-first plan's Task 14 the round's
 sample of the held inputs paints POKEY's and GTIA's crumbs between the
 PIA's and RAM's (`crumb-order*` take them). The cost: the show bank 1,723 -> 1,683 bytes free,
@@ -3138,7 +3132,8 @@ R_VTOP`: it let through four stuck-bit faults, below.)
   | `P_FRAME` (`probe.asm`) | step 1: nine reads back to back; steps 2-3 after two line syncs | step 1: a miss, tried again (as any line's step between two reads); step 3's second read, if ever: taken as "stood", and the next try sees the wrap. No top is compared | unchanged |
   | `FRAMESX`, `WAITFR`, `WAITVC`, `WAITLAST` (the frame kernel, the turns, stage A's `FRAMES`) | wait for 0, or for one value (124 at most) | one more read that isn't it | unchanged |
   | `display.asm`'s `dprereq` | the range | `VCMAX` 100 or more: 131 passes as 130 does | unchanged |
-  | the suite's `vsync`, tape 2's waits and clock, the ROM map's windows, the disk loader's tone | 124 or more, a fall (a new frame), bit 4 | the same as 130 | unchanged |
+  | the suite's `vsync` | 112 (the picture's end), under it first | the same as 130 | unchanged |
+  | tape 2's waits and clock, the ROM map's windows, the disk loader's tone | 124 or more, a fall (a new frame), bit 4 | the same as 130 | unchanged |
 
   The 8K standalone has no ANTIC check at all, so nothing there meets
   the one-cycle top but its frame kernel's waits (`WAITVC`, `WAITLAST`:
@@ -3399,14 +3394,35 @@ verdicts and the colours. The pictures are in
   the screen's own lines alone.
 - **`build/board.asm`** (`mkrows.board()`, whose notes give its form) is the suite's: `BD_<row>`,
   `BS_<screen>`, `RS_*`, `RC_*`, and tables and texts for the screens the includer names
-  (`IN_RAM`, `IN_T1` ... `IN_MENU` = 1), no others. `ARB` is the includer's font's first arrow. No
-  image includes it yet (S2 on). Bytes for a screen alone: the menu 3,224, the RAM test 369, test 1
+  (`IN_RAM`, `IN_T1` ... `IN_MENU` = 1), no others. `ARB` is the includer's font's first arrow. `src/common/board.asm`
+  draws from it (below). Bytes for a screen alone: the menu 3,224, the RAM test 369, test 1
   1,806 (the known OSes' names and an XL/XE's 24 stuck-bit lines), tests 2 to 7 216 to 325.
+- **`src/common/board.asm` draws it** (S2; about 360 bytes, no image includes it until its screen
+  takes the board): `BPAGE` (A = the screen) the title, every row's name in grey and the keys;
+  `BLINE` (X = the line, A = the result's number) a name, its text and its colour; `bkeys` the two
+  keys lines, at work or done; `bverd` line 1. `src/common/boardproof.asm` is it alone with
+  `screen.asm`, a file a screen (`build/rowproof/suite-*`), for the checks.
+- **The colours** (`defs.asm`'s `ROWCOL` and `PAINT`): `ROWCOL`, 24 bytes at $03C4 (and a 0 after
+  them), has each line's COLPF2; `scr_on` clears it. `PAINT` waits a line and gives COLPF2 the
+  row's colour, inside the left margin; every wait runs it (`delay`, `vsync`, `waitrel`), so there
+  is no interrupt to trust. While the CPU is busy with the RAM or a ROM, finished lines may have
+  no colour yet; a result on show always has. While a key is held `waitrel`'s own looks can leave
+  a line's first 4 scan lines in the line above's colour. `NOROWS` (the long memory test; the boot
+  disk's RAM8 and VIDEO pieces, no room and no coloured line yet) leaves the colour out.
+- **One working colour**: `C_WORK`, blue $84, the border from the load to the result, a question
+  too. Green, red and yellow are a result's (a held key's pews have no flash in the suite; the
+  dead test's still do). No crumbs in the suite.
 - **`mkrows.page(machine, results, screen)`** is a screen's 24 lines; a test's own drawing is
   not in it.
 - **Checks:** `op-page-text` (the pictures, and their document's list of every result's text
   and words; every result of every row on every screen; no chip named on a test's; no red but BAD's), `op-board-asm` (`board.asm`'s bytes, each screen alone and all
   together, read as its notes say, against `page()`), `op-rows-asm` (the dead test's banks').
+  The drawing's: `op-suite-text` (`board.asm` run: every screen's text and row colours),
+  `op-suite-rows` (`PAINT`'s colour on every row of the picture, in `delay` and the other waits),
+  `op-suite-tones` (each tone and gap as long as before), `op-suite-colours` (static: no image
+  outside test 7 writes hues 2 to 5 but as a fault), `op-suite-work*` (the border in a run of each
+  format, and `sim.py --ramlog LO-HI`'s list of what wrote `ROWCOL`), `op-suite-held` (a stuck
+  START: three pews, no orange). `suitestart()` starts the cartridge in its suite with no dead test.
 
 #### POKEY out
 
@@ -4004,14 +4020,13 @@ ROMs and the RAM) and `REDRAWV` (the screen OPTION brings back).
 ### The frame waits (D3's FX3)
 
 Some tests time themselves by frames: `vsync` (`src/system/common.asm`)
-waits for VCOUNT to reach the bottom of the frame (124: NTSC's top is 130,
-PAL's 155) and come back. Before D3's FX3 it had no count, so with ANTIC's VCOUNT
+waits for the picture's end, VCOUNT 112, giving the board's rows their colour
+on the way (`PAINT`), and out of the last frame's end first. Before D3's FX3 it had no count, so with ANTIC's VCOUNT
 stuck (0 or 200 on the MiSTer's fault core) a key after the dead test's
 `ANTIC BAD` went on to a suite that sat in it for good, blind. Now each
-side is counted as the dead test's `WAITVC` is: read at once, then every
-second line (each value once), 256 tries, then on, with `NOCLK`
+side is counted, 256 tries, then on, with `NOCLK`
 (`vars.asm`, BSS+$EC, among the system tests' bytes; cleared with the BSS
-page at the suite's entry) set to 1. It still uses A only (X kept on the
+page at the suite's entry) set to 1. It uses A and Y (X kept on the
 stack). What a missing clock means is the caller's:
 
 - (Up to v0.16.26 on the tapes and disks; the cartridge's since Task 18,
@@ -5442,11 +5457,11 @@ image reads by `rdfn` since; that source went with Task 8's fix round).
   print); the console speaker's tone runs in seven 0.1 s slices with a look
   between, the "hello"'s pause in four looks; a fault's first red second is
   `hold` where it was `WAITMS 1000`. `delay` (every tone, gap and WAITMS)
-  calls rdfn with `KD_NONE` (0: X is 0 there and rdfn keeps it) every 256
-  lines once STACKOK, ORed into `SLATCH`: the console keys' and the sticks'
+  calls rdfn with `KD_NONE` (0) once a frame, at VCOUNT 112 (below the board's
+  rows), once STACKOK, ORed into `SLATCH`: the console keys' and the sticks'
   bits are every prompt's, so a tap anywhere in a code is taken at the next
-  look (about 2 lines more per 256: +0.8% on every suite tone and gap,
-  inside the checks' 2 frames); its old START-only latch every 8 lines is
+  look (about 2 lines a frame: +0.8% on every suite tone and gap,
+  inside the checks' 2 frames; `op-suite-tones` holds their lengths); its old START-only latch every 8 lines is
   gone. A key: POKEY's latch (IRQEN bit 6), cleared and turned on by `arm`
   (a result: else a key latched before it, test 1's count's S or a SPACE
   tapped in a test, read as held for good and the result never armed:
@@ -5475,8 +5490,8 @@ image reads by `rdfn` since; that source went with Task 8's fix round).
   (a key's alias to the tones replays after its release, inside the 0.5 s);
   `3w-nopicture-S4-<way>-<chip>` (the cartridge: ANTIC out key, con, s1;
   GTIA out key, s1; that way alone takes test 1's result on, no menu) and
-  `3w-nopicture-S7v-<way>-<chip>` (diag-8k-05-sound: that way alone
-  answers test 6's four voice questions; with ANTIC out the purple border);
+  `3w-nopicture-S7v-<way>-<chip>` (diag-16k-03-hello: that way alone
+  answers test 6's four voice questions; with ANTIC out the working border);
   `3w-midcode-key`/`-s1` (a tap 2.5 s into the 32k+ tape's RAM fault code,
   inside the doom's last note or its quiet: the summary gone 3 s on);
   `_nopic`'s "results reached" is TEST 8 or MMODE 0 (with no picture the
@@ -6063,9 +6078,9 @@ FR-1 to FR-4 in the plan's ledger):
   the sticks' directions (`JPREV`: of the ports it reads) and every key
   are up, as before, but counts its looks in `SLATCH` and `AUTON` (both 0
   at its end anyway; so `AUTON` is cleared in every image now, not
-  `RPAUTO`'s alone): `WR_N` (208) x 256 looks of about 175 cycles, 5.2 s
-  with the screen off or no ANTIC (and in the simulator, which steals no
-  DMA cycles), 8 s under a text screen; no `WSYNC`, no frame clock. (The
+  `RPAUTO`'s alone): `WR_N` (173) x 256 looks, each with a `PAINT` (the board's, below), 2 lines
+  with the screen off (5.6 s), 2.8 under a text screen's DMA (8 s); no frame
+  clock. (`NOROWS`: 208 looks of about 175 cycles, no `WSYNC`.) (The
   wave's first form was 2 s, as the start test's wait, T2b-3, which stays:
   too short for a hand that lingers.) It waits on a stick now (it didn't:
   a direction counts once), so a go-on by the stick comes at its release,
@@ -6655,7 +6670,7 @@ lines, 16.3 ms).
   `parts`, the guide's "The crumbs" table `{PART.flash.value}`,
   `{PART.crumb.rgb}` and the like; `mksignals.py --crumbs` (the build;
   `deadtest.py --static`) stops on a crumb that is a status colour
-  (`STATUS`: green, yellow, red, orange, purple) or another part's.
+  (`STATUS`: green, yellow, red, orange) or another part's.
 - `[codes]`, columns split by `|`: the design's rows 1-14 and 20-32 (id,
   meaning, shape, status colour, part, phrase, screen text, serial text,
   images). The shape is what plays, as built: element and tune names in
@@ -6912,14 +6927,14 @@ against the bytes MADS shows), and from the bytes the show bank's
 - **8K images** (the 8k tapes, `diag-8k-memtest`, the 8k RAM tape's
   stage 1) load at $0800 and must end by $1AFE (the sum), with BSS at
   $1B00 and the screen at $1C00-$1FFF. Since the three-ways plan's Task 8
-  each but the sound tape is in parts ([The 8K tapes in
+  each is in parts ([The 8K tapes in
   parts](#the-8k-tapes-in-parts-three-ways-the-three-ways-plans-task-8)):
   its start part has the boot, its program everything else, and the block
   in low RAM ($0480-$07FF: 838 of 896 bytes a tape's, 865 a disk's) the
   start test and the next part's loader. The programs' room, bytes free:
   `diag-8k-01-ram` 86, `-02-rom` 576, `-03-input` 273, `-04-ports` 917,
-  `-06-video` 504, `diag-8k-memtest` 84 (their `.error`s stop the build
-  when one runs into the BSS page); the sound tape, one part, 38. Ways
+  `-06-video` 504, `diag-8k-memtest` 84 (before
+  `PAINT`; their `.error`s stop the build when one runs into the BSS page). Ways
   that have made room before: shorter strings, inlining a routine called
   once, tail calls (`jmp` for `jsr`/`rts`), and leaving out of a format
   what it can't use. `diag-8k-memtest` builds with `BAREVC`: no room for

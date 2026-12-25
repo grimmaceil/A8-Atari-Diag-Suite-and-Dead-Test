@@ -1,8 +1,8 @@
 ; lscreen: straight before a jump to LNEXT (vars.asm; low.asm's loader, which
 ; has no room for it), where the includer goes on to load its next part: the
 ; OS's shadows made this program's screen, so the OS's VBI, which SIO's
-; timers need, keeps the picture as it is while the part loads (a yellow
-; border: loading); CUR the loader's message row, 23 (0 with no screen: no
+; timers need, keeps the picture as it is while the part loads (a blue
+; border: at work); CUR the loader's message row, 23 (0 with no screen: no
 ; messages); then the VBI on and the interrupts let go. As the boot disk's
 ; loader does (dload.asm's dchain). Not a routine: it falls through. Uses
 ; A and X.
@@ -43,7 +43,7 @@ ls_ns	sta SDMCTL
 	sta COLOR1
 	lda #C_TEXTBG
 	sta COLOR2
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLOR4
 	lda #$40
 	sta NMIEN

@@ -159,12 +159,12 @@ tnextv	ldx TIDX
 	rts
 
 	.ifdef NEEDVS		; (main.asm: where something waits on frames)
-; vsync: wait for the start of the next frame: VCOUNT to the bottom (124
-; is reached on NTSC, 130, and PAL, 155), then back from it. Each side
-; counted, as the dead test's WAITVC (framemac.asm): read at once, then
-; every second line (each value once), 256 tries (510 lines: a PAL frame
-; is 312), then on, with NOCLK set: the frame clock is missing (ANTIC's
-; VCOUNT stuck, or never reaching 124). From then every frame is one the
+; vsync: wait for the end of the picture, VCOUNT 112, once a frame, and give the rows their colour on
+; the way (PAINT). Out of the last frame's end first, then to this one's; what follows has the 38
+; lines (PAL: 88) to there and the 32 above row 0 before a row can miss its colour. Each side
+; counted, 256 tries (510 lines, 256 at least: a PAL frame is 312, its picture's end at 224), then on,
+; with NOCLK set: the frame clock is missing (ANTIC's
+; VCOUNT stuck, or never reaching 112). From then every frame is one the
 ; CPU counts (vs_cpu, about 30,900 cycles: an NTSC frame is 29,868, 262
 ; lines of 114), so every wait on frames, a test's, a question's, the
 ; menu's, keeps about its pace with VCOUNT stuck and with no ANTIC at all
@@ -173,26 +173,28 @@ tnextv	ldx TIDX
 ; cartridge; its Task 19 on every tape and disk, D3's FX3's BAREVC and
 ; CLKFAIL gone: a test failed with NO FRAME CLOCK, item 8, and the 8k input
 ; tape's old wait never ended).
-; Uses A only (X kept on the stack).
+; Uses A and Y (X kept on the stack).
 vsync	txa
 	pha
 	lda NOCLK
 	bne vs_cpu
-	ldx #0			; to the bottom: 256 tries
+	ldx #0			; out of the last frame's end: 256 tries
 vs_1	lda VCOUNT
-	cmp #124
-	bcs vs_b
+	cmp #112
+	bcc vs_t
 	sta WSYNC
 	sta WSYNC
 	dex
 	bne vs_1
 	beq vs_nc
-vs_b	ldx #0			; back from it: 256 tries
-vs_2	lda VCOUNT
-	cmp #124
-	bcc vs_x
-	sta WSYNC
-	sta WSYNC
+vs_t	ldx #0			; to this one's: 256 tries
+	.ifndef NOROWS
+vs_2	jsr pnt
+	.else
+vs_2	PAINT
+	.endif
+	cpy #112/4
+	bcs vs_x
 	dex
 	bne vs_2
 vs_nc	lda #1			; a side ran out: no frame clock
@@ -270,7 +272,7 @@ tq_x	jmp tskip
 ; yesno: wait for the answer, as long as it takes. C set: yes (Y, START or
 ; a stick's right). C clear: no (N, SELECT or down): rdfn's KD_YN, so a
 ; dead keyboard or console can still answer. The
-; border is purple while it waits, so a question shows without a picture.
+; border stays the working one.
 ; YNSND: the sound being asked about, repeated until the answer: 0 none,
 ; 1 POKEY voice YNV/2 (a scale, then noise: 1 s on, 0.2 s off), 2 the
 ; console speaker (0.7 s on, 0.5 s off). A key
@@ -296,8 +298,6 @@ yesno	lda #0
 	sta IRQEN		; (POKEY's key latch cleared and on: rdfn; the
 	lda #$40		; sticks primed by the callers' waitrel)
 	sta IRQEN
-	lda #C_PURPLE
-	sta COLBK
 	lda #0
 	sta YNFRM
 	lda INOK
@@ -346,8 +346,6 @@ yn_x	php
 	lda #0
 	sta IRQEN
 	sta YNSND
-	lda #C_BLACK
-	sta COLBK
 	jsr waitrel
 	plp
 	rts
@@ -496,8 +494,10 @@ tf_rs	lda STASH-1,x
 	jmp (NEXTVEC)
 	.endif
 
-; tpage: a fresh page for test TEST, titled A/Y.
-tpage	ldx DISPOK
+; tpage: a fresh page for test TEST, titled A/Y, and the working border.
+tpage	ldx #C_WORK
+	stx COLBK
+	ldx DISPOK
 	beq tp_x
 	pha
 	tya

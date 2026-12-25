@@ -2702,6 +2702,8 @@ def _main():
                     help="log the PIA's control registers (pia ctl: lines)")
     ap.add_argument('--pialog', action='store_true',
                     help="log the CPU's writes to the PIA by site (pia write: lines)")
+    ap.add_argument('--ramlog', metavar='LO-HI',
+                    help='log the writes to RAM at LO-HI (hex) by site (ram write: BANK PC COUNT at the end; -1: no bank)')
     ap.add_argument('--piareset', choices=('core', 'real'), default='core',
                     help="the PIA at power-on (a .car only): core, the fault core's reset (port "
                     "B's latch and DDRB $FF); real, a 6520's (every register 0: port B's pins "
@@ -2920,6 +2922,18 @@ def _main():
     snaps = sorted(to_line(t) for t in a.snap.split(',') if t)
     hw = (PicoAtari if a.pico else Atari)(a.ram, stuck, a.mirror, a.xl or a.xe or a.xegs, a.pal, keys,
                                           a.xe, xstuck)
+    if a.ramlog:
+        lo, hi = (int(x, 16) for x in a.ramlog.split('-'))
+        ramcls, ramwr = type(hw), {}
+
+        def logged(self, ad, v):
+            if type(ad) is int and lo <= ad < hi:
+                k = (self.carbank if self.caron else -1, self.mpu.pc - 1 & 0xFFFF)
+                ramwr[k] = ramwr.get(k, 0) + 1
+            ramcls.__setitem__(self, ad, v)
+        hw.__class__ = type("RamLog", (ramcls,), {'__setitem__': logged})
+        import atexit
+        atexit.register(lambda: print(*(f'ram write: {b} {pc:04X} {n}' for (b, pc), n in sorted(ramwr.items())), sep='\n'))
     hw.busnoise = a.busnoise
     hw.vtop = a.vcounttop
     hw.vstuck = a.vcountstuck

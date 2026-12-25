@@ -103,6 +103,7 @@ POLLCLK	= 1			; (ramtest.asm, xlram.asm, vars.asm); its clock
 	icl '../common/faults.asm'
 	icl '../common/defs.asm'
 
+NOROWS	= 1			; defs.asm's PAINT: no line of the board here
 BURNIN	= 1			; xlram.asm: page $FF stays out, NMI vector in RAM
 LRCALL	= 1			; boot.asm: lowram can be called again
 	.ifdef PART2

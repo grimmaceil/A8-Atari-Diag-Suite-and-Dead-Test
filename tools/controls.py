@@ -261,7 +261,7 @@ def menu(pre, lines, t6=T6, mem=None):
 RAMSUM = [('S1', '##ram#test#', None), ('S2', '##summary#', 'on', 90)]
 CART = RAMSUM + [('S10', 'SKIPS THIS CHECK', None), ('S4', 'TEST 1 ', 'on', 60), ('S6', '##menu#', None)]
 BOOT = RAMSUM + [('S4', 'TEST 1 ', 'on', 60), ('S6', '##menu#', None, 60)]
-# An 8K tape in parts (the three-ways plan's Task 8: every one but the sound tape): its
+# An 8K tape in parts (the three-ways plan's Task 8): its
 # program loads after its start part, 34-38 records of 2.46 s (PARTLOAD: its first step's
 # wait; the RAM tape's stage 2, its part 3, 40 records after its go-on)
 PARTLOAD = 150
@@ -281,7 +281,7 @@ TAPE8 = {       # the 8K tapes, and their disk-set copies (the same steps)
     '8k02': ([], [('S3', 'DONE.', None, PARTLOAD)]),
     '8k03': ([], late(T2 + RES(2, False) + T3 + END)),
     '8k04': ([], late(T4 + RES(4, False) + T5 + END)),
-    '8k05': ([], T6 + END),
+    '8k05': ([], late(T6 + END)),
     '8k06': ([], late(T7 + END)),
     '8kmem': ([], [('S16', 'END AFTER PASS', 'on', PARTLOAD), ('S3', 'RESULT', None, 90)]),
 }
@@ -822,12 +822,12 @@ HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06, r'^
 # PARTED: the 8K tapes in parts (the three-ways plan's Task 8) and their disk-set copies: the
 # start part's start test and the program's (a further part's start runs it again) fill the one
 # BSS page (the program's label), the program's by PARTLOAD s from tape, 40 s from disk
-PARTED = {'8k01': '01-ram', '8k02': '02-rom', '8k03': '03-input', '8k04': '04-ports', '8k06': '06-video',
+PARTED = {'8k01': '01-ram', '8k02': '02-rom', '8k03': '03-input', '8k04': '04-ports', '8k05': '05-sound', '8k06': '06-video',
           '8kmem': 'memtest'}
 STARTS = {**{k: (f'diag-8k-{n}', PARTLOAD) for k, n in PARTED.items()},
-          **{f'd{k}': (f'diag-8k-{n}', 40) for k, n in PARTED.items() if k != '8kmem'},
+          **{f'd{k}': (f'diag-8k-{n}', 40) for k, n in PARTED.items() if k not in ('8kmem', '8k05')},
           'd8kmem8': ('diag-8k-memtest', 40),
-          '8k05': ('diag-8k-05-sound', 10), '16k01': ('diag-16k-01-ram', 10),
+          '16k01': ('diag-16k-01-ram', 10),
           '16k02': ('diag-16k-02-system', 10), '16k03': ('diag-16k-03-hello', 10),
           '32k': ('diag-32k-xl-xe', 12), 'ctl': ('diag-controls', 10), '16kmem': ('diag-16k-memtest', 10),
           'disk': (None, 30), 'diskram8': (None, 30),       # (an 8K machine: RAM8's own since the
@@ -1277,17 +1277,17 @@ def _nps4(t1, screens, events, out):
             + [f'a menu (MMODE {t[15]}): with no picture the tests run in order'] * (t[15] != 1))
 
 
-def _nps7(t1, purple, screens, events, out):
+def _nps7(t1, border, screens, events, out):
     """3w-nopicture-S7v's misses (--peek 40-F0): test 6 run (MRUN bit 5) with its four voices
     heard (BADMASK+6's items 3-6, $3C, clear: each question's yes by the one way pressed);
-    purple: a COLBK write of the question's purple ($56; with GTIA out its writes are lost)."""
+    border: a COLBK write of the working border ($84; with GTIA out its writes are lost)."""
     b = _peek(out, 0x40)
     if len(b) < 0xB1:
         return ['no peek of BSS $40-$F0 in the output (--bss, --peek 40-F0)']
     return ([f'by {t1} s: test 6 never ran (MRUN ${b[0xB0]:02X})'] * (not b[0xB0] & 0x20)
             + [f'by {t1} s: a voice not heard (BADMASK+6 ${b[6]:02X}): a yes not taken'] * bool(b[6] & 0x3C)
-            + ['no purple border (COLBK $56) while a question waited']
-            * (purple and not any(r == 0xD01A and v == 0x56 for ln, r, v in events)))
+            + ['no working border (COLBK $84)']
+            * (border and not any(r == 0xD01A and v == 0x84 for ln, r, v in events)))
 
 
 def nopics(suite):
@@ -1298,7 +1298,7 @@ def nopics(suite):
     first; ANTIC out from power-on, the hand-over by that way's own press at 8 s, the
     stick's by SPACE, the dead test's own readers being the plan's Task 4; GTIA lost after
     GO8M's hand-over): that way's go-on, a 0.5 s tap every 4 s from 20 s; _nps4. S7 on
-    diag-8k-05-sound (carttest.py: test 6 at once, its four voices' questions): that way's
+    diag-16k-03-hello, one part (with ANTIC out the OS has no VBI and loads no second one; carttest.py: test 6 at once, its four voices' questions): that way's
     yes every 3 s from 5 s; _nps7."""
     tap = lambda w, ts: (['--kb', ','.join(f'{MAP["on"][0]:02X}:{t}:0.5' for t in ts)] if w == 'key' else
                          ['--con', ','.join(f'START:{t}:0.5' for t in ts)] if w == 'con' else
@@ -1320,9 +1320,9 @@ def nopics(suite):
                                ('gtia', ('key', 's1'), BUS800 + ['--nogtia'])):
             for w in ws:
                 C[f'3w-nopicture-S7v-{w}-{chip}'] = (
-                    'diag-8k-05-sound.cas',
-                    merged(base + yes(w, range(5, 60, 3)) + ['--bss', bssof('diag-8k-05-sound'), '--peek', '40-F0']),
-                    [(FN[suite], 60, functools.partial(_nps7, 60, chip == 'antic'))])
+                    'diag-16k-03-hello.cas',
+                    merged(base + yes(w, range(5, 110, 3)) + ['--bss', bssof('diag-16k-03-hello'), '--peek', '40-F0']),
+                    [(FN[suite], 110, functools.partial(_nps7, 110, chip == 'antic'))])
     return C
 
 

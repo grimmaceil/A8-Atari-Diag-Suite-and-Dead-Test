@@ -192,7 +192,7 @@ ch_next	dex
 	lda #AUD_OFF
 	sta AUDC1
 
-	lda #C_YELLOW
+	lda #C_WORK
 	sta COLBK
 
 	.ifndef ROM
