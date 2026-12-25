@@ -937,7 +937,7 @@ CHECKS = {
     'rom-rev4-slot': ('diag-32k-xl-xe.cas',
                       ['--xl', '--osrom', '@1EAF4002', '--basic', '@7D684184', '--slot'],
                       [(SLOT32K, 'OS         OK   REV 4\n'), (SLOT32K, 'CRC32 OS        $1EAF4002'),
-                       (SLOT32K, 'BASIC      NONE\n'), (SLOT32K, '!CRC32 BASIC'), (SLOT32K, '!CRC32 GAME'),
+                       (SLOT32K, 'BASIC      NONE\n'), (SLOT32K, 'CRC32 BASIC     NONE\n'), (SLOT32K, '!CRC32 GAME'),
                        (SLOT32K, ' 1|PASS\n')]),
     'rom-xegs-8k': ('diag-8k-02-rom.cas', ['--xegs', '--osrom', '@D50260D1', '--auto'],
                     [(38, 'OS XL/XE   REV 4             $1EAF4002'),
@@ -971,6 +971,7 @@ CHECKS = {
     't1-32k-ramfault': ('diag-32k-xl-xe.cas', ['--xl', '--stuck', '3:5:0', '--con', 'START:27'],
                         [(30, "OS         CAN'T TEST\n"), (30, "SELF-TEST  CAN'T TEST\n"),
                          (30, "BASIC      CAN'T TEST\n"), (30, "CRC32 OS        CAN'T TEST\n"),
+                         (30, "CRC32 SELF-TEST CAN'T TEST\n"), (30, "CRC32 BASIC     CAN'T TEST\n"),
                          (30, 'TAPE       OK\n'), (30, ' 1|NOT ALL TESTED\n'), (27, 32, 'COLBK $1C'),
                          (27, 32, '!COLBK $C8'), ('ev', 27, 32, 0xD200, 81, 'max', 0)]),
     # test 1 run again after the RAM test, run again from the menu, found a fault: its rows keep
@@ -981,11 +982,14 @@ CHECKS = {
     't1-32k-rerun': ('diag-32k-xl-xe.cas', ['--xl', '--stuck', '3:5:0',
                                             '--kb', 'BE:5:1,32:24:0.3,1F:68:0.3',
                                             '--con', 'START:20,START:62,START:72'],
-                     [(16, 20, ' 1|PASS\n'), (20, 24, ' 1 ROMS             PASS'),
+                     [(16, 20, ' 1|PASS\n'), (16, 20, 'COLBK $C8'), (20, 24, ' 1 ROMS             PASS'),
                       (62, 66, ' 0 RAM              fail 3'), (70, 'OS         OK   REV 2\n'),
                       (70, "CRC32 OS        CAN'T TEST\n"), (70, ' 1|NOT ALL TESTED\n'),
                       (69, 74, '! 1|PASS\n'), (73, 78, ' 1 ROMS             NOT ALL TESTED'),
                       (73, 78, '!1 ROMS             PASS')]),
+    # $E000 of rev A, $F000 of rev B, the later: each named, as the cartridge's dead test does
+    't1-32k-mixed': ('diag-32k-xl-xe.cas', ['--romchip', 'E000=@C1B3BB02', '--con', 'START:26'],
+                     [(34, ' 1|FAULT: OS $E000\n'), (34, 'OS $E000   BAD: WRONG SET, REV A\n'), (34, 'OS $F000   BAD: WRONG SET, REV B\n')]),
     # the separate-load builds ignore the rule (ruling R23, Mike: "Power
     # cycle is likely so ram pass state in ram won't work, just ignore"):
     # test 1 as before Task 4, no RAM NOT TESTED, and a good machine green

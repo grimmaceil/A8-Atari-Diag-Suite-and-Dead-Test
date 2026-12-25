@@ -609,8 +609,8 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 15 |BASIC      CAN'T TEST                   |
 16 |                                        |
 17 |CARTRIDGE  OK                           |
-18 |                                        |
-19 |                                        |
+18 |CRC32 SELF-TEST CAN'T TEST              |
+19 |CRC32 BASIC     CAN'T TEST              |
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |
@@ -638,8 +638,8 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 15 |BASIC      CAN'T TEST                   |
 16 |                                        |
 17 |CARTRIDGE  OK                           |
-18 |                                        |
-19 |                                        |
+18 |CRC32 SELF-TEST CAN'T TEST              |
+19 |CRC32 BASIC     CAN'T TEST              |
 20 |                                        |
 21 |                                        |
 22 |SPACE/START/>=GO ON                     |

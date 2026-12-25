@@ -10,9 +10,11 @@
 ; The slots, one ROM each, in the order read: 0-2 a 400/800's three chips; 3-6 an XL/XE's OS, the 14K
 ; at $C000-$CFFF and $D800-$FFFF, its self-test, BASIC, the XEGS's game. The self-test (at $5000),
 ; BASIC and the game (at $A000) need port B, the 14K doesn't: a bad PIA stops only those three.
-; A 400/800's BASIC is NONE, always. A known XL/XE OS shows its file's CRC32, all 16K, from the table.
+; A 400/800's BASIC is NONE, always. A known XL/XE OS shows its file's CRC32, all 16K, from the table;
+; with its self-test BAD the 14K's own.
 ;
-; Each is read STABN (16) times, BASIC and the game twice: a pass over all of them, so that a chip's
+; Each is read STABN (16) times, the self-test one less (it is done before the OS's line, which goes by
+; it), BASIC and the game twice: a pass over all of them, so that a chip's
 ; reads are seconds apart (a marginal bit can hold its value for a while), then k x 2.3 ms (STWAIT).
 ; The first read that differs: UNSTABLE.
 ;
@@ -35,16 +37,14 @@ T1RAM	= T3D+$16		; nonzero: a RAM bank is bad
 T1CS	= T3D+$17		; this program's own copy: RS_OK, RS_BAD, RS_CANT (skipped), $FF not yet
 T1FB	= T3D+$18		; the first bad row's line
 SKN	= T3D+$19		; the cartridge's banks counted
+T1DN	= T3D+$1A		; a bit a slot: done with
 ; While it runs:
 T1SV	= TSCR+$00		; 16: the RAM under a ROM's last bytes
 STK	= TSCR+$10		; the pass; $FF the first
 T1MSK	= TSCR+$11		; t1_win's: port B's bit, 0
 T1PG	= TSCR+$12		; its first page
 T1PN	= TSCR+$13		; its pages
-SKUP	= TSCR+$14		; the skip's ways seen up since the test began (sk_look)
-SKHIT	= TSCR+$15		; ... and down after it
-SKT	= TSCR+$16
-T1DN	= TSCR+$17		; a bit a slot: done with
+SKHIT	= TSCR+$14		; not 0: skipped (sk_look)
 CRC	= $86			; 4: the CRC32 being built
 PGLEFT	= $8A
 BWHAVE	= $8B			; t1_win: 1 read, 0 no ROM there, $FF port B didn't switch; the count: a bank bad
@@ -58,7 +58,7 @@ CRCT1	= $0600
 CRCT0	= $0700
 	.ifdef ROM
 BWAT	= $0100			; t1_low's copy: the bottom of the stack's page (the stack is at most
-BWTOP	= $01C0			; 8 deep then: deadtest.py's stack_low)
+BWTOP	= $01C0			; 15 deep then: deadtest.py's stack_low)
 T1D	= BWAT-t1_low
 	.else
 T1D	= 0			; (a tape runs it where it is)
@@ -70,7 +70,8 @@ T1D	= 0			; (a tape runs it where it is)
 	jsr puts
 .endm
 
-t_rom	lda #1
+t_rom	jsr waitrel		; (one held from before, or stuck, skips nothing: sk_look)
+	lda #1
 	sta TEST
 	lda #C_WORK
 	sta COLBK
@@ -81,14 +82,14 @@ t_rom	lda #1
 	stx T1HAVE
 	stx T1NOT
 	stx SKN
-	stx SKUP
 	stx SKHIT
 	stx T1DN
 	dex
 	stx STK
 	lda BADMASK+8		; the RAM: this load's test's, and the dead test's rows
 	ldx #5
-tr_r	ldy DTRES,x		; (each has a result)
+tr_r	ldy DTRES,x
+	bmi tr_g		; ($FF: not run)
 	cpy #RS_BAD
 	bcc tr_g
 	ora #1
@@ -138,7 +139,8 @@ tr_e
 	bcs tr_w
 	cmp DT_OE0
 	beq tr_w
-	adc #RS_OF0_WSET0	; (C clear)
+	clc
+	adc #RS_OF0_WSET0
 	sta DT_OF0
 	lda DT_OE0
 	adc #RS_OE0_WSET0
@@ -214,7 +216,7 @@ t1_pb	= *-4
 	.byte $7F, $FD, $BF
 t1_un	.byte RS_OD8_UNKNOWN, RS_OE0_UNKNOWN, RS_OF0_UNKNOWN, RS_XOS_UNKNOWN, RS_SELF_UNKNOWN, RS_BASIC_UNKNOWN, RS_BASIC_GAME
 t1_us	.byte RS_OD8_UNSTABLE, RS_OE0_UNSTABLE, RS_OF0_UNSTABLE, RS_XOS_UNSTABLE, RS_SELF_UNKNOWN, RS_BASIC_UNSTABLE, RS_BASIC_GAMEUNST
-t1_np	.byte STABN-1, STABN-1, STABN-1, STABN-1, STABN-1, 1, 1
+t1_np	.byte STABN-1, STABN-1, STABN-1, STABN-1, STABN-2, 1, 1
 t1_tl	.byte <t1_od8, <t1_oe0, <t1_of0, <t1_xos, <t1_self, <t1_basic, <t1_game
 t1_th	.byte >t1_od8, >t1_oe0, >t1_of0, >t1_xos, >t1_self, >t1_basic, >t1_game
 t1_tn	.byte T1N_OD8, T1N_OE0, T1N_OF0, T1N_XOS, T1N_SELF, T1N_BASIC, T1N_GAME
@@ -293,7 +295,10 @@ ts_l	jsr t1_look
 	bcc ts_put
 	lda #RS_NONE
 	bne ts_put
-ts_xos	pha			; a known OS: its file's CRC32
+ts_xos	ldy DTRES+10		; a known OS: its file's CRC32, but with a bad self-test
+	cpy #RS_BAD
+	bcs ts_put
+	pha
 	asl
 	asl
 	tay
@@ -343,13 +348,14 @@ ts_no	ldx T1SL
 	bne t1_draw
 	lda #RS_CANT
 	sta DTRES,y
-; t1_draw: slot T1SL's lines: its CRC32 (an OS chip's name from the start, the others once read), its row.
+; t1_draw: slot T1SL's lines: its CRC32 (its name from the start, but the game's, which only an XEGS has;
+; done with and not read, CAN'T TEST, or NONE as its row), its row.
 t1_draw	ldx T1SL
+	cpx #6
+	bcc td_c
 	lda bitn,x
 	and T1HAVE
-	bne td_c
-	cpx #4
-	bcs td_r
+	beq td_r
 td_c	lda t1_row,x
 	jsr brow
 	PUTSTR s_crc
@@ -376,10 +382,17 @@ td_h	lda T1CRC+3,x
 	dey
 	bne td_h
 	beq td_r
-td_n	lda T1RAM
+td_n	lda bitn,x
+	and T1DN
 	beq td_r
+	ldy t1_dt,x
+	lda DTRES,y
+	cmp #RS_NONE
+	beq td_no
 	PUTSTR s_cant
-	lda #RS_CANT
+	jmp td_nc
+td_no	PUTSTR s_none
+td_nc	lda #RS_NONE		; (CAN'T TEST's colour too)
 	sta DVAL
 	jsr bl_c
 td_r	ldx T1SL
@@ -621,45 +634,11 @@ sk_tab
 	.byte SYSCBK, KBBK, SPKBK
 SKBANKS	= *-sk_tab
 
-; sk_look: the skip's ways, S, SELECT, a stick's left, each on its own and while its chip answers: one
-; seen up since the test began, down now or at an earlier look, skips (C set). Held from before, or
-; stuck, it never does, nor keeps another from it. The keyboard and SELECT read directly (interrupts are
-; off); left by rdfn, with the console keys not read.
-sk_look	lda INOK
-	pha
-	and #$FD
-	sta INOK
-	ldx #KD_NONE
+; sk_look: the skip, S, SELECT or a stick's left, down now or at an earlier look: C set. (rdfn: each only
+; while its chip answers, a direction only as a new press, an S tapped between two looks too.)
+sk_look	ldx #KD_GO
 	jsr rdfn
-	lsr			; (left: bit 3 to bit 2)
-	and #4
-	sta SKT
-	pla
-	sta INOK
-	and #2
-	beq sk_k
-	lda CONSOL		; SELECT
-	and #2
-	bne sk_k
-	inc SKT
-sk_k	lda INOK
-	lsr
-	bcc sk_d
-	lda SKSTAT		; S
-	and #4
-	bne sk_d
-	lda KBCODE
-	and #$3F
-	cmp #$3E
-	bne sk_d
-	lda #2
-	ora SKT
-	sta SKT
-sk_d	lda SKT
-	eor #7			; up: armed
-	ora SKUP
-	sta SKUP
-	and SKT			; down, and armed
+	and #8
 	ora SKHIT
 	sta SKHIT
 	cmp #1
@@ -820,6 +799,7 @@ s_cself	dta d'SELF-TEST',$FF
 s_cbas	dta d'BASIC',$FF
 s_cgame	dta d'GAME',$FF
 s_cant	dta d'CAN''T TEST',$FF
+s_none	dta d'NONE',$FF
 s_ok	dta d'OK',$FF
 s_bad	dta d'BAD',$FF
 	.ifdef ROM

@@ -254,8 +254,8 @@ longer made.
     wait, BASIC and the game twice, and a chip whose reads differ says
     `UNSTABLE`;
   - where the RAM test runs in the same load (the cartridge, the boot
-    disk, the 32k+ tape), the checksum is only trusted on RAM that
-    passed: after a RAM fault the CRC32 lines say `CAN'T TEST` (the boot
+    disk, the 32k+ tape), a checksum isn't worked out on RAM that
+    failed its test: after a RAM fault the CRC32 lines say `CAN'T TEST` (the boot
     disk: `NOT JUDGED: RAM FAULT`);
   - the cartridge's count of its own banks shows a counter, and S,
     SELECT or a stick's left skips it. The result then reads `NOT ALL TESTED`, on

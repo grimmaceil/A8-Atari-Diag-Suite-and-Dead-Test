@@ -4480,8 +4480,8 @@ its disk, the 16K system tape and the boot disk's pieces have no room for `board
   three chips; 3-6 an XL/XE's OS, the 14K at $C000-$CFFF and $D800-$FFFF, its self-test, BASIC, the
   XEGS's game. `t1_slot` does them all: a read, and after the last the name, the result, the lines. A pass goes over
   every slot not done with (`T1DN`), so a chip's reads are seconds apart, then its own wait (`STWAIT`):
-  `STABN` (16) for the OS and the self-test, two for BASIC and the game. A read that differs from the
-  first is `UNSTABLE`.
+  `STABN` (16) for the OS, one less for the self-test (the OS's number goes by its result), two for BASIC
+  and the game. A read that differs from the first is `UNSTABLE`.
 - **The rows are the dead test's** (`DTRES`), shown at once; a CRC32 can only turn an OK into BAD
   (`ts_put`). A tape has no dead test, so its rows start at $FF, not known yet; it judges a 400/800's
   `WRONG SET` itself. BASIC's row is `DT_BASIC`, this test's alone.
@@ -4492,25 +4492,28 @@ its disk, the 16K system tape and the boot disk's pieces have no room for `board
 - **A bad PIA** stops only the slots port B switches (4-6): CAN'T TEST. The 14K is read without it; if it
   then matches no OS it is CAN'T TEST too, as which bank port B has in isn't known. Port B is a live
   port: `t1_win` reads the bits it needs at 1, writes, and reads its own bit at 0.
-- **A bad RAM bank** (`BADMASK+8`, or a dead test's row BAD): no ROM is read; the CRC32 lines, BASIC and
+- **The CRC32 lines' names** stand from the first second, on every path; one done with and not read says
+  CAN'T TEST (NONE where its row does). Only the game's line is an XEGS's alone, once it is read.
+- **A bad RAM bank** (`BADMASK+8`, or a dead test's row BAD; $FF, not run, isn't bad): no ROM is read; the CRC32 lines, BASIC and
   the game are CAN'T TEST. The cartridge's banks are still counted.
-- **The CRC32 shown** is the first read's; for an XL/XE OS in the list its file's, all 16K, from
-  `t1tab.asm` (`tools/mkromid.py`: a table a slot, in the order of the board's names). `--check` holds
+- **The CRC32 shown** is the first read's; for an XL/XE OS in the list its file's, all 16K,
+  unless the self-test is BAD (then the 14K's as read), from `t1tab.asm` (`tools/mkromid.py`: a table a slot, in the order of the board's names). `--check` holds
   each table's CRC32s all different, so the 14K names one OS only.
 - **The self-test and a missing ROM.** BASIC and the game: the window's last 16 bytes are compared with
   the RAM's under them; the same is no ROM (a 1200XL). The game is looked for only with RAM at $A000
   (`GAMEK`): a 600XL's empty bus isn't steady. A tape with a cartridge in the slot: BASIC NONE.
 - **The items** that play as beeps: 3 an OS chip or the self-test, 2 BASIC or the game, 6 the own copy.
-- **The skip:** S, SELECT or left (`sk_look`), looked at between the passes and between the banks; one
-  counts only once it has been seen up since the test began, so one held or stuck never skips and keeps
-  no other from it. It stops the count of the banks, never the ROMs.
+- **The skip:** S, SELECT or left (`sk_look`, rdfn's `KD_GO`), looked at between the reads and between the
+  banks. The test starts with `waitrel`, so one held from before is let go first, or its way dropped, and
+  never skips. It stops the count of the banks, never the ROMs.
 - **Low RAM:** the readers (`t1_low` to `t1_lend`) run at `BWAT` = $0100 on the cartridge, below
   `BWTOP`; the CRC32's table is at $0400-$07FF (next section).
 - **Bank 1 has no menu:** its room went to the board. `menu` and `trun` there go to bank 2's (`XREQ` $80
   and 0).
 - **Checks** (`deadtest.py`): `op-suite-rom-{good,badchip,pia,b2,dead,cart,slow,skip}-{800,xl}` and
-  `-{basic,ramfault,xegs,gamebad,600xl}-xl`: they start in the suite, and every line, colour, look at work and border is
-  `mkrows.page()`'s; `self-poke*` (each kind of bank counted). `carttest.py`: `t1-32k-*`, `rom-32k-*`,
+  `-{ramskip,rerun}-800`, `-{basic,ramfault,xegs,gamebad,selfbad,nobasic,600xl}-xl`: they start in the suite, and every
+  line, colour, look at work and border is `mkrows.page()`'s (at work no line is ever blank or goes back, and the count
+  rises to `SKBANKS`); `self-poke*` (each kind of bank counted). `carttest.py`: `t1-32k-*` (`-mixed`: the tape's own `WRONG SET`), `rom-32k-*`,
   `rom-replxl`, `rom-xegs*`, `rom-rev4-slot` (the tape).
 
 ### The ROM test's self-check
@@ -4544,8 +4547,8 @@ table: 52 cycles a byte, 0.23 s a bank of the cartridge's where it was 1.62 s. T
   $0700 so that $07FE/$07FF never read $5A, $A5, the mark for "back from
   the long test".
 - **The readers** (`t1_low`) go to `BWAT` = $0100, the bottom of the stack page, since the table
-  has $0600: the stack starts at $01FF and, with interrupts off, is about 11 bytes deep at most while
-  a reader runs (the simulator prints the lowest S, and `op-suite-rom-*` check it: `S_LOW`, $F4),
+  has $0600: the stack starts at $01FF and, with interrupts off, is about 15 bytes deep at most while
+  a reader runs (the simulator prints the lowest S, and `op-suite-rom-*` check it: `S_LOW`, $F0),
   and the build stops if the readers reach $01C0 (`BWTOP`).
 - **The counter** is row 17: `CARTRIDGE  BANK n OF m` before each bank is read (m = `SKBANKS`, the
   length of `sk_tab`: the suite's banks, the dead test's program banks, test 7's, test 2's, SPKBK).

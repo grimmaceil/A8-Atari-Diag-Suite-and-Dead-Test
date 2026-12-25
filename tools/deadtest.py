@@ -776,9 +776,9 @@ def conbank():
     return ridsyms().get('CONBK')
 
 
-# the lowest S test 1 may leave while its readers are in page 1 ($0100-$018F; the build stops them at
+# the lowest S test 1 may leave while its readers are in page 1 (from the menu; $0100-$018F; the build stops them at
 # $01C0)
-S_LOW = 0xF4
+S_LOW = 0xF0
 
 
 def stack_low(t1):
@@ -6978,13 +6978,19 @@ def board_rows(sc):
 
 def op_suite_rom(machine, res, own, given, last, screens, events, out):
     """Test 1's screen from its first look to its last, at t = the end: the finished page is mkrows.page()'s with
-    res, and own ({line: text, or its regex: '^...'}) in the lines the table leaves blank; every earlier look shows a line's own text, the
-    dead test's (given), its name alone or (before the names are up) nothing, TESTING and no go-on key; the border works in $84, then
+    res, and own ({line: text, or its regex: '^...'}) in the lines the table leaves blank; every look at work after the first has every
+    line but the game's (20), and a line only goes on: its name alone, the dead test's result (given), its own; the
+    cartridge's count rises, to its end but for a skip, of SKBANKS; TESTING and no go-on key; the border works in $84, then
     last; ROWCOL (the check's --bss 0x0340 --peek 0-9D) is each result's colour."""
     want = mkrows.page(machine, res, 'T1')
     for n, x in own.items():
         want[n] = x
-    seen = [(t, board_rows(sc)) for t, sc in sorted(screens.items()) if re.search(r'(?m)^ 0\|TEST 1: ROM ', sc)]
+    seen = []                           # (the last run of it: since the menu)
+    for t, sc in sorted(screens.items()):
+        if re.search(r'(?m)^ 0\|TEST 1: ROM ', sc):
+            seen.append((t, board_rows(sc)))
+        elif '#menu#' in sc:
+            seen = []
     if not seen:
         return ['no test 1 on the board']
     t, got = seen[-1]
@@ -6996,18 +7002,28 @@ def op_suite_rom(machine, res, own, given, last, screens, events, out):
     early = [(t, p) for t, p in seen if p[1] == work[1]]
     if len(early) < 6:
         miss.append(f'at work in {len(early)} looks')
-    for t, p in early:
+    banks, at, blank = labels_of(BUILD / 'cart8m-sysa.lab')['SKBANKS'], [0] * 24, [0] * 24
+    for i, (t, p) in enumerate(early):
         for n in range(2, 24):
             if n > 21:
-                ok = p[n] in (work[n], '')
+                ok = p[n] == work[n] or not i
             elif n == 17:
-                ok = re.fullmatch(r'(CARTRIDGE(  (BANK[ \dOF]*|OK|BAD))?)?', p[n])
+                m = re.fullmatch(r'CARTRIDGE(?:  BANK (\d+) OF (\d+)|  OK|  BAD)?', p[n])
+                k = int(m[1] or at[n]) if m else 0
+                ok = m and k >= at[n] and m[2] in (None, str(banks)) or not i and not p[n]
+                at[n] = max(k, at[n])
             else:
-                ok = p[n] in ('', want[n], had[n], want[n][:11 if n < 12 or n == 15 else 16].rstrip())
+                steps = [want[n][:11 if n < 12 or n == 15 else 16].rstrip(), had[n] or want[n], want[n]]
+                k = max((k for k, x in enumerate(steps) if x == p[n]), default=-1)
+                blank[n] += bool(i and n != 20 and not p[n])
+                ok = k >= at[n] or k < 0 and not p[n] and blank[n] < 2   # (one look can fall in a line's own redraw)
+                at[n] = max(k, at[n])
             if not ok:
                 miss.append(f'at work, {t} s, line {n}: {p[n]!r}')
-    if 'BANK 0' not in want[17] and not any(re.search(r'BANK \d+ OF', p[17]) for _, p in early):
-        miss.append('never the count of the banks')
+    if ' OF ' in want[17]:
+        miss += [f'line 17: not of {banks}'] * (not want[17].endswith(f' OF {banks}'))
+    elif at[17] < banks - 4:            # (four banks a second, two looks)
+        miss.append(f'the count: {at[17]} of {banks}')
     shut = [t for t, p in seen if p[1] not in (work[1], want[1], '')]
     miss += [f'{t} s: another verdict' for t in shut[:1]]
     m = re.search(r'(?m)^BSS \$0340 \+00:((?:.|\n  )*)', out)
@@ -7020,7 +7036,8 @@ def op_suite_rom(machine, res, own, given, last, screens, events, out):
     v = want[1]
     cols[1] = op_colour(0 if v == 'PASS' else mkrows.NONE if v == 'NOT ALL TESTED' else mkrows.BAD)
     cols[17] = op_colour(mkrows.BAD if want[17].endswith('BAD') else mkrows.CANT if ' OF ' in want[17] else 0)
-    cols.__setitem__(slice(12, 15), [op_colour(mkrows.CANT) if "CAN'T" in own.get(n, '') else 0 for n in (12, 13, 14)])
+    for n in (12, 13, 14, 18, 19):
+        cols[n] = op_colour(mkrows.CANT) if own.get(n, '').endswith(("CAN'T TEST", 'NONE')) else 0
     miss += [f"line {n}'s colour: ${low[0x84 + n]:02X}, not ${c:02X}" for n, c in enumerate(cols) if low[0x84 + n] != c]
     t0, t1 = early[0][0] if early else 0, early[-1][0] if early else 0
     border = {v for ln, r, v in events if r == 0xD01A and t0 * LPS <= ln < t1 * LPS}
@@ -7046,11 +7063,11 @@ def op_suite_roms():
         nopia = {} if x == '800' else {'SELF': 'CANT', 'BASIC': 'CANT'}
         b2 = {'OWN': 'CANT'} | ({} if x == '800' else {'BASIC': 'CANT2'})
         crc = t1_crcs(machine)
-        none = {n: crc[n][:16] + "CAN'T TEST" for n in crc if n < 15}
+        none = {n: crc[n][:16] + "CAN'T TEST" for n in crc}
         for k, res, own, given, opt, last in (
                 ('good', good, crc, {}, [], 0xC8),
                 ('badchip', good | bad, t1_crcs(machine, poke), {}, ['--rompoke', '{:04X}={:02X}'.format(*poke)], 0x34),
-                ('pia', good | nopia, {n: s for n, s in crc.items() if n < 15}, {'PIA': 'GONE'} | ({} if x == '800' else {'SELF': 'CANT'}),
+                ('pia', good | nopia, {n: (crc if n < 15 else none)[n] for n in crc}, {'PIA': 'GONE'} | ({} if x == '800' else {'SELF': 'CANT'}),
                  ['--nopia'], 0xC8 if x == '800' else 0x1C),
                 ('b2', good | b2, none, {'B2': mkrows.BAD}, [], 0x1C),
                 # (the dead test's own BAD stays, whatever the CRC32 says)
@@ -7063,9 +7080,16 @@ def op_suite_roms():
                  ['--romflaky', 'D800-E000:1:@300'], 0x34),
                 # the skip: left held from before the test never does it, nor keeps SELECT from it, in the
                 # count; S in the first reads stops the count before it starts (the XL/XE)
-                ('skip', good | {'OWN': 'CANT'}, crc | {17: '^CARTRIDGE  BANK ' + (r'[1-9]\d?' if x == '800' else '0') + r' OF \d+'}, {},
+                ('skip', good | {'OWN': 'CANT'}, crc | {17: '^CARTRIDGE  BANK ' + (r'([1-5]|1\d|2[0-3])' if x == '800' else '0') + r' OF \d+'}, {},
                  ['--joy', 'LEFT:17:99', '--on', '~CARTRIDGE  BANK 1', 'CON:SELECT'] if x == '800' else ['--on', '~TEST 1: ROM@1', 'KB:3E'], 0x1C))\
-                + ((    # the XL/XE's own: a byte of BASIC that changes; the RAM test's bad bank (4: the RAM
+                + ((    # the RAM test skipped: its rows never run ($FF), PASS all the same (the verdict is on the ROMs). By
+                        # SELECT, held on into test 1: no skip there; nor are SPACE (at 18 s) and fire, in the count
+                    ('ramskip', good, crc, dict.fromkeys(('ZP', 'STACK', 'B1', 'B2', 'B3'), 0xFF), ['--con', 'SELECT:5:3', '--joy', 'FIRE:20:1'], 0xC8),
+                        # again after the RAM test, run from the menu, found bank 2 bad: no CRC32 of the first run stays
+                    ('rerun', good | b2, none, {}, ['--stuck', '2:4:0', '--con', 'SELECT:5:1', '--on', 'CARTRIDGE  OK@1', 'KB:21', '--on', '#menu#@1', 'KB:32',
+                                                    '--on', '#summary#@1', 'KB:21', '--on', '#menu#@1', 'KB:1F'], 0x1C))
+                   if x == '800' else
+                   (    # the XL/XE's own: a byte of BASIC that changes; the RAM test's bad bank (4: the RAM
                         # under the OS); an XEGS, and a byte of its game changed; a 600XL (no RAM at $A000, so
                         # no game is looked for on its empty bus, which isn't steady: R35)
                     ('basic', good | {'BASIC': 'UNSTABLE'}, crc | {19: f'^{crc[19][:16]}\\$[0-9A-F]{{8}}'}, {}, ['--basicflaky', 'A000-C000:1'], 0x34),
@@ -7073,8 +7097,11 @@ def op_suite_roms():
                     ('xegs', good | {'XOS': 'K3', 'BASIC': 'REVC'}, t1_crcs(machine, xegs=True), {'XOS': 'K3'}, XEGS, 0xC8),
                     ('gamebad', good | {'XOS': 'K3', 'BASIC': 'GAME'}, t1_crcs(machine, xegs=True) | {20: r'^CRC32 GAME      \$(?!BDCA01FB).{8}'},
                      {'XOS': 'K3', 'BASIC': 'REVC'}, XEGS + ['--gamepoke', 'B000=00'], 0x34),
-                    ('600xl', good, crc, {}, ['--ram', '0x4000', '--floatnoise'], 0xC8)) if x == 'xl' else ()):
-            t = end + 10 * (k == 'ramfault')
+                    # (its self-test's bytes changed: no file's number is the chip's, so the 14K's; no BASIC, a 1200XL)
+                    ('selfbad', good | {'SELF': 'UNKNOWN'}, t1_crcs(machine, (0xD123, 0x00)), {}, ['--rompoke', 'D123=00'], 0x34),
+                    ('nobasic', good | {'BASIC': 'NONE'}, crc | {19: 'CRC32 BASIC     NONE'}, {}, ['--basic', ''], 0xC8),
+                    ('600xl', good, crc, {}, ['--ram', '0x4000', '--floatnoise'], 0xC8))):
+            t = end + {'ramfault': 10, 'rerun': 50}.get(k, 0)
             out[f'op-suite-rom-{k}-{x}'] = (
                 'diag-cart-8mbit.car', (opt if '--xegs' in opt else m + opt) + SUITE + ROMPEEK + ['--dtres', dtres(**{n: v for n, v in {**GOODDT[x], **given}.items() if n != 'BASIC'})] + ['--kb', '21:18']
                 + (opt if '--carpoke' in opt else []),

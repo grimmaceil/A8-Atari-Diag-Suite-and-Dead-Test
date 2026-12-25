@@ -350,8 +350,9 @@ are explained under [From the boot disk](#from-the-boot-disk)):
   SPACE, START or right switches the cartridge back on and returns to the
   menu (T, SELECT or down the tones; F, OPTION or up the flashes). The earlier results are gone by then (the test used that RAM), and
   line 0 shows `SKIPPED`.
-- **Test 1's `CARTRIDGE` line** is the cartridge checking each of its
-  program banks, the dead test's too, against the CRC32 stored in it.
+- **Test 1's `CARTRIDGE` line** is the cartridge checking most of
+  its program banks, the dead test's too, against the CRC32 stored in
+  each.
   While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 43`.
   That takes about 10 s; then it says `OK`, or `BAD` (the verdict
   `FAULT: CARTRIDGE`). To read an XL/XE's own ROMs the cartridge
@@ -2346,8 +2347,9 @@ T/SELECT=TONES  F/OPTION=FLASH              T/SELECT=TONES  F/OPTION=FLASH
   changed since it loaded (bad RAM under it), or the cartridge's ROM has.
 - **The CRC32 lines** are the checksums, to compare with published ones.
   An XL/XE's OS and self-test are one 16K chip: for an OS in the table the
-  whole chip's CRC32 is shown; for an unknown one, the 14K's without the
-  self-test.
+  whole chip's published CRC32 is shown; for an unknown one, or with
+  `SELF-TEST  BAD`, the 14K's without the self-test. A line whose ROM
+  couldn't be read says `CAN'T TEST` (`NONE` where there is no BASIC).
 
 The 8K ROM tape and its disk, the 16k system tape and the boot disk have
 no room for the board and keep the older screen:
