@@ -3439,12 +3439,15 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
   printers it never called).
 - **`DTRES`, $0340**, 16 bytes: a result number a row in `rows.txt`'s order, $FF for a row this
   machine hasn't; **`DTMASK`, $0350**, 5: the RAM rows' bad bits. The cartridge's are the dead test's,
-  written at its hand-over (the one-page plan's Task 6; until then `sim.py`'s `--dtres`, all OK by
-  default, puts them there). `vars.asm`'s `DT_*` are the four chips' bytes and `DR_*` the numbers
+  written at its hand-over (the one-page plan's Task 6; a check that needs others gives `sim.py` a
+  `--dtres`). `vars.asm`'s `DT_*` are the four chips' bytes and `DR_*` the numbers
   (`op-suite-dtnums` holds them to the table). On a tape or a disk `dprereq` writes them from what
   the start asked: the PIA (`piachk`: REGISTERS), ANTIC (VCOUNT), GTIA (its console port: NOT THERE),
   POKEY (keyboard and timer 2: TIMER 2), the other rows 27, not tested; `DTMASK` isn't written.
-- **`chipchk`** (after the RAM test, the cartridge) can only turn an OK into BAD (`ck_bad`).
+- **`chipchk`** (after the RAM test, the cartridge) can only turn an OK into BAD (`ck_bad`). The PIA
+  bad at bank 0's boot (`PIABAD`) or here is both, `PIABAD` and its row: what no test may use, the
+  menu names (`op-suite-piabad`).
+- **The boot disk's loader** (`dload.asm`) puts port B at $FF for the OS's SIO, but with `PIABAD` set.
 - **A chip is named on the menu and the results page alone:** `chipln`, `BAD CHIPS` and the names
   (`nchip`: the next BAD one in the codes' order). A bad one makes the final a fault, in every
   format; the cartridge plays its code. A test whose chip is out says `NOT TESTED`.
@@ -3452,7 +3455,7 @@ The suite's boot (`boot.asm`), in every image, in this order, before anything wr
 - **Checks:** `op-suite-mach-{cart,tape}-{xl,800}-*` (the PIA out six ways: the machine right, the
   title row's too, no chip named on a test's page, nothing but the probe writes $D301),
   `op-suite-dtres-{32k,8k}-*` (what a tape's start leaves), `op-suite-dtres-cart-*`,
-  `op-suite-badchips`; `--static`'s `static_suite_piachk` (the check before any port B write).
+  `op-suite-badchips`, `disktest.py`'s `op-suite-mach-disk-xl`; `--static`'s `static_suite_piachk` (the check before any port B write).
 
 #### POKEY out
 
@@ -4307,8 +4310,9 @@ machine, the PIA and the chips' results](#the-machine-the-pia-and-the-chips-resu
   `t1-32k-xl-pia-a1h-8` (the 32K tape's, with the notice);
   `found-*-pia-a0` (A0 at 0 from power-on) and their `-final` twins (the
   menu's and the results' `BAD CHIPS`, the final red), `found-16k-pia-a0`.
-- **The long memory test** says the RAM alone, the PIA bad or not
-  (`mem-*-pia-a0`). `mtagain` (R) clears the results and first errors, BSS
+- **The long memory test** says the RAM alone: with the PIA bad an XL/XE's
+  is `RAM PASSED  BANK 4 NOT CHECKED` too, the same `notdone`
+  (`notdone.asm`), a 400/800's `ALL PASSED` (`mem-*-pia-a0`). `mtagain` (R) clears the results and first errors, BSS
   $40-$CD, and keeps `INSTAT` and `PIABAD` ($CE, $CF), what the boot found:
   `mem-800-retest`, `mem-xl-retest`.
 
@@ -4383,14 +4387,9 @@ As built:
   B's pins ($FF): bad, nothing written. 28 bytes.
 - **`piachk`** (`piachk.asm`, the tapes, the disks and the cartridge's
   chips bank): the reads first as before, then $38, `P_PIAF`, $3C.
-- **`dchain`**: `LDA PORTB`, `CMP PBCTL`, and PORTB $FF only where they
-  differ (A1 lost, at 0 or 1, makes them one register; a good XL/XE's
-  port B reads its pins, never $3C).
+- **`dchain`**: PORTB $FF only with `PIABAD` 0 (it compared PORTB and PBCTL until the one page's
+  Task S3).
 - `probe.asm`'s `P_PIAX` is gone (no user left).
-- `build.py`'s `NOPBCHK`: the boot disk's ROM piece (1 byte free) and
-  RAM8 (5) have no room for `dchain`'s 8 bytes and keep v0.16's PORTB $FF;
-  `pbchk_report` prints which (a known limit: on those two, with A1 stuck
-  at 1, the chain to the next piece still enables CB1's interrupt).
 - **Room** (bytes free, before -> after): the cartridge's bank 0 199 ->
   206 before its font (`P_PIAF` inline, 161, for `piachk`, 157, its call
   and `lr_pass`'s BASIC-out write), 178 with fix round 1's reads first
@@ -5045,8 +5044,8 @@ takes, on `inputs`. "Not complete" is one signal in one place, the macro
 the notice; `partial` and stage 2's `notdone` (bank 4 `NOT CHECKED`,
 R66) each play it, then keep their own wait (`notdone` its `AUTON`
 rounds, `partial` its loop). `RPNOTE` is set where an image has either
-(`partial`: `system/common.asm`'s `HASPART`; `notdone`: stage 2's
-`RAMPIA`); a one-load image's parts play stage 1's table. An image with
+(`partial`: `system/common.asm`'s `HASPART`; `notdone`: stage 2 and
+the long memory test); a one-load image's parts play stage 1's table. An image with
 no room (`build.py`'s `NONOTE`: `diag-8k-03-input`) keeps v0.16's
 start-up chirp there, and the build prints which (`note_report`, which
 also stops the build if such a result has no notice in its table). The

@@ -152,15 +152,11 @@ dc_ns	sta SDMCTL
 	sta COLOR2
 	lda #C_WORK
 	sta COLOR4
-	.ifndef NOPBCHK
-	lda PORTB		; XL/XE: the OS in (SIOV), BASIC out, main RAM:
-	cmp PBCTL		; PORTB $FF, unless it reads as PBCTL does (A1 not
-	beq dc_pb		; reaching the PIA: both PBCTL, or both DDRB), where
-	.endif			; the $FF would land in PBCTL, an interrupt enabled
-	lda #$FF		; just before the cli below (the flow-first plan's
-	sta PORTB		; Task 7). (400/800: an input port, the write does
-dc_pb				; nothing.) NOPBCHK (build.py: no room, 8 bytes):
-				; v0.16's write, $FF whatever PORTB reads
+	lda PIABAD		; port B as SIOV needs it, the OS in, BASIC out,
+	bne dc_pb		; main RAM: $FF; never with the PIA bad (boot.asm)
+	lda #$FF		; (400/800: an input port, the write does nothing)
+	sta PORTB
+dc_pb
 	lda #<SYSVBV		; the OS's own VBI (the long test hooks it)
 	sta VVBLKI
 	lda #>SYSVBV

@@ -1337,7 +1337,8 @@ s_pia	dta d' PIA',$FF
 	.endif
 
 ; nchip: X = the next chip after X ($FF: the first) that is BAD in DTRES, in the
-; codes' order, ANTIC, GTIA, POKEY, the PIA; C set: none. Uses A and Y.
+; codes' order, ANTIC, GTIA, POKEY, the PIA; C set: none. Uses A and Y. (Where final or chipln is.)
+	.if [.not .def XFINAL] .or [[.def RAM8] .and [[.def MENUCODE] .or [.def RESPAGE]]]
 nchip	inx
 	cpx #4
 	bcs nc_x
@@ -1348,6 +1349,7 @@ nchip	inx
 	clc
 nc_x	rts
 nc_row	.byte DT_ANTIC-DTRES, DT_GTIA-DTRES, DT_POKEY-DTRES, DT_PIA-DTRES
+	.endif
 
 bitn	.byte 1, 2, 4, 8, 16, 32, 64, 128
 

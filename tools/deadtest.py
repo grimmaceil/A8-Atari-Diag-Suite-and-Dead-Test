@@ -174,7 +174,7 @@ def suitestart():
     return ','.join(f'0:{a:04X}={v:02X}' for a, v in {**new, 0xBFEE: n & 255, 0xBFEF: n >> 8 & 255}.items())
 
 
-SUITE = ['--carpoke', suitestart()]
+SUITE = ['--carpoke', suitestart(), '--dtres', '00' * 16]       # (no dead test before it: every row OK)
 # The flow-first plan's Task 18 (every test ends by an input the fault
 # leaves; NOT TESTED; tests 2-6 with no frame clock): its walks, measured on
 # its build (the presses after test 1's result, up from about 116 s on the
@@ -7031,7 +7031,7 @@ CHECKS.update({
                                ('fn', t, functools.partial(op_suite_rowcol, {-1: labs}))])
        for k, f, m, t, last, labs in (('16k', 'diag-16k-01-ram.cas', [], 60, '^ 0.#summary#', ('diag-16k-01-ram.lab', 'diag-16k-01-ram.s2.lab')),
                                 ('8k', 'diag-8k-04-ports.cas', [], 130, 'TEST 5 PASS', ('diag-8k-04-ports.lab', 'diag-8k-04-ports.p1.lab')),
-                                ('32k', 'diag-32k-xl-xe.cas', XL3, 90, '#2#keyboard#', ('diag-32k-xl-xe.lab', 'diag-32k-xl-xe.s2.lab', 'diag-32k-xl-xe.sys.lab')))}})
+                                ('32k', 'diag-32k-xl-xe.cas', XL3, 110, '^ 0.#7#video', ('diag-32k-xl-xe.lab', 'diag-32k-xl-xe.s2.lab', 'diag-32k-xl-xe.sys.lab')))}})
 
 
 # The machine and the chips' results in the suite (the suite's plan, Task S3).
@@ -7054,11 +7054,11 @@ def op_suite_mach(xl, labs, screens, events, out):
 
 
 def dtres(**kw):
-    """DTRES's 16 bytes as sim.py's --dtres takes them: every row OK but kw's, by their results' names."""
+    """DTRES's 16 bytes as sim.py's --dtres takes them: every row OK but kw's, by their results' names, or a number."""
     rows = {r['sym']: r for r in mkrows.table()['rows']}
     b = bytearray(16)
     for k, v in kw.items():
-        b[DTROW[k]] = rows[k]['results'][v][0]
+        b[DTROW[k]] = v if isinstance(v, int) else rows[k]['results'][v][0]
     return b.hex()
 
 
@@ -7073,6 +7073,23 @@ def op_suite_dtres(want, screens, events, out):
         return ['no peek of $0340']
     got, exp = bytes.fromhex(m[1]), bytes.fromhex(dtres(**want))
     return [f'{k}: {got[i]}, not {exp[i]} ({want.get(k, "OK")})' for k, i in DTROW.items() if got[i] != exp[i]]
+
+
+def op_suite_piabad(screens, events, out):
+    """chipchk with the PIA bad at bank 0's boot alone (PIABAD 1, a PIA that answers now): DTRES's row
+    turns BAD (REGISTERS); found bad here alone: PIABAD turns 1 too."""
+    miss, want = [], bytes.fromhex(dtres(PIA='REGS'))[0]
+    for was, pia in ((1, True), (0, False), (0, True)):
+        r = SuiteRun('XL/XE', None, 'syskb')
+        r.put(PIABAD=was)
+        r.hw.nopia = not pia
+        r.hw.ram[0x340:0x350] = bytes(16)
+        r.call('CHIPCHK')
+        got = r.hw.ram[0x340], r.hw.ram[r.lab['PIABAD']]
+        exp = (want, 1) if was or not pia else (0, 0)
+        if got != exp:
+            miss.append(f'PIABAD {was}, the PIA {"answers" if pia else "out"}: DTRES {got[0]}, PIABAD {got[1]}, not {exp}')
+    return miss
 
 
 def op_suite_dtnums(screens, events, out):
@@ -7093,6 +7110,7 @@ T32LABS = {-1: ('diag-32k-xl-xe.lab', 'diag-32k-xl-xe.s2.lab', 'diag-32k-xl-xe.s
 DTPEEK = ['--bss', '0x0340', '--peek', '0-D']
 CHECKS.update({
     'op-suite-dtnums': (None, [], [('fn', 0, op_suite_dtnums)]),
+    'op-suite-piabad': (None, [], [('fn', 0, op_suite_piabad)]),
     # the PIA out every way, from power-on: the cartridge's suite and the 32K tape
     **{f'op-suite-mach-{i}-{x}-{p}': (f, m + start + ['--auto', '--pialog', '--bss', bss, '--peek', '23-23'] + opt,
                                       [('fn', t, functools.partial(op_suite_page, 'XL/XE' if x == 'xl' else '400/800')),
@@ -7112,14 +7130,16 @@ CHECKS.update({
                                     [('fn', 40, functools.partial(op_suite_dtres, want))])
        for k, given, opt, want in (
            ('good', {}, [], {}),
+           ('cant', {'PIA': 28}, ['--piaa0', '0'], {'PIA': 28}),       # (a CAN'T TEST stays one)
            ('kept', {'PIA': 'SELECT', 'GTIA': 'PAL', 'POKEY': 'P06', 'ANTIC': 'VCOUNT'}, ['--piaa0', '0'],
             {'PIA': 'SELECT', 'GTIA': 'PAL', 'POKEY': 'P06', 'ANTIC': 'VCOUNT'}),
            ('pia', {}, ['--piaa0', '0'], {'PIA': 'REGS'}), ('antic', {}, ['--vcountstuck', '0'], {'ANTIC': 'VCOUNT'}),
            ('gtia', {}, ['--gtiadead'], {'GTIA': 'COLL'}), ('random', {}, ['--pokeydead'], {'POKEY': 'P01'}),
            ('nopokey', {}, ['--nopokey'], {'POKEY': 'GONE'}), ('timer4', {}, ['--pokeyt4dead'], {'POKEY': 'P08'}))},
     # the dead test's four BAD, all named on the menu and the results page, on no test's page
-    'op-suite-badchips': ('diag-cart-8mbit.car', SUITE + ['--dtres', dtres(PIA='SELECT', GTIA='PAL', POKEY='P06', ANTIC='VCOUNT'), '--auto'],
-                          [('fn', 150, functools.partial(op_suite_page, '400/800')), (150, '15|BAD CHIPS         ANTIC GTIA POKEY PIA\n')])})
+    'op-suite-badchips': ('diag-cart-8mbit.car', SUITE + ['--dtres', dtres(PIA='SELECT', GTIA='PAL', POKEY='P06', ANTIC='VCOUNT'), '--auto', '--kb', '2B:145,2B:155'],
+                          [('fn', 170, functools.partial(op_suite_page, '400/800')), (170, '15|BAD CHIPS         ANTIC GTIA POKEY PIA\n'),
+                           (170, '12|BAD CHIPS         ANTIC GTIA POKEY PIA\n'), (170, 'TEST 4 NOT TESTED'), (170, '!TEST 4 PASS')])})
 
 
 PAGE = 512              # a word's samples: whole pages of this many

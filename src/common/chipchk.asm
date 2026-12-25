@@ -217,10 +217,15 @@ ck_pq	lda #$40		; IRQEN and AUDCTL as the suite has them
 ; select fault lands it; the flow-first plan's Task 7). A select line that
 ; let go after the boot's probe, with PBCTL's $3C in force (A1 at 0: a
 ; write meant for PBCTL lands in port B's latch), meets its reads first
-; (port A and port B there, not $3C): nothing written.
+; (port A and port B there, not $3C): nothing written. Bad here or at bank
+; 0's boot (PIABAD: once is enough), it is both, PIABAD and DTRES's row: what
+; no test may use, the menu names.
+	lda PIABAD
+	bne ck_pi
 	jsr piachk
 	bcc ck_x
-	ldx #DT_PIA-DTRES
+	inc PIABAD
+ck_pi	ldx #DT_PIA-DTRES
 	ldy #DR_PIA_REGS
 	jsr ck_bad
 	lda INOK		; (the sticks untrusted from now: INOK bit 2)

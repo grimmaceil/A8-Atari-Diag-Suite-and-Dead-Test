@@ -75,6 +75,13 @@ def stub_disk():
                            {'RAM8': Path(f'{stub}.bin'), 'RAM16': Path(f'{stub}.bin')})
 
 
+def _mach(screens, events, out):
+    """op-suite-mach-disk-xl: deadtest.py's two, the probe by RAM16's labels."""
+    import deadtest
+    return deadtest.op_suite_page('XL/XE', screens, events, out) + \
+        deadtest.op_suite_mach(True, {-1: ('disk-ram16.lab',)}, screens, events, out)
+
+
 def real_disk():
     """build/diag-disk-fast.atr: the boot disk, FAST (no slow patterns)."""
     import build
@@ -300,15 +307,19 @@ CHECKS = {
     # menu's row 15 (START at 26 s and 50 s) and the results' row 12 (8 at 62 s:
     # the final red), line 0 on both the RAM's PASS; and the long memory test
     # from the menu (SPACE at 76 s, 9 at 86 s; SPACE at 110 s ends it after its
-    # first pass) green, ALL PASSED. fe1e394: RAM PASSED  PIA BAD in
+    # first pass) yellow, bank 4 NOT CHECKED. fe1e394: RAM PASSED  PIA BAD in
     # both summaries, red, FAIL and PIA BAD on line 0
     'rm-pia': (real_disk, XL3 + ['--piaa0', '0', '--con', 'START:26,START:50',
                                  '--kb', '35:62:0.3,21:76:0.3,30:86:0.3,21:110:0.3'],
                [(26, 'RAM PASSED  BANK 4 NOT CHECKED'), (26, 'FAILURES: 0'), (20, 26, '!COLBK $34'), (60, '!COLBK $34'),
                 (52, 60, ' 0 RAM              PASS'), (52, 60, '15|BAD CHIPS         PIA'),
                 (68, 76, '0 RAM, BANKS      PASS'), (68, 76, '12|BAD CHIPS         PIA'),
-                (68, 76, 'COLBK $34'), (98, 140, '#xl/xe#'), (128, 140, 'ALL PASSED'),
-                (128, 140, 'COLBK $C8'), (98, 140, '!COLBK $34')]),
+                (68, 76, 'COLBK $34'), (98, 140, '#xl/xe#'), (128, 140, 'RAM PASSED  BANK 4 NOT CHECKED'),
+                (98, 140, '!ALL PASSED'), (138, 140, 'COLBK $1C'), (98, 140, '!COLBK $34')]),
+    # the suite's plan, Task S3 (deadtest.py's op-suite-mach-*): A0 at 1 from power-on, every piece loaded:
+    # the machine right, no chip on a test's page, nothing but the PIA's probe (RAM16's boot) writes $D301
+    'op-suite-mach-disk-xl': (real_disk, XL3 + ['--piaa0', '1', '--auto', '--pialog', '--bss', '0x0800', '--peek', '23-23'],
+                              [('fnout', 120, _mach)]),
     # 8K: test 6 without the "hello" recording (it needs 16K)
     'hello8k': (real_disk, ['--ram', '0x2000', '--auto', '--walk', '6'],
                 [(300, 'TEST 6 PASS'), (300, '!HELLO 7 TIMES')]),

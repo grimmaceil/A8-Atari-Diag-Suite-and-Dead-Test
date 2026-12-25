@@ -159,11 +159,6 @@ STAB = {'PASSES': 1}
 # NOROWS: a program that shows no coloured line of the board has none of the
 # code for it (defs.asm's PAINT, about 50 bytes): the long memory test
 # (tape2), and with no room for it the boot disk's RAM8 and VIDEO.
-# NOPBCHK (the flow-first plan's Task 7): a boot disk piece with no room
-# for its loader's port B check (dload.asm's dchain: PORTB $FF only where
-# PORTB and PBCTL read differently, so A1 lost can't put the $FF in PBCTL,
-# an interrupt enabled just before its cli; 8 bytes) keeps v0.16's PORTB
-# $FF; pbchk_report prints which.
 P2 = {'PART2': 1}
 TAPES = [('tape1', 'diag-8k-01-ram', ['main.asm', 'stage2.asm'],   # (no room for the notice nor
           dict(P2, NORAMK=1, NOTICKS=1, NONOTE=1)),       # the chirp's ticks)
@@ -1655,14 +1650,15 @@ PIABOOT = {'cart8m-ram': "the cartridge's bank 0 (its RAM test)",
 
 
 # The signals' Task 13: the images and pieces with a "not complete" result
-# (system/common.asm's HASPART: partial; stage 2's NOTDONE), by
+# (system/common.asm's HASPART: partial; notdone.asm's NOTDONE), by
 # build/'s name, and what note_report calls them. A one-load image's later
 # parts (.s2, .sys: SHLIB) take its first part's tone table.
 NOTEIMGS = {**{n: n for _, n, _, _ in TAPES}, 'dset-sound16': "the disk set's sound disk (16K)",
             'cart8m-ram': "the cartridge's bank 0", 'cart8m-sysa': "the cartridge's bank 1",
             'cart8m-sysb': 'bank 2', 'cart8m-syskb': "test 2's bank",
             'cart8m-sysc': "test 7's bank",
-            'disk-ram16': "the boot disk's RAM16", 'disk-rom': 'ROM', 'disk-results': 'RESULTS',
+            'diag-memtest-cart': "the cartridge's long memory test",
+            'disk-mem': "the boot disk's", 'disk-ram16': "the boot disk's RAM16", 'disk-rom': 'ROM', 'disk-results': 'RESULTS',
             'disk-menu': 'MENU', 'disk-input': 'INPUT', 'disk-console': 'CONSOLE',
             'disk-ports': 'PORTS', 'disk-sound': 'SOUND', 'disk-video': 'VIDEO'}
 
@@ -1754,23 +1750,6 @@ SPKIMGS = {**{n: n for _, n, _, _ in TAPES},
            **{f'disk-{p.lower()}': f"the boot disk's {p}"
               for p in ('RAM8', 'SUM8', 'RAM16', 'MENU', 'ROM', 'RESULTS', 'INPUT', 'CONSOLE',
                         'PORTS', 'SOUND', 'VIDEO', 'MEM')}}
-
-
-def pbchk_report():
-    """The flow-first plan's Task 7, printed: the boot disk's pieces whose
-    loader (dload.asm's dchain, DC_PB in their labels: not the boot's, which
-    writes no port B) writes PORTB $FF only where PORTB and PBCTL read
-    differently, and those given NOPBCHK (build_disk: no room), which keep
-    v0.16's PORTB $FF."""
-    new, old = [], []
-    for n, w in SPKIMGS.items():
-        for f in (BUILD / f'{n}.lab', BUILD / f'{n}.s2.lab'):     # (a one-load image's
-            if not f.exists() or 'DC_PB' not in labels(f):        # stage 2: RAM16's loader)
-                continue
-            (old if ' -d:NOPBCHK=' in open(f, encoding='latin-1').read(4096) else new).append(w)
-    print("the boot disk's loader writes port B only where it reads as a port (the flow-first "
-          f"plan's Task 7): {', '.join(dict.fromkeys(new))}; not (no room, v0.16's PORTB $FF): "
-          f"{', '.join(dict.fromkeys(old)) or 'none'}")
 
 
 def speaker_report():
@@ -1936,7 +1915,6 @@ def make(a):
     note_report()
     codes_report()
     speaker_report()
-    pbchk_report()
     signals_report()
     (BUILD / 'assembled.txt').write_text('\n'.join(dict.fromkeys(ASSEMBLED)) + '\n')
     if a.fast:                      # FAST builds skip test patterns: not for use,

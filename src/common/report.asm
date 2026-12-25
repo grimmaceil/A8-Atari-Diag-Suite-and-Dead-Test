@@ -44,7 +44,7 @@ RPAUTO	= 1			; cartridge's banks, a tape's, a disk's pieces):
 ; RPNOTE: the notice ("not complete", defs.asm's NOTICE: T_N1-T_N3) is in
 ; the tone table, for the image's not-complete results: the system tests'
 ; partial (system/common.asm: final's, where final is in this image or
-; piece, and test 1's own, RAMRULE) and stage 2's notdone. NONOTE (build.py: an image
+; piece, and test 1's own, RAMRULE) and notdone's (stage 2, the long memory test). NONOTE (build.py: an image
 ; with no room for it) keeps v0.16's start-up chirp there, and the table
 ; without them; so does the alternate notcomplete.v16 (signals.txt,
 ; SG_NOTCOMPLETE_V16: v0.16's sound put back by build.py's switch).
@@ -62,6 +62,8 @@ RPNOTE	= 1
 	.elseif .def NTTST	; (system/main.asm)
 RPNOTE	= 1
 	.endif
+	.elseif .def XSWEEP	; the long memory test (notdone)
+RPNOTE	= 1
 	.endif
 	.endif
 	.elseif .def SHLIB
@@ -139,16 +141,14 @@ RPITEM	= RPIT_R|RPIT_S
 	.endif
 	.endif
 	.endif
-	.ifdef RPNOTE
-	.ifndef RPSYS
-	.error "RPNOTE: the notice's kinds (T_N1-T_N3) follow RPSYS's"
-	.endif
+	.if [.def RPSYS] .or [.def RPNOTE]
+RPLOW	= 1			; (rlong and rshort: the notice's kinds come after them)
 	.endif
 
 ; Tone table: frequency (AUDF), flash color, length and the pause after it,
 ; both in units of 256 scan lines (16 ms); the kinds' numbers: defs.asm's
 ; T_*. Made from src/common/signals.txt (its [elements]: long, short,
-; closer, the charge, passbeep, doom, rlong and rshort under RPSYS, the
+; closer, the charge, passbeep, doom, rlong and rshort under RPLOW, the
 ; notice under RPNOTE, the marker under RPMARK) by tools/mksignals.py,
 ; which build.py runs first: build/signals.asm's macros (defs.asm includes
 ; it), which also check the T_* numbers against the layout. Not to be

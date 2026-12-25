@@ -499,10 +499,18 @@ st_any	lda BADMASK,x
 	bne st_bad
 	dex
 	bne st_any
+	.ifdef XSWEEP
+	lda OSRAM		; none, but bank 4 NOT CHECKED (the PIA, osoff):
+	cmp #3			; not a pass (R66)
+	beq notdone
+	.endif
 	jmp pass
 st_bad	lda BCOL		; yellow if every error was intermittent
 	sta RPCOL
 	jmp report
+	.ifdef XSWEEP
+	icl '../common/notdone.asm'
+	.endif
 
 redraw	= summary		; scrtoggle's text screen
 
@@ -1081,6 +1089,14 @@ summary	jsr scr_on
 	lda #<s_noerr
 	ldy #>s_noerr
 	jsr puts
+	.ifdef XSWEEP
+	lda OSRAM		; (bank 4 NOT CHECKED: never ALL PASSED)
+	cmp #3
+	bne su_ap
+	PRINT 21, 0, s_os4nc
+	jmp su_end
+su_ap
+	.endif
 	PRINT 21, 0, s_nextok
 	jmp su_end
 su_bad	lda NSOLID
@@ -1589,6 +1605,9 @@ s_result dta d'RESULT: ',$FF
 s_noerr	dta d'NO ERRORS',$FF
 s_nsol	dta d' SOLID, ',$FF
 s_nextok dta d'ALL PASSED',$FF
+	.ifdef XSWEEP
+s_os4nc	dta d'RAM PASSED  BANK 4 NOT CHECKED',$FF
+	.endif
 s_nextbad dta d'FIX SOLID FIRST',$FF
 				; the three ways (the three-ways plan): back to
 	.ifdef CART		; the menu (the boot disk's: CART) or the test

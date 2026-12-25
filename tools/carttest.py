@@ -1981,20 +1981,22 @@ CHECKS = {
                                [spkaspokey(0, 4)])
        for x, m in (('', []), ('-xl', XL3))},
     # the long memory test with the PIA bad from power-on (A0 at 0; its tape loads as the 32K tape
-    # does): the RAM's test says the RAM alone (Mike, 2026-12-24), so a good machine's: green, ALL
-    # PASSED, the charge, the machine named. Main RAM only (no port B to switch the OS or a 130XE's
-    # banks by), so both machines run it as a 48K 400/800: a key at 40 s, two passes, the summary from
-    # 72.4 s. R at 80 s: the test again. mem-*-good: no fault (the summary from 44.3 s on the XL/XE,
-    # its 64K and bank 4; 36.9 s on the 400/800; a key at 20 s: one pass)
+    # does): the machine named, no chip. Main RAM only (no port B to switch the OS or a 130XE's banks
+    # by), so both machines run it as a 48K 400/800: a key at 40 s, two passes, the summary from 72.4 s.
+    # That is all a 400/800's RAM: green, ALL PASSED, the charge. Not an XL/XE's: bank 4 NOT CHECKED,
+    # yellow, the notice, never ALL PASSED. R at 80 s: the test again. mem-*-good: no fault (the summary
+    # from 44.3 s on the XL/XE, its 64K and bank 4; 36.9 s on the 400/800; a key at 20 s: one pass)
     **{f'mem-{c}-pia-a0': ('diag-16k-memtest.cas',
                            m + ['--piaa0', '0', '--kb', '21:40:0.25,28:80:0.2'],
                            [(72, f'#{f}#'), (70, 80, 'PASSES 2'), (70, 80, 'RESULT: NO ERRORS'),
-                            (70, 80, 'ALL PASSED'), (88, '!BAD CHIPS'), (88, '!PIA BAD'),
+                            (88, '!BAD CHIPS'), (88, '!PIA BAD'),
                             ('ev', 1, 88, 0xD01A, 0x34, 'max', 0),
-                            ('ev', 72, 80, 0xD200, 81, 'min', 1),
                             ('ev', 1, 88, 0xD200, 121, 'max', 0),
-                            (81, 88, 'SPACE/START/]: END AFTER PASS'), (81, 88, f'#{f}#')])
-       for c, m, f in (('xl', XL3, 'xl/xe'), ('800', [], '400/800'))},
+                            (81, 88, 'SPACE/START/]: END AFTER PASS'), (81, 88, f'#{f}#')] + end)
+       for c, m, f, end in (
+           ('xl', XL3, 'xl/xe', [(70, 80, '21|RAM PASSED  BANK 4 NOT CHECKED'), (88, '!ALL PASSED'), (78, 80, 'COLBK $1C'),
+                                 ('ev', 72, 80, 0xD200, 81, 'max', 0), ('ev', 72, 80, 0xD200, 60, 'min', 1)]),
+           ('800', [], '400/800', [(70, 80, 'ALL PASSED'), ('ev', 72, 80, 0xD200, 81, 'min', 1)]))},
     **{f'mem-{c}-good': ('diag-16k-memtest.cas', m + ['--kb', '21:20:0.25'],
                          [(50, f'#{f}#'), (50, 'ALL PASSED'), (50, '!PIA BAD'),
                           (46, 50, 'COLBK $C8'),

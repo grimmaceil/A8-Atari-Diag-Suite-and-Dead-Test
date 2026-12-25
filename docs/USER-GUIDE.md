@@ -2212,6 +2212,8 @@ says `RAM PASSED  BANK 4 NOT CHECKED`, never `ALL PASSED`, and the
 result is steady yellow with the notice, long, short, long (as when not
 every test ran), not red: the RAM isn't at fault. (On the cartridge
 the chips' check after the last bank names the PIA for the menu, below.)
+The long memory test ends the same way: it couldn't test bank 4, nor a
+130XE's extra banks.
 
 When a bank fails, its line shows the bad data bits:
 
