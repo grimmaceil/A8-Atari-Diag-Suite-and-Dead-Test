@@ -328,7 +328,8 @@ WALKS = {
                  [('S17', 'DISK ERROR', 'on', 60), ('S3', 'DONE.', None, 60)]),
     # (the memory test's disk under 16K: the 8K tape's own program, its two parts behind the
     # two-program boot; d8kmem's 48K loads the 16k one)
-    'd8kmem8': ('disktest', 'diag-8k-memtest.atr', ['--ram', '0x2000'], TAPE8['8kmem'][1]),
+    'd8kmem8': ('disktest', 'diag-8k-memtest.atr', ['--ram', '0x2000', '--osrom', '@0E86D61D'], TAPE8['8kmem'][1]),     # (a real OS: MACH takes
+    # the simulator's stand-in for an XL/XE's, and this test sends an XL/XE to the 16k one)
     'd16kmem': ('disktest', 'diag-16k-memtest.atr', [], MEM),
     # the dead test
     # (the standalone reads its keys on a fault only: a pass has no code to play again and row
@@ -698,7 +699,8 @@ def checks(suite):
                         on += ['--on', '~' + eff[1], '-']
                     if again:
                         on += ['--on', f'~!{marker.split("&&")[-1]}@1.5', '-', '--on', '~' + (
-                            'RAM TEST  &&TESTING' if marker == RAMTAPE else '####' if eff == 'again' else eff[1]), '-']
+                            'RAM TEST  ' if marker == RAMTAPE else '####' if eff == 'again' else eff[1]), '-']    # (the tape's last part
+                        # tests its loader's RAM again in 2 s, as v0.16.30 did: the page at work is gone before the 1.5 s are over)
                     said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + ["the prompt's code over"] * over
                             + labels[i + 1:end + 1]
                             + [f'{eff[1]!r}'] * (not nothing and eff[0] == 'then')
