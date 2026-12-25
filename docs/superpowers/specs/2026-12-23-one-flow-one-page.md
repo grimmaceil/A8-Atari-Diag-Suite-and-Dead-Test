@@ -57,8 +57,9 @@ test and menu".
 
 9. **One working colour,** dark blue ($84), for every border while a test runs or waits (Mike: "yes just reserve red for
    errors"). It replaces the colour for each part.
-10. **The CRC32 needs good RAM, nothing else.** With a RAM bank really bad, test 1's ROM lines read CAN'T TEST. A bad PIA
-   is no reason to skip a ROM that can be read.
+10. **The CRC32 needs good RAM, nothing else.** With a RAM bank really bad, the CRC32 lines read CAN'T TEST, and so do BASIC
+   and the XEGS's game, which only test 1 reads. The OS and SELF-TEST lines keep the dead test's result: it read them with
+   no RAM. A bad PIA is no reason to skip a ROM that can be read.
 
 ## The flow, for every machine and every fault
 
