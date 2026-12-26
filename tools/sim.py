@@ -159,16 +159,16 @@ The other chips' faults (the dead test's chip checks):
                            generator, as it always was
   --pokeyt4dead            POKEY's timer 4 never runs out (IRQST bit 2 never
                            set), while RANDOM and timer 1 work: a real fault
-                           that passes stage A's POKEY check and fails the
-                           show bank's P_TIMER
+                           that passes a check of timer 1 and fails a
+                           P_TIMER of timer 4
   --pokeyt2dead            POKEY's timer 2 never runs out (IRQST bit 1 never
                            set, alone or joined with timer 1), while RANDOM
                            and timers 1, 3 and 4 work (the flow-first plan's
                            Task 11: the show bank's heartbeat is timer 2)
   --pokeyt4until SECS      with --pokeyt4dead: timer 4 dead from power-on
                            only until SECS seconds, then working (a fault
-                           that clears: stage A's P_TIMER meets it, the
-                           show bank's doesn't)
+                           that clears: an early P_TIMER meets it, a
+                           later one doesn't)
   --pokeyt4from SECS       timer 4 never runs out from SECS seconds on (IRQST
                            bit 2 never falls from then; RANDOM and timers 1
                            and 2 work): a timer that dies in the middle of
@@ -533,8 +533,7 @@ text screen shows every character as '?'.
                            0-63, and its sweep shows inverted bytes) only
                            characters 0-63
   --cpustop @LABEL         the CPU stops at LABEL's first fetch (the
-  --cpustop [BANK:]ADDR    flow-first plan's Task 3: where a test hangs, the
-                           border keeps the crumb it painted): a .car's dead
+  --cpustop [BANK:]ADDR    flow-first plan's Task 3: where a test hangs): a .car's dead
                            bank's label (build/dead<N>.lab next to the
                            image: in the bank it is in), or an address (hex;
                            with BANK, only while that cartridge bank is in).
@@ -2096,7 +2095,7 @@ def _dma_at(hw, t):
 def _screen_rewritten(self, f0):
     """_rows_rewritten's rows as text; a row whose first line came with the
     display list's DMA off (DMACTL bit 5) blank, as --shot draws it: ANTIC
-    fetched nothing there (stage A's GTIA check turns its screen on in the
+    fetched nothing there (a check may turn its screen on in the
     frame it writes the pointer, the pointer before that leading nowhere)."""
     rows = []
     unreadable = self.font_empty()
@@ -3319,6 +3318,7 @@ def _main():
                 mpu.pc == reset_pc or mpu.pc == 0xBFE0 and car[0x1FFD] & 0x80
                 and not car[hw.carbank * 0x2000 + 0x1FFD] & 0x80):
             hw.handed = True
+            notrun = f'{hw.ram[0x34E]:02X} {hw.ram[0x34F]:02X}'    # (DTRES 14 and 15, BANK 4's and BASIC's: the dead test's own)
             if a.dtres:
                 hw.ram[0x340:0x340 + len(a.dtres)] = a.dtres
             dead.append(dead_line())
@@ -3326,7 +3326,7 @@ def _main():
                 hw.aline = max(hw.line, 1)
             if mpu.pc != reset_pc:           # (the OS's cold start fills low RAM again)
                 lowram_before = bytes(hw.ram[:0x800])
-                print(f'hand-over at {hw.line / LINES_PER_MS / 1000:.2f} s, bank {hw.carbank}')
+                print(f'hand-over at {hw.line / LINES_PER_MS / 1000:.2f} s, bank {hw.carbank}, not run: {notrun}')
         if hw.romtraps is not None and hw.handed and hw.is_rom(mpu.pc):
             hw.trap(mpu.pc)
         if mpu.pc == XITVBV and antic is None:     # (--cycles: the OS's own, at $E462)

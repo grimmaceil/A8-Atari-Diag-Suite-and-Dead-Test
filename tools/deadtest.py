@@ -48,21 +48,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import carttest   # noqa: E402
 import suitepool   # noqa: E402
-from mkromid import chipline, line   # noqa: E402
-from mkromid import POK_NONE, pokey_out, pokey_text, pokey_words   # noqa: E402 (Task D2)
+from mkromid import chipline   # noqa: E402
+from mkromid import POK_NONE, pokey_out, pokey_text   # noqa: E402 (Task D2)
 import mkromid   # noqa: E402 (the OS rows' chips)
 import mkdtext   # noqa: E402 (text.txt's lines: Task D4's keys rows)
 import mkrows   # noqa: E402 (the one page's table: the one-page plan's Task 1)
-from carttest import BUS800, KEYS4, XE3, XL3   # noqa: E402, F401 (D3's machines and keys)
-from carttest import writes   # noqa: E402 (the shared helper)
-from carttest import GO8M, GO8M_KEY, T_GO   # noqa: E402 (a key in the pass's hold: the flow-first plan's Task 2)
+from carttest import BUS800, XE3, XL3   # noqa: E402 (D3's machines)
+from carttest import GO8M, GO8M_KEY   # noqa: E402 (a key in the pass's hold: the flow-first plan's Task 2)
 from carttest import T1X, T1XXL   # noqa: E402 (test 1's 16 passes: the flow-first plan's Task 16)
 from carttest import PINLOG, pb_safe, _pb_safe   # noqa: E402, F401 (port B's pins: Tasks 5-7)
-from carttest import notegap, notes   # noqa: E402 (voice 1's notes: the signals' Task 13)
-from carttest import spknotes   # noqa: E402 (the speaker's: the signals' Task 15, shared since 16a)
-from carttest import spkaspokey   # noqa: E402 (voice 1's notes on the speaker too: Task 9's PIA code)
-from carttest import notes_span, sig_items   # noqa: E402 (several faults' notes: Task 16a)
-from carttest import sig_audf, sig_beeps, sig_notes, sig_span, sig_speaker   # noqa: E402
+from carttest import sig_items, sig_notes, sig_speaker   # noqa: E402 (the signals' notes)
 # The flow-first plan's Task 16: stage A reads every OS chip 16 times, so in
 # a round with the RAM good (and the PIA good: with it bad no OS is read)
 # whatever comes after stage A comes later: SA16 s on a 400/800 (its OS
@@ -77,12 +72,10 @@ SA16, SA16XL = 2.618, 3.204
 # The flow-first plan's Task 17 (the suite's inputs, INOK): T_HO, a part
 # out from just after GO8M's hand-over (17.35 s on the 400/800 and XL3)
 # and before the suite's boot asks its chips (test 2's bank's inboot,
-# entered at 18.21 s on both: measured on Task 17's build); T_SUM, T_SUMXE
-# the RAM summary up (the chips' bank at 32.47 s on the 48K 400/800, 62.36
-# s on the 130XE, the summary drawn ~0.15 s on; looked at a little later);
+# entered at 18.21 s on both: measured on Task 17's build);
 # SUITEPEEK: the cartridge suite's BSS bytes for suitebss (the plan's
 # helper: INOK $D7, NOCLK $EC)
-T_HO, T_SUM, T_SUMXE = 5.76, 34, 66        # (the one-page dead test: the hand-over at 5.56 s, 5.66 s on XL3 and XE3, by the
+T_HO = 5.76        # (the one-page dead test: the hand-over at 5.56 s, 5.66 s on XL3 and XE3, by the
 #   simulator's START at 1 s as the first page is judged)
 SUITEPEEK = ['--bss', '0x0800', '--peek', '40-EC']
 BUILD = carttest.BUILD
@@ -189,8 +182,6 @@ DEADBK = 4                      # the first dead bank: the cold start and each r
                                 # (start.asm):
                                 # the build's (deadbk(), below), this with no build yet (bank 4
                                 # since the bank-budget study's BB1 took the hello's bank out)
-PROW = {'PIA': 26, 'POKEY': 27, 'ANTIC': 28, 'GTIA': 29}   # (each part's code, the design's
-#   row: the cartridge suite's chip probes play the dead test's, the ho-* checks)
 
 
 def deadbk():
@@ -238,31 +229,6 @@ def ridsyms():
         if len(p) == 3 and p[1] == '=':
             syms[p[0]] = int(p[2])
     return syms
-
-
-def spoken(words, t1, t0=0):
-    """('fn', ...): these words started one after another from t0 to t1 s
-    whatever the screen showed: a phrase heard even where the screen is
-    scrambled. A word is started by a switch to its bank with A its entry
-    there (the simulator's cartridge A: line; the build's RIDW_<name> and
-    RIDWI_<name>, build/ridbanks.asm)."""
-    return ('fn', t1, functools.partial(_spoken, list(words), t1, t0))
-
-
-def _spoken(words, t1, t0, screens, events, out):
-    syms = ridsyms()
-    word = {(v, syms[f'RIDWI_{k[5:]}']): k[5:] for k, v in syms.items() if k.startswith('RIDW_')}
-    m = re.search(r'^cartridge A: (.*)$', out, re.M)
-    got = [word[int(b), int(a)] for t, b, a in
-           re.findall(r'([\d.]+) s bank (\d+) A=(\d+)', m.group(1) if m else '')
-           if t0 <= float(t) <= t1 and (int(b), int(a)) in word]
-    if any(got[i:i + len(words)] == words for i in range(len(got))):
-        return []
-    return [f'{t0}-{t1} s: never spoken: {" ".join(words)}' if t0 else
-            f'by {t1} s: never spoken: {" ".join(words)}']
-
-
-                # espeak's 1.57 s took 1.5); a key would stop it in its first bytes
 
 
 def after(a, b, t1):
@@ -505,31 +471,11 @@ def carloga(out):
             re.findall(r'([\d.]+) s bank (\d+) A=(\d+)', m.group(1) if m else '')]
 
 
-# The results page (the flow-first plan's Task 11, call C16): T_PG, T_PGXL
-# 1 s into the speaker's first round with --nopokey (SPKBK entered 2.07 s on
-# a 400/800, 2.96 s on XL3: sim.py's cartridge: line, Task 11's BASE
-# build), on the checks' 0.5 s looks; stage A's chips row with POKEY out
-T_PG = round(3.5 + SA16, 3)        # (+ SA16: the flow-first plan's Task 16's stage A)
-# VCOUNT stuck at 0 on XL3 (vc-stuck*, st-vc0, st-t7-nopic: their S()): round 2's show from
+# VCOUNT stuck at 0 on XL3 (st-vc*, st-t7-nopic: their S()): round 2's show from
 # 31.80 s, 1.57 s later than 2 SA16XL put it (measured, Task 9b: round 1's "antic bad" on the
 # speaker, Task PO, and the three-ways looks; the key at S(25) fell in its stage A): the key
 # and every press after it so much later
 VC0XL = 1.57
-T_F1T2 = 60.68
-T_F1T2XL = 66.17
-# ... and these, measured on Task 9b's bench pass and runs (each round's phrases on the speaker
-# too, Task PO, and the three-ways looks: the bad-PIA round's and the speaker's round's plays
-# longer): before, 60.68, 66.17, 56.24 (53.62 + SA16), 177.72 s
-T_F1T2, T_F1T2XL, T_F6T4, T_F6NP = 62.93, 70.40, 63.80, 190.09
-T_F1PO, T_F1POXL = 60.55, 69.54     # (POKEY, GTIA and the PIA out: ruling FR-3's F1, two-none-alone; measured;
-T_T4GO = 22.5           # (spk-t4dead-fault, ho-t4*: START inside the second round's code,
-DT4 = round(T_T4GO - T_GO, 2)   # timer 4 dead; DT4 its lateness against carttest's T_GO)
-# Since the flow-first plan's Task 16 the second round's SPKBK comes 2 x SA16
-# later (two stage A's of 16 reads a chip): 19.70 -> 24.94 s on a 400/800,
-# 21.27 -> 27.68 s on XL3; with GTIA dead too 26.61 s and 29.35 s, measured.
-# The presses so much later, the same point of the code, per machine
-T_T4GO, T_T4GOXL = round(T_T4GO + 2 * SA16, 2), round(T_T4GO + 2 * SA16XL + 2.02, 2)
-DT4, DT4XL = round(T_T4GO - T_GO, 2), round(T_T4GOXL - T_GO, 2)
 
 
 # Port B's pins on an XL/XE, its memory controller (the flow-first plan's
@@ -551,13 +497,6 @@ def _pb_safe_start(t1, screens, events, out):
     if at is None or at > t1:
         return [f'by {t1} s: the RAM never looked at']
     return _pb_safe(0, at, screens, events, out)
-
-
-def noclk(t1):
-    """('fn', ...): the suite's NOCLK (src/common/vars.asm: vsync gave up
-    waiting for a frame) is 1 at the run's end (suitebss(): the check gives
-    --bss 0x0800 --peek EC-EC, or a range that holds $EC)."""
-    return suitebss(t1, {'NOCLK': 1})
 
 
 def noclk_nofail(lo, hi, t1):
@@ -592,8 +531,8 @@ def suitebss(t1, want):
     """('fn', ...): the cartridge suite's BSS bytes at the run's end, want
     {label: value}, each label's place from the build's labels (bank 1's,
     cart8m-sysa.lab: NOCLK $08EC, TEST $08E0). Read as rom-8k-crc8 reads
-    zero page: the check gives --bss 0x0800 (the cartridge's BSS page) and
-    a --peek LO-HI (offsets in it) that holds every label's byte."""
+    zero page: the check gives --bss 0x0800 (the cartridge's BSS page), or --bssb with a place
+    in it, and a --peek LO-HI (offsets from it) that holds every label's byte."""
     return ('fn', t1, functools.partial(_suitebss, dict(want)))
 
 
@@ -610,10 +549,10 @@ def dt_is(chip, name, screens, events, out):
 def _suitebss(want, screens, events, out):
     lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
            lines_of(BUILD / 'cart8m-sysa.lab')) if len(p) == 3}
-    m = re.search(r'^BSS \$0800 \+([0-9A-F]{2}):((?: [0-9A-F]{2})+)', out, re.M)
+    m = re.search(r'^BSSB? \$(08[0-9A-F]{2}) \+([0-9A-F]{2}):((?: [0-9A-F]{2})+)', out, re.M)
     if not m:
         return ['no peek of BSS $0800 in the output (--bss 0x0800 --peek LO-HI)']
-    lo, got = 0x0800 + int(m[1], 16), m[2].split()
+    lo, got = int(m[1], 16) + int(m[2], 16), m[3].split()
     miss = []
     for name, v in want.items():
         at = lab.get(name, 0)
@@ -623,23 +562,6 @@ def _suitebss(want, screens, events, out):
         elif int(got[at - lo], 16) != v:
             miss.append(f'{name} ${got[at - lo]} at the end, not ${v:02X}')
     return miss
-
-
-def voice1(events):
-    """POKEY voice 1's notes: (line, AUDF1) for each write of AUDC1 with a
-    volume (its bits 0-3 not 0), AUDF1 as it is then: its last logged write
-    (sim.py logs a register write only when it changes the register, so a
-    run of notes at one pitch logs AUDF1 once, while each note turns AUDC1
-    on from off). The start of the plan's notes() (ruling R54; the signals'
-    Task 13 added the clock and each note's length: carttest.voice1_notes
-    and notes())."""
-    f, out = None, []
-    for ln, r, v in events:
-        if r == 0xD200:
-            f = v
-        elif r == AUDC1 and v & 0x0F:
-            out.append((ln, f))
-    return out
 
 
 def still(t0, t1):
@@ -673,18 +595,6 @@ def _still(t0, t1, screens, events, out):
         miss.append(f'{t0}-{t1} s: {len(moved)} changes of AUDF1, AUDC1 or COLBK, the first '
                     f'${r:04X} = ${v:02X} at {ln / carttest.LINES_PER_S:.2f} s')
     return miss
-
-
-def notecount(t0, t1, audf, n):
-    """('fn', ...): exactly n of voice 1's notes (voice1()) that start from
-    t0 to t1 s are at AUDF1 audf."""
-    return ('fn', t1, functools.partial(_notecount, t0, t1, audf, n))
-
-
-def _notecount(t0, t1, audf, n, screens, events, out):
-    c = sum(1 for ln, f in voice1(events)
-            if f == audf and t0 * carttest.LINES_PER_S <= ln < t1 * carttest.LINES_PER_S)
-    return [] if c == n else [f'{t0}-{t1} s: {c} notes at AUDF1 {audf}, not {n}']
 
 
 # no START at 1 s: sim.py presses it in every .car run (--pick, for an old
@@ -723,14 +633,6 @@ def standalone_masked(screens, events, out):
     return [] if got == STD_MASKED else [f'diag-deadtest.car masked: md5 {got}, not {STD_MASKED}']
 
 
-# Over-voltage (the specific-diagnoses plan's Task D1): the verdict's line
-# (text.txt's VERDICT MANY), its row 20 on a kernel screen, the fault core's
-# overvolt.flt as simulator flags, and what a single fault must never show
-# in 60 s (a no-RAM round and its turns' screens): the line in row 20 or in
-# the speaker's row 1, the word, the serial console's line
-MANYLINE = 'MANY FAULTS: CHECK THE POWER SUPPLY'
-
-
 # POKEY's parts named (the specific-diagnoses plan's Task D2; Mike: "The
 # faults are more specific so the diagnosis should be too"): by parts value v
 # (mkromid.py's: 1 RANDOM, 2 timer 1, 4 timer 2, 8 timers 3+4; 0 here: not
@@ -739,18 +641,6 @@ MANYLINE = 'MANY FAULTS: CHECK THE POWER SUPPLY'
 # first, "pokey"; stage A's phrase the same)
 def pokline(v):
     return chipline('POKEY', pokey_text(v) if v else POK_NONE)
-
-
-# The bad-PIA round (the flow-first plan's Task 8): T_NP, 3 s into the first
-# bad-PIA screen (NOPIABK's results), --piaa1 0 with the RAM good: the round's
-# probe fails, sbns proves bank 1, stage A runs from $0400 told (Y 2), the
-# console bank's probe fails too and NOPIABK shows from 0.75 s (measured on
-# 53ac36b's build, where the show bank came then; on Task 8's the same)
-T_NP = 4
-
-
-# (Task 9b: the XL's from 44.34 s, measured: its turns' looks since the three-ways plan's
-# Tasks 4-5 and the RL/PO rereads and speaker's passes before the PIA's turn, 2.47 s later)
 
 
 CHECKS = {
@@ -852,7 +742,7 @@ CHECKS = {
     # and the suite's presses after it so much later, those after test 1
     # its 16 passes' T1X later again: S())
     # (vc-stuck0, -200 and vc-stuck0-final walked the old dead test's second round by the second; the same walk from the
-    # hand-over on is st-vc0*, and 3w-out-antic* from power-on.)
+    # hand-over on is st-vc0* and st-vc200*, and 3w-out-antic* from power-on.)
     # VCOUNT topping out at 110 (sim.py's --vcounttop: up to 110, then 110):
     # the dead test calls ANTIC bad (its row), a key at 25 s goes on, and
     # the suite has its picture (VCOUNT under 10 and up to 100: DISPOK), but
@@ -867,7 +757,7 @@ CHECKS = {
     # CLOCK); now its frames are counted by the CPU: its page, PRESS EVERY
     # KEY, and START at 110 s ends it, a fail for its keys not pressed, never
     # NO FRAME CLOCK. v0.16 sat in the menu's vsync from 96 s on. On the
-    # XL/XE too (the flow-first plan's Task 16: S() as vc-stuck0-final's,
+    # XL/XE too (the flow-first plan's Task 16: S() as st-vc0's,
     # test 1's end, the menu's START, after its 16 passes)
     **{f'vc-top110{t}': ('diag-cart-8mbit.car',
                          m + ['--vcounttop', '110', '--kb', f'21:{S(25):.3f}:0.2',
@@ -885,7 +775,7 @@ CHECKS = {
 
     # (ho-*, 49 checks, are gone with their subject: the RAM summary naming a chip the suite's probes found, its red and
     # its code there, FAILURES: n, and the bad-PIA round's line. Now: op-suite-dtres-cart-* (the probes turn an OK into
-    # BAD), op-suite-badchips and op-suite-menu-* (named on the menu alone, the code at the end), op-join-* (from the
+    # BAD), op-suite-late-* (they find a chip that died after the dead test, on a random bus), op-suite-badchips and op-suite-menu-* (named on the menu alone, the code at the end), op-join-* (from the
     # dead test on), op-code-pia* and op-keys-nopia (the dead test with the PIA bad).)
     # The flow-first plan's Task 17: the suite reads an input group only
     # after its chip answered (INOK, vars.asm: bit 0 the keyboard, P_POKEYQ
@@ -901,19 +791,19 @@ CHECKS = {
     # these checks to a POKEY lost after the hand-over; since Mike's ruling
     # F14-2 a press in the code takes it there: pog-suite-*). POKEY out on a
     # random bus (BUS800, XE3): the keyboard untrusted (INOK 6), so S never
-    # skips the RAM test (FX5-S, audit #9), the summary names POKEY (T_SUM:
-    # 34 s on the 48K 400/800, 66 s on the 130XE, measured), and no random
+    # skips the RAM test (FX5-S, audit #9), DTRES says POKEY BAD, NOT THERE (chipchk;
+    # its line is the menu's), and no random
     # key runs a test (BASE: random keys skip the RAM test or walk the menu),
     # nor leaves test 1's result for the menu (its result from about 118 s
     # on the 400/800, 126 s on the 130XE, waits for START or fire: the
     # catch for inputs reading the keyboard whatever INOK says, the plan's
     # mutant, which the menu's own gate hides from never('TEST [2-7] '))
     **{f'si-nopokey-{b}-s{n}': ('diag-cart-8mbit.car',
-                                bus + SUITEPEEK + GO8M + ['--nopokeyat', str(T_HO), '--seed', str(n)],
-                                [handed(5.5, 5.7),        # (the RAM test's page names no chip: POKEY is the menu's line)
+                                bus + ['--bss', '0x0340', '--bssb', '0x08D0', '--peek', '0-D'] + GO8M + ['--nopokeyat', str(T_HO), '--seed', str(n)],
+                                [handed(5.5, 5.7), ('fn', 150, functools.partial(dt_is, 'POKEY', 'GONE')),
                                  never('RAM NOT TESTED', 150), never('TEST [2-7] ', 150),
                                  never(r'\|MENU ', 150), suitebss(150, {'INOK': 0x06})])
-       for b, bus, ts in (('800', BUS800, T_SUM), ('xe', XE3, T_SUMXE)) for n in range(1, 13)},
+       for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
     # GTIA out so (audit #5): a random CONSOL and TRIG no longer press
     # START or fire (test 1's count never SKIPPED, no test walked into by a
     # random press); the console keys untrusted (INOK 5)
@@ -1165,14 +1055,19 @@ CHECKS = {
                             #                                                                                 with the PIA out too)
                             never(r'^ ?\d+\|P[1-8] .*\d [tT]$', t)])
        for x, m, w, t in (('', [], '21:118,1D:124,21:130', 138), ('-xl', XL3, '21:126,1D:132,21:138', 146))},
-    # VCOUNT stuck at 0 (no frame clock, no picture): tests 2-6 all run,
+    # VCOUNT stuck at 0, and at 200, a top no frame has (no frame clock,
+    # no picture; vsync gives up on its other side there): tests 2-6 all run,
     # none with item 8 (BASE: each failed at once, NO FRAME CLOCK), NOCLK 1
-    # (vc0keys(); vc-stuck0-final has the same walk's sounds). The plan's
-    # mutant, tframe failing on NOCLK: items 8
-    **{f'st-vc0{x}': ('diag-cart-8mbit.car',
-                      m + ['--vcountstuck', '0'] + vc0keys(S) + ['--bss', '0x0800', '--peek', '40-F0'],
-                      [noclk_nofail(2, 6, S(160.5))])
-       for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
+    # (vc0keys()). The plan's mutant, tframe failing on NOCLK: items 8. Test
+    # 6's hello with no clock: its fifth word is the console speaker's, one
+    # bit, a beep of about 783 Hz at S(143.45), alone there (that word silent
+    # with its timing kept, hello.asm's hl_md 1 -> 0, fails this alone); and
+    # the end is a fault's, red. (vsync's 256 tries never ending, vs_1's dex a nop: -200 fails, -vc0 doesn't)
+    **{f'st-vc{v}{x}': ('diag-cart-8mbit.car',
+                        m + ['--vcountstuck', str(v)] + vc0keys(S) + ['--bss', '0x0800', '--peek', '40-F0'],
+                        [noclk_nofail(2, 6, S(160.5)), beeps(S(142.5), S(144), {783: 1}),
+                         ('ev', S(152), S(160.5), 0xD01A, 0x34, 'min', 1)])
+       for v in (0, 200) for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
                        ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
     # ... with no picture and nothing to press (START, a key and both sticks
     # held from power-on: dropped, INOK AND 7 = 0; one stick alone, since the
@@ -1210,30 +1105,8 @@ CHECKS = {
                        ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
 
     # (two-pia-pokey, the bad-PIA round's RAM line, is gone with that round: op-fault-pia-*, op-join-pia-pokey-b2-*.)
-    # The flow-first plan's Task 15: going on by itself (Mike's F1, the
-    # coordinator's F6; the POKEY-out design's Task 15 line: neither applies
-    # with POKEY out, F14). Every way to the next round passes its door
-    # (main.asm's phase in the first dead bank; spkbank2.asm's s2_dr), where
-    # with the round's bank 1 proved:
-    # F1: no go-on group left (the keyboard held or untrusted, START and fire
-    # held or GTIA's port not answering, and no last resort: the speaker's
-    # round's stick, the PIA good): on, after the one play of the code;
-    # F6: GTIA's port not answering (no picture) with a key or the last
-    # resort left: the code again, and on after the third play (R_PLAYS, in
-    # bank 1's page, set 0 each round by stage A's sample, s2_hd).
-    # two-none-alone (the plan's: POKEY, GTIA and the PIA out): no way on
-    # left, and since ruling FR-3 (2026-12-21, the final review's I3: the
-    # spec's "always has a way on" with any chip out but bank 1's RAM) F1
-    # applies with POKEY out too: the bad-PIA round's speaker, its turns,
-    # then on, the hand-over at the round's end (T_F1PO, T_F1POXL,
-    # measured, 60.55 s and 69.54 s: where BASE's next round came, round
-    # after round for ever under F14: the door's P_POKEYOUT went first and
-    # sent every POKEY-out round back, a way left or not); its older F1 form is POKEY there with its
-    # timer 2 dead (the keyboard untrusted, C5), GTIA and the PIA out: the
-    # bad-PIA round's speaker, its turns, the PIA's code, then on (T_F1T2,
-    # T_F1T2XL: the hand-over, measured on Task 15's build; BASE: the next
-    # round at 60.7 s, 66.2 s on XL3, for ever)
-    # (two-none-alone and two-t2-alone, on by itself with no way left, are the new dead test's op-alone-*.)
+    # (Going on by itself with no way left, two-none-alone, is the new dead test's op-alone-*; two-t2-alone, timer 2 dead with
+    # GTIA and the PIA out, waits for a key now, ruling OP-51: op-alone-t2-*.)
     # (nr-down, a stick's down in the old no-RAM lines, is gone with them: op-tone-stick-line.)
 
 
@@ -1644,7 +1517,7 @@ def op_row_regs(screens, events, out):
     from py65.devices.mpu6502 import MPU
     miss, n, table = [], 0, MPU().disassemble
     for b in [DEADBK, *range(ridsyms()['ROWB'], ridsyms()['WORDB'])]:
-        code, i = (BUILD / f'dead{b}.bin').read_bytes(), 0
+        code = (BUILD / f'dead{b}.bin').read_bytes()
         for pc, mnem, arg in lst_code(BUILD / f'dead{b}.lst'):
             op, n = code[pc - 0xA000], n + 1
             mode = table[op][1]
@@ -2535,6 +2408,11 @@ CHECKS.update({f'op-store-{n}-{k}': op_ram(k, r, *opt) for k in OPM for n, r, op
 OPPEEK = ['--bss', '0x340', '--bssb', '0x8CE', '--peek', '0-14']     # DTRES, DTMASK; INSTAT
 
 
+def notrun(out):
+    """BANK 4's row and BASIC's, 14 and 15, are $FF, not run, as the dead test hands over (the suite's own by the run's end)."""
+    return [] if re.search(r'(?m)^hand-over at .*, not run: FF FF$', out) else ['handed over: BANK 4 or BASIC not $FF']
+
+
 def op_go(k, res, at, where, ways=0x0F, on=True, end=14, low=0, wait=1):
     """('fn', ...): the way on at at s goes down while machine k's round, its results res, shows the page
     (where 'page') or says a word ('word'); on: in the suite within a word's length, 1 s, with every row's
@@ -2559,7 +2437,7 @@ def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
     num = [mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in rows]
     want = num + [0xFF if res[r] == 'NORAM' else int(res[r]) if str(res[r]).isdigit() else 0 for r in OPRAM]
     got = [[int(x, 16) for x in m.split()] for m in re.findall(r'^BSSB? .*?: (.*)$', out, re.M)]
-    miss += [f'handed over {got[0]}, not {want}'] * (got[0][:14] + got[0][16:] != want)       # (BANK 4's row and BASIC's: the suite's own by then)
+    miss += [f'handed over {got[0]}, not {want}'] * (got[0][:14] + got[0][16:] != want) + notrun(out)
     miss += [f'INSTAT ${got[1][0]:02X}, not ${ways:02X}'] * (got[1][0] != ways)
     return miss + (_ever(r'^ 0\|RAM TEST  ', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' else [])      # (GTIA out: no picture)
 
@@ -2744,6 +2622,10 @@ OPOUT, OPOUTR = ['--nopia', '--nogtia', '--nopokey'], {'PIA': 'GONE', 'GTIA': 'G
 CHECKS.update({f'op-alone-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt + OPPEEK, [op_alone(k, op_res(k, r), ways)]) for x, k, r, opt, ways in (
     ('800', '800', OPOUTR, OPOUT, 0), ('xl', 'xl', OPOUTR, OPOUT, 0),
     ('held', 'xl', {'PIA': 'GONE', 'POKEY': 'GONE'}, ['--nopia', '--nopokey', '--con', 'START:0:999'], 0x20))})
+# POKEY's timer 2 dead, GTIA and the PIA out: POKEY answers, so its keyboard is a way on left, and the round comes again and again
+# till a key is pressed (ruling OP-51: no time-out); SPACE at 135 s, past the first round's end, goes on.
+CHECKS.update({f'op-alone-t2-{k}': ('diag-cart-8mbit.car', OPM[k][1] + ['--pokeyt2dead', '--nogtia', '--nopia', '--kb', '21:135:0.3'] + OPPEEK, [
+    op_go(k, op_res(k, {'PIA': 'GONE', 'GTIA': 'GONE', 'POKEY': 'P04'}), 135, None, 0x00, wait=2.5)]) for k in OPM})
 CHECKS['op-alone-b1bad'] = ('diag-cart-8mbit.car', OPM['xl'][1] + OPOUT + ['--stuck', '0000-4000:4:1'], [
     op_page('XL/XE', op_res('xl', OPOUTR | OPB1), secs=(16, 128)), op_go('xl', None, 5, None, on=False, end=123)])
 
@@ -2761,7 +2643,7 @@ def op_join(k, res, screens, events, out):
     mask = [0xFF if res[r] == 'NORAM' else int(res[r]) if str(res[r]).isdigit() else 0 for r in OPRAM]
     same = lambda g, w, r: g == w or r in OPRAM and g >= mkrows.BAD and w >= mkrows.BAD
     miss += [f'DTRES {got[:14]}, not {num}'] * (len(got) < 21 or not all(same(g, w, r) for g, w, r in zip(got, num, OPROWS)))
-    miss += [f'DTMASK {got[16:21]}, not {mask}'] * (got[16:21] != mask)
+    miss += [f'DTMASK {got[16:21]}, not {mask}'] * (got[16:21] != mask) + notrun(out)
     if res['ANTIC'] != 'OK' or res['GTIA'] == 'GONE':       # (no picture)
         return miss
     dead = [p for t, p in board_looks('DEAD TEST', screens) if p[1] == want[1]]
@@ -3078,7 +2960,7 @@ def op_suite_colours(screens, events, out):
     miss = []
     for name in build.CODEIMGS:
         for lst in sorted(BUILD.glob(f'{name}.*lst')):
-            code, lab = '', {p[2]: int(p[1], 16) for p in map(str.split, lines_of(lst.with_suffix('.lab'))) if len(p) == 3}
+            lab = {p[2]: int(p[1], 16) for p in map(str.split, lines_of(lst.with_suffix('.lab'))) if len(p) == 3}
             b = lst.with_suffix('.bin').read_bytes()
             hold = lab.get('HOLDC', 0)
             regs = {*range(0xD012, 0xD01B), *range(0x2C0, 0x2C9), hold}
@@ -3104,19 +2986,16 @@ def op_suite_work(t0, last, screens, events, out):
 
 def op_suite_page(machine, screens, events, out):
     """Every screen of the suite: its title row ends with the machine; no FOUND line, no CHAR ROM
-    line, and no chip named but on the menu (a line there at two looks running: one look can fall in the menu's
-    drawing, its lines in and the test's title not yet gone)."""
-    miss, n, was = [], 0, ()
+    line, and no chip named but on the menu, at any look. (The run's final screen, printed under the last look, is another moment's.)"""
+    miss, n = [], 0
     for t, sc in sorted(screens.items()):
-        rows = [ln for ln in sc.splitlines() if re.match(r'[ \d]\d\|', ln)]
+        rows = [ln for ln in sc.split('--- final screen')[0].splitlines() if re.match(r'[ \d]\d\|', ln)]
         if not rows or not re.match(r' 0\|#[^A-Z ~]{29}', rows[0]):
-            was = ()
             continue                    # (the dead test, no screen, a page being drawn, test 7's own pictures)
         n += 1
         if rows[0][3:].ljust(40, '#')[31:].strip('#') != machine.lower():
             miss.append(f'{t} s: {rows[0]!r}: no {machine}')
-        miss += [f'{t} s: {ln!r}' for ln in rows if ln in was and re.search(r'FOUND: |CHAR ROM|(PIA|GTIA|POKEY|ANTIC) BAD|DEAD TEST|\((PIA|GTIA|POKEY)\)', ln, re.I)]
-        was = rows
+        miss += [f'{t} s: {ln!r}' for ln in rows if re.search(r'FOUND: |CHAR ROM|(PIA|GTIA|POKEY|ANTIC) BAD|DEAD TEST|\((PIA|GTIA|POKEY)\)', ln, re.I)]
     return miss[:8] + ['no screen of the suite'] * (n < 5)
 
 
@@ -3263,6 +3142,15 @@ CHECKS.update({
            ('pia', {}, ['--piaa0', '0'], {'PIA': 'REGS'}), ('antic', {}, ['--vcountstuck', '0'], {'ANTIC': 'VCOUNT'}),
            ('gtia', {}, ['--gtiadead'], {'GTIA': 'COLL'}), ('random', {}, ['--pokeydead'], {'POKEY': 'P01'}),
            ('nopokey', {}, ['--nopokey'], {'POKEY': 'GONE'}), ('timer4', {}, ['--pokeyt4dead'], {'POKEY': 'P08'}))},
+    # A chip that dies after the dead test, on a random bus (BUS800, a real 800's; XE3's own): out from just before chipchk
+    # (test 2's bank at 20.91 s, 50.91 s, measured; earlier a random key or console key skips the RAM test), GTIA past inboot, so
+    # there is a picture still. Its probe never takes the bus for the chip (ruling R56: one read each way passed 1 time in 256):
+    # DTRES has it BAD and no other chip, and the menu says so.
+    **{f'op-suite-late-{p}-{b}-s{n}': ('diag-cart-8mbit.car', DTPEEK + bus + GO8M + [f'--no{p}at', str(at), '--seed', str(n),
+                                                                                     '--on', 'CARTRIDGE  OK@1', key, '--on', '~|MENU @0.8', '-', '--onend', '0.1'],
+                                       [('fn', 150, functools.partial(dt_is, p.upper(), sym)), ever(line, 150)])
+       for p, sym, key, line in (('gtia', None, 'KB:21', r'^12\|GTIA       BAD: '), ('pokey', 'GONE', 'CON:START', r'^13\|POKEY      BAD: NOT THERE'))
+       for b, bus, at in (('800', BUS800, 20.85), ('xe', XE3, 50.85)) for n in range(1, 5)},
     # the dead test's four BAD, all named on the menu, on no test's page
     'op-suite-badchips': ('diag-cart-8mbit.car', SUITE + ['--dtres', dtres(PIA='SELECT', GTIA='PAL', POKEY='P06', ANTIC='VCOUNT'), '--auto', '--kb', '2B:145,2B:155'],
                           [('fn', 170, functools.partial(op_suite_page, '400/800')), (170, ' 1|MANY FAULTS: CHECK THE POWER SUPPLY\n'),
@@ -3388,7 +3276,11 @@ CHECKS.update({
             {16: 'FIRST $A000  WROTE $00  READ $02', 17: 'ERRORS 57345', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('pia-xl', XL3, ['--nopia'], 28, {'B4': 'CANT'}, {}),
            ('pia-800', [], ['--nopia'], 30, {'B4': 'NONE'}, {}),
-           # (the dead test's NONE handed over: its OK for a bank would stay)
+           # a board gone since the dead test passed it: BAD, red; the bank above the gap, out of this test's reach, keeps its OK
+           ('b3-gone', [], ['--ram', '0x8000'], 30, {'B3': 'NORAM', 'B4': 'NONE'}, {}),
+           ('b2-gone', [], ['--hole', '4000-8000'], 30, {'B2': 'NORAM', 'B4': 'NONE'}, {}),
+           ('b2-gone-xl', XL3, ['--hole', '4000-8000'], 40, {'B2': 'NORAM', 'B4': 'OK'}, {}),
+           # (the dead test's NONE handed over: a machine that never had them)
            ('16k', [], ['--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}))},
     # what the dead test found stays, and what this test finds is added (DTRES by hand: bank 2 D4, bank 3 good)
     **{f'op-suite-ramkept-{k}': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', dt] + opt,
@@ -3398,6 +3290,12 @@ CHECKS.update({
            ('worse', '0000000023000000000000000000FFFF' + '0000001000', ['--stuck', '2:1:1', '--stuck', '3:8:1'],
             {'B2': (127, 17), 'B3': (128, 128)}, 'FAULT: BANK 2'),
            ('none', '0000000000000000000000000000FFFF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))},
+    # ... and on the menu as on the RAM test's page
+    **{f'op-suite-ramkept-{k}-gone': ('diag-cart-8mbit.car', SUITE + ['--bss', '0x0340', '--peek', '0-1D', '--auto', '--on', '~|MENU @0.8', '-', '--onend', '0.1'] + opt,
+                                      [('fn', 120, functools.partial(op_suite_ramkept, None, {**dict.fromkeys(('B2', 'B3'), ('OK', 0)), k.upper(): ('NORAM', 255)})),
+                                       ever(r'^ 0\|MENU ', 120), ever(rf'^ {ln}\|BANK {k[1]}     BAD: NO RAM', 120), never(rf'BANK {k[1]}     OK', 120),
+                                       (120, f' 1|FAULT: BANK {k[1]}\n')])
+       for k, ln, opt in (('b2', 6, ['--hole', '4000-8000']), ('b3', 7, ['--ram', '0x8000']))},
     # S in the march of BANK 2: its fault is kept, BANK 3 stays not run
     'op-suite-ramkept-skip': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', RAMNEW]
                               + ['--stuck', '2:5:1', '--kb', '3E:11:0.3'],
@@ -3551,10 +3449,10 @@ def op_suite_roms():
                     # (its self-test's bytes changed: no file's number is the chip's, so the 14K's; no BASIC, a 1200XL)
                     ('selfbad', good | {'SELF': 'UNKNOWN'}, t1_crcs(machine, (0xD123, 0x00)), {}, ['--rompoke', 'D123=00'], 0x34),
                     ('nobasic', good | {'BASIC': 'NONE'}, crc | {19: 'CRC32 BASIC     NONE'}, {}, ['--basic', ''], 0xC8),
-                    ('600xl', good, crc, {}, ['--ram', '0x4000', '--floatnoise'], 0xC8))):
+                    ('600xl', good | {'B2': 'NONE', 'B3': 'NONE'}, crc, {'B2': 'NONE', 'B3': 'NONE'}, ['--ram', '0x4000', '--floatnoise'], 0xC8))):
             t = end + {'b2': 10, 'ramfault': 10, 'rerun': 50}.get(k, 0)
             out[f'op-suite-rom-{k}-{x}'] = (
-                'diag-cart-8mbit.car', (opt if '--xegs' in opt else m + opt) + SUITE + ROMPEEK + ['--dtres', dtres(**{n: v for n, v in {**GOODDT[x], **given}.items() if n != 'BASIC'}) + '0000001000' * ('B2' in given)] + ['--kb', '21:18']
+                'diag-cart-8mbit.car', (opt if '--xegs' in opt else m + opt) + SUITE + ROMPEEK + ['--dtres', dtres(**{n: v for n, v in {**GOODDT[x], **given}.items() if n != 'BASIC'}) + '0000001000' * (given.get('B2') == mkrows.BAD)] + ['--kb', '21:18']
                 + (opt if '--carpoke' in opt else []),
                 [stack_low(t), ('fn', t, functools.partial(op_suite_rom, machine, res, CARTOK | own,
                                              {n: v for n, v in {**GOODDT[x], **given}.items() if n in ('OD8', 'OE0', 'OF0', 'XOS', 'SELF', 'BASIC') and v != 0xFF}, last))])
@@ -3802,7 +3700,8 @@ def op_suite_press(screens, events, out):
 def op_suite_menus(machine, runs, last, own, screens, events, out):
     """The menu each time it shows, half a second after it came: runs in order, [(results, the chosen name's letters)], letter for
     letter but own's, {line: text}; all but the end's quiet, the border black. last: None, or the end's: its border, and the notes (POKEY out: the speaker's) from the last menu's start on, once
-    (no more in the 20 s the run goes on, at least)."""
+    (no more in the 20 s the run goes on, at least). The screen is read every 0.5 s: what came before the read without the menu
+    is the last test's (its jingle's last note 0.55 s before, on the 32K tape)."""
     miss, up, seen, t0, at = [], None, [], 0, {}
     for t, sc in sorted(screens.items()):
         rows = {int(m[1]): m[2] for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
@@ -3835,13 +3734,13 @@ def op_suite_menus(machine, runs, last, own, screens, events, out):
         col, want = last
         end = max(screens)
         if runs[-1][0]['POKEY'] == 'OK':
-            miss += carttest._notes(t0 - 0.6, end + 1, tuple(w[:2] for w in want), None, screens, events, out)
+            miss += carttest._notes(t0 - 0.5, end + 1, tuple(w[:2] for w in want), None, screens, events, out)
         else:                   # (on the console speaker, each note's length)
             import sim
-            got = [n / 1000 for t, n, _ in sim.speaker(carttest.spkevents(events)) if t >= (t0 - 0.6) * 1000]
+            got = [n / 1000 for t, n, _ in sim.speaker(carttest.spkevents(events)) if t >= (t0 - 0.5) * 1000]
             if len(got) != len(want) or any(abs(n - w[1]) > .04 for n, w in zip(got, want)):
                 miss.append(f'the speaker {got}, not {[w[1] for w in want]}')
-        cols = [v for ln, r, v in events if r == 0xD01A and ln > (t0 - 0.6) * LPS]
+        cols = [v for ln, r, v in events if r == 0xD01A and ln > (t0 - 0.5) * LPS]
         miss += [f'the border last ${cols[-1] if cols else 0:02X}, not ${col:02X}'] * (not cols or cols[-1] != col)
         miss += [f'only {end - t0:.0f} s of the end'] * (end - t0 < 20)
     return miss[:16]
@@ -3898,7 +3797,6 @@ def op_suite_menu_checks():
         some = {**first, 'OWN': 'CANT'}
         bad = {**some, 'CONSOLE': 'MORE'}
         on = lambda *a: sum((['--on', c, k] for c, k in a), [])
-        go = ('=GO ON@1', 'KB:21')
         out[f'op-suite-menu-kept-{x}'] = (
             'diag-cart-8mbit.car', m + SUITE + ['--dtres', dtres(**GOODDT[x])] + on(
                 ('RAM TEST  &&=GO ON@1', 'KB:21'), ('~CARTRIDGE  BANK 1', 'KB:3E'), ('TEST 1&&=GO ON@1', 'KB:21'),
@@ -3912,6 +3810,12 @@ def op_suite_menu_checks():
     out['op-suite-menu-tape'] = ('diag-32k-xl-xe.cas', XL3 + ['--basic', '@BASIC'] + end,
                                  [('fn', 330, functools.partial(op_suite_menus, 'XL/XE', menus_of(good), (0xC8, sig_notes(3) * 2),
                                                                 {23: '0-7=RUN THAT TEST'}))])
+    # (its own fault: D4 from the end of the program up, but for the last screen block, $BC00: the screen there, never at
+    # $3C00, in the program itself; no ROM is read by a program in bad RAM)
+    out['op-suite-menu-tape-banks'] = ('diag-32k-xl-xe.cas', XL3 + ['--basic', '@BASIC', '--stuck', '5800-BC00:5:0'] + end,
+                                       [('fn', 330, functools.partial(op_suite_menus, 'XL/XE', menus_of(
+                                           {**good, 'B2': 16, 'B3': 16, 'XOS': 'CANT2', 'SELF': 'CANT2', 'BASIC': 'CANT2', 'OWN': 'CANT'}),
+                                           (0x34, sig_items(31, [dict(n=2), dict(n=3)])), {23: '0-7=RUN THAT TEST'}))])
     return out
 
 
