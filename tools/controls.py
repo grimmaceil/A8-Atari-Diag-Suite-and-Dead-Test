@@ -590,7 +590,7 @@ def _menubk():
     return int(m[1]) if m else -1
 
 
-def _nopic(t1, nt, screens, events, out, board=False):
+def _nopic(t1, nt, screens, events, out, end=None):
     """No picture (a DARK chip out: DISPOK 0, ruling T2c-1; the plan's 3w-nopicture-S4, -S6,
     -S7): the tests in order (no menu to pick from), the results reached at the end (TEST,
     BSS $E0, 8: final's; a press there goes to the menu, whose highlighted line is the
@@ -605,12 +605,13 @@ def _nopic(t1, nt, screens, events, out, board=False):
         return ['no peek of BSS $E0-$F0 in the output (--bss, --peek E0-F0)']
     t = [int(x, 16) for x in m[1].split()]
     # (the cartridge: a press at the end runs them all again, from the RAM test: the menu's bank entered twice)
-    # (board: the 32k+ tape, the same menu and no bank to see it by: its end is every test there run, and TEST is the
-    # round's after it)
+    # (end: the 32k+ tape's own look at the end, in place of TEST: the same menu, no bank to see it by, and TEST is the round's
+    # after it)
     again = len(re.findall(rf' s bank {_menubk()}\b', next((ln for ln in out.splitlines() if ln.startswith('cartridge:')), ''))) > 1
     need = 0x3F & ~nt & ~again
     return ([f'by {t1} s: never the results page (TEST {t[0]}, not 8; MMODE {t[15]}, not 0)']
-            * (t[0] != 8 and t[15] != 0 and not again and not board)
+            * (t[0] != 8 and t[15] != 0 and not again and not end)
+            + (end(events) if end else [])
             + [f'a test whose part is out ran (MRUN ${t[16]:02X}, those ${nt:02X})'] * bool(t[16] & nt)
             + [f'a test whose part is there never ran (MRUN ${t[16]:02X}, those ${need:02X})'] * (t[16] & need != need))
 

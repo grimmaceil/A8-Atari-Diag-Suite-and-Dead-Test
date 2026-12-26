@@ -76,9 +76,9 @@ RUNS = {
     'dead-noram': ('diag-cart-8mbit.car', ['--ram', '0', '--until', '20'], [
         ('OS $E000   OK   REV B', 0.5, 'dead-03-noram')]),
     # the cartridge's menu, in its own font (0.16): the dead test (SPACE in its
-    # pass's hold: the suite's walks' GO8M, the hand-over at 17.35 s), the RAM
+    # pass's hold: the suite's walks' GO8M, the hand-over at 7 s), the RAM
     # test (SPACE at its summary), test 1 (SPACE at its result), the menu
-    'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--pick', 'START:999', '--kb', '21:17.34:0.1',
+    'cart': ('diag-cart-8mbit.car', ['--ram', '0x4000', '--pick', 'START:999', '--kb', '21:7:0.1',
                                      '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', 'CARTRIDGE  OK', 'KB:21',
                                      '--until', '140'], [   # (no --auto: it would run ALL)
         ('|MENU ', 1, 'cart-01-menu')]),

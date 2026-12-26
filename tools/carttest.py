@@ -1757,13 +1757,21 @@ CHECKS.update(_3W)
 # test 3 (the console keys, GTIA's) and 7 (the picture) never (_nopic). si-tape-memtest-
 # nogtia: the 16k long memory test, a 400/800's bus reading a console key down: STOPREQ 0 at
 # 150 s (with rwait's gate out the bus ended it; the XL/XE's $FF bus reads none: no twin)
+def _nextround(events):
+    """The run went by its end: each round plays NOT TESTED's three notes (code 7) at test 3 and at test 7, so a third time is the
+    next round's."""
+    got, want = [n[1:] for n in voice1_notes(events)], sig_notes(7)
+    n = sum(all(abs(h - w[0]) < 9 and s and abs(s - w[1]) < .03 for (h, s), w in zip(got[i:], want)) for i in range(len(got) - 2))
+    return [f'never past the end: NOT TESTED played {n} times, not 3'] * (n < 3)
+
+
 CHECKS.update({
     **{f'si-tape32-nogtia{x}': (
         'diag-32k-xl-xe.cas',
         controls.merged(m + ['--nogtia', '--kb', ','.join(f'21:{t}:1,2B:{t + 2}:1' for t in range(4, 360, 8)),
                              '--joy', ','.join(f'RIGHT:{t + 6}:1' for t in range(4, 360, 8)),
                              '--bss', hex(imgbss('diag-32k-xl-xe')), '--peek', 'E0-F0']),
-        [('fn', 360, functools.partial(controls._nopic, 360, controls.NTRUN['gtia'] | controls.NTRUN['antic'], board=True))])
+        [('fn', 360, functools.partial(controls._nopic, 360, controls.NTRUN['gtia'] | controls.NTRUN['antic'], end=_nextround))])
        for x, m in (('', []), ('-xl', XL3))},
     'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'] + controls.mempeek('16kmem', False),
                                [('fn', 150, _nostop)]),

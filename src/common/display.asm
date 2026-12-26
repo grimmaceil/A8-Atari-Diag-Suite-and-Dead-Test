@@ -186,7 +186,7 @@ fs_in	lda scrcand,x
 	rts
 fs_next	ldx CNT
 	inx
-	cpx #4
+	cpx #SCRN
 	bne fs_lp
 	rts
 
@@ -195,19 +195,20 @@ fs_next	ldx CNT
 	.ifdef RAMPC		; a boot disk's RAM piece: where no later piece loads
 	.ifdef ONE16		; RAM16: the top of bank 1, above the pieces
 SCR1	= $3C			; and "hello" ($0900-$2AFF)
-scrcand	.byte $3C, $7C, $BC, $3C
+scrcand	.byte $3C, $7C, $BC
 	.else			; RAM8: the top 1K of 8K, above the pieces
 SCR1	= $1C
 scrcand	.byte $1C, $3C, $7C, $BC
 	.endif
 	.else
 SCR1	= [TSTART+3]&$FC
-	.ifdef ONE32		; the 32k+ tape: its image runs past $4000, so $3C00 is the program
-scrcand	.byte SCR1, $7C, $BC, $BC	; itself (a bad SCR1 put the screen on it)
-	.else
-scrcand	.byte SCR1, $3C, $7C, $BC
+scrcand	.byte SCR1
+	.if [.not .def ONE32] .and [SCR1<>$3C]
+	.byte $3C		; (not where it is SCR1 itself, the 16k system tape, or the program, the 32k+ tape's past $4000)
 	.endif
+	.byte $7C, $BC
 	.endif
+SCRN	= *-scrcand		; (each once: a bad block tried twice counts its errors twice)
 	.if .def ONE32		; the one-load 32k+ tape: 32K
 	.if SCR1+4>$80
 	.error "stage too big: no screen block fits in 32K"
