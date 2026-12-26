@@ -712,8 +712,13 @@ rs_f	WAITVC 124
 ; isn't) and T or F; SELECT, OPTION or a stick's down or up counts once none of them was down
 ; in the look's first 16 frames (S bit 7: one held or chattering, or a bus with no chip on it,
 ; never does; one bit for them all, there is no second). The sticks only where PACTL reads the
-; $3C the round's start gave a PIA it had proved (bits 1-5), and only one way of one stick by
-; itself: a bad PIA's port never stops the console keys, nor passes for a stick.
+; $3C the round's start gave a PIA it had proved (bits 1-5) eight times running, and only one way
+; of one stick by itself: a bad PIA's port never stops the console keys, nor passes for a stick.
+; Eight, by the odds on a bus of pure noise: a read is $3C 1 time in 2^5 and the port one way 1 in
+; 4, so n reads let 1 frame in 2^(5n+2) through, of the 2^31 in a year. (One read: 1 in 128, and
+; two looks in three went back to bank 1: a round with no RAM and no PIA never came to its end.)
+; With POKEY out the latch lets 1 frame in 2^38 through; with GTIA out the console keys 1 look
+; in 2^32 (both of them up in all 16 first frames).
 	cpy #LOOK
 	bne rk_1
 	lda #0
@@ -724,10 +729,13 @@ rk_1	lda CONSOL
 	and #6
 	eor #6
 	bne rk_d
-	lda PACTL
+	ldx #8
+rk_4	lda PACTL
 	and #$3E
 	cmp #$3C
 	bne rk_k
+	dex
+	bne rk_4
 	lda PORTA		; (one way of one stick alone: a port that misreads gives more)
 	and #$33
 	eor #$33

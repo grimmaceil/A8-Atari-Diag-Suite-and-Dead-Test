@@ -506,12 +506,18 @@ to name (NO RAM, UNSTABLE) no short at all (row 21). An OS row's short beeps are
   from there (`rs_k`). With nothing to keep a look in: a key is POKEY's latch, emptied as the look begins and read
   only where IRQST reads as POKEY's own (bits 7, 5 and 4 high, eight reads); SELECT, OPTION and the sticks count once none was
   down in the look's first 16 frames (S bit 7, the line's index being under 128: the one bit there is, so one of them
-  held stops the others for that look); the sticks only where PACTL reads the $3C a proved PIA was given. Not while a word plays.
+  held stops the others for that look); the sticks only where PACTL reads the $3C a proved PIA was given, eight times running. Not while a word plays.
+- **Noise is no press.** A chip that is out leaves its page to the bus, and a 400/800's bus reads anything. The odds that pure noise passes, in
+  the 2^31 frames of a year: with no store the sticks with the PIA out 1 frame in 2^42 (one read of PACTL was 1 in 128: a round with
+  no RAM and no PIA went back to bank 1 for ever, `op-noram-nopia-*`), the latch with POKEY out 1 in 2^38, SELECT and OPTION with GTIA out 1
+  look in 2^32. With a store the page asks each chip when it has judged, and again at every look, before that look's keys (`KEYS`: GTIA by
+  `P_GTIA`, 1 in 2^24, the PIA by the same $3C, 2^40, POKEY by the same IRQST, 2^32), as it may go in between
+  (`op-late-noise-*`); one that is gone is no way on for the rest of the round.
 
 **On to the suite.** SPACE, START or a stick's right, at any moment of the round: one taken in the
 tests acts when they are over and the page is judged. Never with bank 1, page zero or the stack bad: row 22 then says `NO GO ON: BANK 1 BAD`
 (or which). Each way counts only once its chip answers (the keyboard with POKEY there, the
-console keys by `P_GTIA`, the sticks with the PIA good), and only once it has been seen let go at
+console keys by `P_GTIA`, the sticks with the PIA good; asked again at every look), and only once it has been seen let go at
 16 looks running (0.27 s): a key held or chattering is never a press; one held from power-on and then let go is one.
 
 - **The console keys and the sticks** are looked at everywhere (`NOTEK`, `store.asm`: 22 cycles), 35 ms apart at most, and what was down is kept (`SB_KC`: 1 START, 2

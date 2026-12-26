@@ -1931,6 +1931,8 @@ def _op_rows(m, res, cut, fl, after, blind, pace, screens, events, out):
             kind = {'OK': 'OK', 'NO': 'NONE', 'CA': 'CANT', 'BA': 'BAD'}[text[11:13]]
             wc = [colour['TEXT' if flat else {1: 'BAD', line: kind}.get(n, 'TEXT')] for n in range(24)]
             miss += [f'{sym}: the colours {cols}, not {wc}'] * (cols != wc)
+    if not miss and not cut and sw[j][1] != DEADBK:
+        miss.append(f'after the last row bank {sw[j][1]}, not the next round')
     lines = [mkrows.page(m, {sym: r})[OPROWS[sym]] for sym, r in res.items()]
     starts = [sent[k:k + len(lines)] for k in (range(len(sent)) if after else (0,))]
     if (set(sent) & set(lines)) if mute else lines not in starts:
@@ -2379,6 +2381,8 @@ CHECKS.update({f"op-ram-{n}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram(k, r, *
 # (Half a bank 2 with no store, bank 1 bad: the same.)
 CHECKS.update({f'op-ram-24k-nostore{n}': op_ram('800', {'ZP': 8, 'STACK': 8, 'B1': 8, 'B2': r, 'B3': 'NONE'}, '--ram', '0x6000', '--stuck', '0000-4000:4:1', *opt)
                for n, r, opt in (('', '8K', []), ('-bit', 16, ['--stuck', '4000-6000:5:1']))})
+CHECKS.update({f'op-ram-24k-nostore{n}-nopia': op_ram('800', {'ZP': 8, 'STACK': 8, 'B1': 8, 'B2': r, 'B3': 'NONE'}, '--ram', '0x6000', '--stuck', '0000-4000:4:1', *opt, nopia=True)
+               for n, r, opt in (('', '8K', []), ('-bit', 16, ['--stuck', '4000-6000:5:1']))})
 # (The empty bus steady, and with one and two noisy bits.)
 CHECKS.update({'op-ram-8k-bus0': op_ram('800', {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}, '--ram', '0x2000', '--floatnoise', '0'),
                'op-ram-16k-bus1': op_ram('800', {'B2': 'NONE', 'B3': 'NONE'}, '--ram', '0x4000', '--floatnoise', '8'),
@@ -2507,6 +2511,17 @@ OPCHIPOUT = {'': ({}, [], {}), '-nopokey': ({'POKEY': 'GONE'}, ['--nopokey'], {}
              '-noantic': ({'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}, ['--noantic'], {'blind': True})}
 CHECKS.update({f'op-code-{x}{y}': ('diag-cart-8mbit.car', OPM[k][1] + opt + o, [op_page(OPM[k][0], op_res(k, r | rr, opt), **kw)])
                for x, (k, r, opt) in OPCODES.items() for y, (rr, o, kw) in OPCHIPOUT.items()})
+# No RAM and one more chip out, on a 400/800's bus of noise: every line once, down to POKEY's, and the round ends: noise is no press
+# (rs_k; the PIA's seeds: with PACTL read once each goes back to bank 1 again and again, with two reads still once, at the first lines,
+# $D800's and ANTIC's; three reads let 1 frame in 2^17 through, eight 1 in 2^42).
+OPNOISE = {'pia': (3, 9, 24), 'gtia': (1, 2, 3), 'pokey': (1, 2, 3)}
+CHECKS.update({f'op-noram-no{c}-s{n}': ('diag-cart-8mbit.car', OPM['800'][1] + OPNORAM + [f'--no{c}', '--seed', str(n)], [
+    op_page('400/800', op_res('800', {c.upper(): 'GONE'}, OPNORAM))]) for c, seeds in OPNOISE.items() for n in seeds})
+CHECKS.update({f'op-noram-no{c}-xl': ('diag-cart-8mbit.car', OPM['xl'][1] + OPNORAM + [f'--no{c}'], [
+    op_page('XL/XE', op_res('xl', {c.upper(): 'GONE'}, OPNORAM))]) for c in OPNOISE})
+# ... and with a store, a chip that goes once its page is up: its noise doesn't go on, nor play the code again; the next round has it.
+CHECKS.update({f'op-late-noise-{c}-s{n}': ('diag-cart-8mbit.car', OPM['800'][1] + [f'--no{c}at', '9.0', '--seed', str(n)], [
+    op_page('400/800', op_res('800', {c.upper(): 'GONE'}), after=9.1)]) for c in OPNOISE for n in (1, 2)})
 CHECKS.update({f'op-code-{x}-cycles': ('diag-cart-8mbit.car', [a for a in OPM[k][1] + opt if a not in BUS800 + SFONT] + ['--cycles'], [
     op_page(OPM[k][0], op_res(k, r, opt), pace=1, secs=(16, 118))]) for x, (k, r, opt) in OPCODES.items()
     if x in ('b1', 'b2', 'noram', 'nostore-bit')})       # (with no store too: the screen must be off there as well)
@@ -2609,8 +2624,14 @@ CHECKS.update({
         op_tone('800', op_res('800', {}, OPNORAM), 30, n=1, wait=30, nostore=True)]),
     'op-tone-stick-line': ('diag-cart-8mbit.car', OPM['800'][1] + OPNORAM + SFONT + ['--joy', 'DOWN:53.0:0.2'], [
         op_tone('800', op_res('800', {}, OPNORAM), 53.0, wait=5, nostore=True)]),
+    # (the PIA out, its bus noise: that isn't a stick down in the look's first frames either, which would stop SELECT for the look)
+    'op-tone-select-line-nopia': ('diag-cart-8mbit.car', OPM['800'][1] + OPNORAM + SFONT + ['--nopia'] + OPTKEY['select'](55.0), [
+        op_tone('800', op_res('800', {'PIA': 'GONE'}, OPNORAM), 55.0, wait=5, nostore=True)]),
     'op-tone-stick-up-line': ('diag-cart-8mbit.car', OPM['800'][1] + OPNORAM + SFONT + ['--joy', 'S2UP:53.0:0.2'], [
         op_tone('800', op_res('800', {}, OPNORAM), 53.0, wait=5, nostore=True)])})
+# Bank 1 bad and a chip gone in the round's own code, on a 400/800's bus of noise: that is no key of the code's.
+CHECKS.update({f'op-late-noise-{c}-b1bad': ('diag-cart-8mbit.car', OPM['800'][1] + ['--stuck', '0000-4000:4:1', f'--no{c}at', '12.0'], [
+    op_tone('800', op_res('800', OPB(8) | ({'POKEY': 'GONE'} if c == 'pokey' else {})), 12.0, n=1, wait=40)]) for c in OPNOISE})
 # Every way out, or the last one held: by itself, once the round is over (INSTAT: the held one's bit); with bank 1 bad round and round.
 OPOUT, OPOUTR = ['--nopia', '--nogtia', '--nopokey'], {'PIA': 'GONE', 'GTIA': 'GONE', 'POKEY': 'GONE'}
 CHECKS.update({f'op-alone-{x}': ('diag-cart-8mbit.car', OPM[k][1] + opt + OPPEEK, [op_alone(k, op_res(k, r), ways)]) for x, k, r, opt, ways in (

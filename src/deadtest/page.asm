@@ -66,13 +66,39 @@ LOOKS	= 16
 ; of before it (V_D: which way isn't known) once all the three it can be of count. The code's
 ; keys the same way: SELECT or OPTION by the console keys' note, a stick's down or up by its
 ; own, T or F by POKEY's latch. They are let go before the code starts (ke_cd), so one press is
-; one code.
+; one code. A chip that answered when the page was judged may be gone since, and a 400/800's bus
+; is noise then: START down 1 look in 8, SPACE, T or F 1 in 43. So each is asked again at each look,
+; before its keys: GTIA by its port, the PIA by the $3C it was given, eight times (1 in 2^24, in
+; 2^40), POKEY by IRQST as its own, eight times (1 in 2^32). One that is gone is no way on this round.
 .macro KEYS
 	FIND1 B,ke_0
 	ldx #DEADBK
 	jmp XBANK
-ke_0	lda CONSOL		; NOTEK's look, and the same one tells which are let go: at a second
-	sta V_CON		; read a chattering key could be up each time
+ke_0	P_GTIA ke_u
+	bne ke_v		; (always: a key's line is up)
+ke_u	lda V_TRY
+	and #$FD
+	sta V_TRY
+	lda V_ARM
+	and #$FD
+	sta V_ARM
+ke_v	ldx #8
+ke_w	lda PACTL
+	and #$3E
+	cmp #$3C
+	bne ke_x
+	dex
+	bne ke_w
+	beq ke_y
+ke_x	lda V_TRY
+	and #$F3
+	sta V_TRY
+	lda V_ARM
+	and #$F3
+	sta V_ARM
+ke_y	lda CONSOL		; NOTEK's look, and the same one tells which are let go: two reads, down
+	and CONSOL		; if either is: one read, P_GTIA's before it, could find a chattering key
+	sta V_CON		; up each time
 	and #7
 	eor #7
 	beq ke_c
@@ -131,10 +157,14 @@ ke_e	lda #LOOKS
 ke_1	lda V_ARM		; a key: POKEY's own latch (IRQST bit 6), on since the round's start but
 	lsr			; for POKEY's row, which notes the key itself. Emptied here: once a press
 	bcc ke_2
-	bit IRQST
-	bvs ke_2
-	lda #0
-	sta IRQEN
+	ldx #8
+ke_q	lda IRQST
+	and #$F0
+	cmp #$B0
+	bne ke_2
+	dex
+	bne ke_q
+	stx IRQEN
 	lda #$40
 	sta IRQEN
 	lda KBCODE

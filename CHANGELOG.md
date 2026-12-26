@@ -29,7 +29,8 @@ name, and every screen shows it at the right of the title bar.
       There are no separate screens any more for no RAM, a bad PIA, POKEY out
       or ANTIC out.
     - **With no RAM** each line is tested, shown in its place, spoken, and the
-      next one follows.
+      next one follows. (Up to v0.16.32 a 400/800 with no good bank and the
+      PIA out kept going back to bank 1: its empty bus passed for a stick.)
     - **The RAM:** every bad bit is named, not only the lowest. Banks 2 and 3
       are tested with the PIA bad too. A 16K or 32K machine's missing banks
       are `NONE`; half a bank is `OK   8K`, an 8K machine's bank 1 and a 24K
