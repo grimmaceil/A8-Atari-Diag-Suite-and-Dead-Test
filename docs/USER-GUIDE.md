@@ -8,9 +8,9 @@ Version 0.16. Every file has its version in its name
 (`diag-disk-v0.16.N.atr`), and the dead test's screen shows it at the right
 of its title bar (`V0.16.N`). N is the build number: it goes up by one with
 every test build of 0.16, so the newest file has the highest. This guide leaves the
-`-v0.16.N` out of the names. (The pictures here show `V0.16.28`: they
-were made while v0.16.29 was built, before its deploy raised the number,
-with the three ways' rows. One, the video test's first page, is older.)
+`-v0.16.N` out of the names. (The pictures here come from earlier builds:
+their title bars show an older number, and where a screen has changed since,
+the guide shows it as text.)
 
 These programs test any Atari 8-bit computer: the 400, 800, 1200XL, 600XL,
 800XL, 65XE, 800XE, 130XE and XE Game System. They report by colour and
@@ -27,7 +27,7 @@ in when the cartridge port is bad); of those, start with the boot disk:
 
 | Way | File | Needs | What it is |
 |---|---|---|---|
-| **The cartridge** | `carts/diag-cart-8mbit.bin` (for the 8 Mbit MaxFlash's flasher) and `carts/diag-cart-8mbit.car` (for emulators and the MiSTer) | 8K; an 8 Mbit MaxFlash cartridge | the best test: every test on one menu, run from its own ROM: nothing to load, so it works when the RAM is too sick to load a program. See [From the cartridge](#from-the-cartridge) |
+| **The cartridge** | `carts/diag-cart-8mbit.bin` (for the 8 Mbit MaxFlash's flasher) and `carts/diag-cart-8mbit.car` (for emulators) | 8K; an 8 Mbit MaxFlash cartridge | the best test: every test on one menu, run from its own ROM: nothing to load, so it works when the RAM is too sick to load a program. See [From the cartridge](#from-the-cartridge) |
 | **The boot disk** | `disks/diag-disk.atr` | 8K; a disk drive or an SIO adapter (SIO2PC, SIO2SD, FujiNet); no DOS | the most convenient free way: every test on one menu, each loaded from the disk as you pick it. See [From the boot disk](#from-the-boot-disk) |
 | **The disk set** | `disk-set/diag-8k-*.atr` | 8K; a disk drive or an SIO adapter | the 8k tapes as disks, one test to a disk, no menu: for a machine the boot disk can't get far on. See [The disk set](#the-disk-set) |
 | **Cassettes** | `cassettes/*.cas` | a cassette recorder, or a PC playing the tape | no disk drive needed: a tape still loads where a disk won't boot. See [Cassettes](#cassettes) |
@@ -56,8 +56,7 @@ keyboard key (POKEY), one console key (GTIA) and one stick direction, on
 either stick (the PIA). So a dead chip never traps you: the other two still
 answer. Nothing else acts on a prompt: not "any key", not fire, not the
 paddles. Every format takes them the same way: the cartridge, its dead
-test on its results and on its lines one at a time (see [The keys on a
-fault](#the-dead-test)), the boot disk, the disk set and every tape; and
+test (see [How to go on](#how-to-go-on)), the boot disk, the disk set and every tape; and
 the 8K standalone dead test for its two functions, the code again and
 the screen off (it has nothing to go on to). One table for all of them:
 
@@ -66,24 +65,20 @@ the screen off (it has nothing to go on to). One table for all of them:
 | go on: a hold, a result, the next test, back to the menu, run the menu's line, test 3's "one dead" | SPACE | START | right |
 | yes | Y | START | right |
 | no | N | SELECT | down |
-| the tones again (the beep code or the pass tune); in the dead test the code again, and with bank 1 not proved (and on its lines with no RAM) the next round | T | SELECT | down |
-| full-screen flashes on and off (easier to see when the picture is garbled); in the dead test the screen off while held | F | OPTION | up |
+| the tones again (the beep code or the pass tune); in the dead test the code and then the spoken lines, from the start | T | SELECT | down |
+| full-screen flashes on and off (easier to see when the picture is garbled); in the dead test the same as the tones, whose beeps flash the border | F | OPTION | up |
 | re-test, at an end with nothing to go on to (the last screen of a tape without a menu, the RAM tapes' result, the memory test's summary) | R | START | right |
 | menu down / up | (a number key runs its line) | SELECT / OPTION | down / up |
 | skip (the RAM test, test 1's count of the cartridge's banks, test 5's open-input check; test 3) | S (X in test 3) | SELECT | left |
 
 Fire acts on no prompt: it is still tested (test 4), and looked at as
 held at the start: a fire button held is warned of and named (`HELD:
-FIRE`) and costs you no other key (since v0.16.29;
-before, START, SELECT and OPTION were ignored with it); the joystick test
-fails it as stuck.
+FIRE`) and costs you no other key; the joystick test fails it as stuck.
 
 **Let go of a key once it has acted.** After a press is taken the
 diagnostic waits for the key, console key or stick to be let go before it
 shows the next screen. It waits about eight or nine seconds at most (six
-with ANTIC out; since v0.16.29; before, for ever, so a key
-that stuck, or a chip that died, in the middle of a run stopped
-everything). An input still down then is taken for stuck: you get the
+with ANTIC out). An input still down then is taken for stuck: you get the
 same friendly warning as at the start (three "pew" beeps, the border
 unchanged), and only what is down is ignored from then on (the keyboard; the
 console keys; the stick in that port), the other ways still answer, and
@@ -97,9 +92,8 @@ stopped answering, not a press).
 
 Each screen's bottom rows name its three ways, the
 stick's as an arrow (for example `SPACE/START/→=GO ON` and
-`T/SELECT/↓=TONES  F/OPTION/↑=FLASH`). The dead test's rows name only the
-ways it reads right now: a chip that doesn't answer, or an input held at
-the round's start, leaves its names out.
+`T/SELECT/↓=TONES  F/OPTION/↑=FLASH`). They are the same whatever is bad: if
+one way does nothing, try the next.
 
 Where three ways can't be:
 - **the input under test**: the keyboard test (2) ends by START or right;
@@ -110,20 +104,10 @@ Where three ways can't be:
   machine with 16K or more: go on, tones, flash and re-test): re-test
   there is R, OPTION or left, and the flashes F or up
   (`SPACE/START/→=GO ON  R/OPTION/←=RETEST`, `T/SELECT/↓=TONES  F/↑=FLASH`);
-- **the dead test's words** (the 8 Mbit cartridge): a key without SHIFT
-  stops a word (SPACE, with the RAM good, goes on with it); START and a
-  stick's right don't stop one, and act once it has ended. Words aren't
-  prompts;
-- **no RAM** (the dead test with bank 1 not proved): nothing goes on, so
-  there is no go-on way; the next round and the screen off take their
-  three. There the code's beeps on the console speaker (a POKEY timer
-  bad) can't keep a tap: hold the press to the end of a beep (1.4 s at
-  most);
+- **no RAM** (the dead test with bank 1, zero page or the stack bad):
+  nothing goes on, so there is no go-on way (`NO GO ON: BANK 1 BAD`);
 - **POKEY out**: the keyboard is never read; START and a stick's right go
-  on (bank 1 proved; with neither left, START held or GTIA out and no
-  stick to read, the dead test goes on by itself after one play, since
-  v0.16.29). With bank 1 not proved as well, the round loops by
-  itself and reads nothing;
+  on;
 - **the 8K standalone dead test**: its row 22 is one fixed line,
   `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`, whatever answers (8K has no room
   for a row for each set of ways); its sticks are trusted by a lighter
@@ -137,15 +121,14 @@ Where three ways can't be:
 
 S, SELECT or a stick's left skips the RAM test on the boot disk, the
 cartridge and the 32k+ tape while it runs (`S/SELECT/←=SKIP` on its
-bottom row; line 0 then shows `SKIPPED`). S also counts as a tap any time
-from switching on; held down through the start it is a key held and
-ignored (see [A key or button held down](#a-key-or-button-held-down)). S,
-SELECT or left skips the cartridge's count of its own banks in test 1
-(`S/SELECT/←=SKIP`: see [From the
-cartridge](#from-the-cartridge)); each of the three skips on its own
-once it was seen up as the test began, so one held or stuck keeps no
-other from skipping. The memory test stops after its pass on SPACE,
-START or right.
+bottom row). On the menu the RAM is then not tested (the boot disk's line 0
+says `SKIPPED`). It also skips the cartridge's count of its own banks in
+test 1 (see [From the cartridge](#from-the-cartridge)). A tap of S is
+enough. **Hold SELECT or left until the bank being tested ends:** they are
+looked at only between two banks. A key held down through the start is
+ignored (see [A key or button held down](#a-key-or-button-held-down)), and
+each of the three skips on its own, so one held or stuck keeps no other from
+skipping. The memory test stops after its pass on SPACE, START or right.
 
 **A short tap counts** as a prompt shows, and while its sound plays: a
 tap of any of the three ways inside a beep code's notes and gaps, the
@@ -168,9 +151,7 @@ the count, and then it waits. Every question
 waits too, the border blue, and a test that asks about a sound keeps
 playing it until you answer.
 
-**A key counts only when its chip answers** (every format: the
-cartridge; the tapes and disks since version 0.16.27, the last of them
-since v0.16.29, below). As the suite
+**A key counts only when its chip answers** (every format). As the suite
 starts it asks each chip once: the keyboard is read only if POKEY answers
 (its keyboard status and a timer: a POKEY with only its timer 4 dead
 still counts; a tape or disk asks the same since the three ways' work:
@@ -182,8 +163,8 @@ the other two ways of every function answer:
 - with POKEY out the keyboard is ignored: S can't skip the RAM test
   (SELECT or left still can);
 - with GTIA out there is no picture (GTIA makes the video signal), as with
-  ANTIC out: no menu, the tests run in order, test 7 says `NOT TESTED
-  (GTIA)`, and the keyboard and the sticks drive it;
+  ANTIC out: no menu, the tests run in order, test 7 says `NOT TESTED`,
+  and the keyboard and the sticks drive it;
 - a key or button held down as the suite starts is shown and skipped
   (see [A key or button held down](#a-key-or-button-held-down));
 - with nothing left to press, each result plays its sound three times and
@@ -206,17 +187,8 @@ the keyboard once POKEY stops answering (so a POKEY lost in a pass
 doesn't stop it). The cartridge's memory test reads only the keys the
 cartridge trusted when it was started (a key or stick the dead test found
 held or bad stays ignored there), and back at the menu the same ones are
-still ignored. Every program does this since v0.16.29.
-Up to v0.16.28 six of the 8k tapes and their disks had no room for it
-(`diag-8k-01-ram`, `diag-8k-02-rom`, `diag-8k-03-input`,
-`diag-8k-04-ports`, `diag-8k-06-video` and `diag-8k-memtest`) and read
-their keys as in version 0.16.26: any key went on, fire was START, a
-stick's down and up were SELECT and OPTION, and a 400/800 with GTIA out
-read START held there, so the screen waited. Each of them now loads in
-two parts to make the room (see [Cassettes](#cassettes)). The boot disk
-had one such part too: every screen of it takes the three ways, on an 8K
-machine too, and a key or button held from switch-on never stops it (up
-to v0.16.28 it stopped for good at test 1's result).
+still ignored. Six of the 8k tapes and their disks load in two parts to have
+the room for this (see [Cassettes](#cassettes)).
 
 ## Starting up
 
@@ -295,20 +267,8 @@ The ROM test's self-check line says `DIAG DISK`.
 8 Mbit MaxFlash flash cartridge (see [On an 8 Mbit
 MaxFlash](#on-an-8-mbit-maxflash) for writing it).
 `carts/diag-cart-8mbit.car` is the same cartridge as a `.car` file (type
-75, the same 1 MB after a 16-byte header): the one to load in an emulator
-or on the MiSTer; the MaxFlash's flasher takes the `.bin`. On the
-MiSTer, run it with the core's CPU turbo off (1x). The dead test times
-each row's colour to the scan line, and at 2x the colours land one line
-below their text (seen on the Atari800 core as a 130XE, 2026-11-27). Its
-POKEY checks still pass at 2x and 4x: each counts its wait for POKEY with
-room for a CPU up to four times as fast. At 8x that is too close to
-call, and at 16x they fail: a good POKEY is then taken for out, and
-the dead test with POKEY out goes on to the tests only by START or a
-stick's right (by itself only with no way left), so a good machine can
-loop in the POKEY-out screens (its beeps
-higher and shorter by the turbo's factor) until START or a stick's right
-is pressed while the code beeps. Turn the turbo off (1x) for the dead
-test. The image for
+75, the same 1 MB after a 16-byte header): the one to load in an emulator;
+the MaxFlash's flasher takes the `.bin`. The image for
 the smaller 1 Mbit (128K) MaxFlash is no longer made: the cartridge is
 8 Mbit only. The cartridge holds only
 the diag tests, with no Maxflash menu in front. The tests run from the
@@ -317,11 +277,10 @@ included, and on a machine whose RAM is too sick to load a program.
 Switch on with it in:
 
 1. The dead test runs first, with no RAM needed (see [The
-   dead test](#the-dead-test)). On a good machine it shows `DEAD TEST --
-   PASS` and holds its results for 15 s, then tests again, round after
-   round, until you press SPACE, START or a stick's right (a round is about 20 s,
-   21 s on an XL/XE); on a fault it says what is wrong, round after
-   round too.
+   dead test](#the-dead-test)). On a good machine it shows `PASS` for 15 s,
+   then tests again, round after round, until you press SPACE, START or a
+   stick's right; on a fault it shows, beeps and says what is wrong, round
+   after round too.
 2. The RAM test starts (green border and a chirp, then blue while it
    tests) and ends
    on the RAM test's result, which plays its code three times
@@ -387,9 +346,9 @@ everything again.
 - **S, SELECT or a stick's left skips that count** (Mike: "the cart check takes a lot
   of time so it should have a skip"; the three ways of a skip): `S/SELECT/←=SKIP`
   on row 22. A press counts any time since the test began; the ROMs are still
-  read. The line keeps the bank it stopped after. Hold the key for a moment:
-  the keys are looked at between two banks, about four times a second, so a
-  very quick tap can be missed. A skipped check is not a pass: the verdict is
+  read. The line keeps the bank it stopped after. A tap of S is
+  enough; hold SELECT or left until the count goes up by one, as they are
+  looked at between two banks, about four times a second. A skipped check is not a pass: the verdict is
   `NOT ALL TESTED`, on the menu too. Test
   1's result, and the end's, are steady yellow and the notice (long,
   short, long: not every test ran). If something failed, that is the verdict,
@@ -426,165 +385,126 @@ with no RAM at all (see [With no RAM at all](#with-no-ram-at-all)).
 ### The dead test
 
 The cartridge starts in the OS's diagnostic mode: at power-on the OS jumps
-to it before it uses any RAM, so the dead test runs on a machine with no
+to it before it uses any RAM. So the dead test runs on a machine with no
 working RAM at all, with its own font and its own screen, both in the
-cartridge. All it needs is the CPU, the cartridge slot, and the OS chip
-the machine starts from (on a 400/800 with OS rev B the $F000 chip, with
-rev A the $E000 and $F000 chips; on an XL/XE its one OS chip): the reset
-vector and the jump to the cartridge are in it.
+cartridge. All it needs is the CPU, the cartridge slot and the OS chip the
+machine starts from: on a 400/800 with OS rev B the $F000 chip, with rev A
+the $E000 and $F000 chips; on an XL/XE its one OS chip.
 
-With no RAM to keep them in, the dead test keeps the RAM test's results
-in the processor and in the PIA (the chip behind the joystick ports). On
-the 8 Mbit cartridge the PIA is checked first, every round, by writes
-that can't upset the machine wherever a broken register select lands
-them; a PIA that fails (a select line broken, or no PIA at all) is given
-nothing to keep, and the round runs its own way, reading nothing from it:
-bank 1 is tested on its own (`BANK 1 $0000-$3FFF  OK`, or `NOT PROVED`
-when a byte reads wrong), banks 2 and 3 say `NOT CHECKED (PIA)`, the
-sticks aren't read, and SPACE or START goes on when bank 1 passed (see
-**The keys**, below, and [The PIA's register selects](#the-pias-register-selects)).
-Then each OS part and chip gets its line, the PIA's last, with its code
-and words.
+It tests every part it can, shows them all on one page, says what it found,
+and does it again, round after round, until you go on. A part that fails
+only once the machine is warm shows in a later round.
 
-The 8K standalone dead test keeps all three results in the PIA (no room
-for the check), so there a PIA that isn't there (or doesn't keep what is
-written to it) makes of them what the machine reads where nothing
-answers (its empty bus): where that reads $FF (an XL: its bus has
-pull-ups) all three banks `NO RAM`, with zero page and the stack `BAD`;
-where it varies (a 400/800, an XE) the RAM rows can read anything, even a
-pass. On a machine you know has RAM, check the PIA first then.
+#### What you see and hear
 
-![The dead test: a pass](img/dead-01-pass.png)
+1. **The start.** The screen is dark with a dark blue border, the colour of
+   work. If a key, a button or a stick is held down you hear three short
+   "pew" beeps, a friendly warning (see
+   [A key or button held down](#a-key-or-button-held-down)).
+2. **The page fills in.** The part names come up with `TESTING` on line 1,
+   and each result appears as its part is tested. There are no colours yet.
+   This takes about 7 seconds.
+3. **The result.** All lines take their colour at once: green is `OK`, red
+   is `BAD`, grey is `NONE` or `CAN'T TEST`. Line 1 and the border turn
+   green for a pass, red for a fault.
+4. **The sound.** After 3 seconds:
+   - on a pass, "dead test pass", on the TV and then on the console
+     speaker. The page comes back until its 15 seconds are up;
+   - on a fault, the beep code of the first bad line, once, on the TV and
+     the console speaker together, the border flashing with each beep. Then
+     every line is spoken in the page's order, good or bad ("P I A pass",
+     "bank two bit three bad"), each on the TV and then on the speaker. The
+     screen is dark while it beeps or speaks. Between two lines the page is
+     back for about 2 seconds.
+5. **The next round,** from the start.
 
-It tests, in about three seconds, and on the 8 Mbit cartridge again every
-round (see **Round after round**, below):
+A round takes about 15 seconds on a good machine. With a fault it takes a
+little over a minute.
 
-- **The RAM, $0000-$9FFF, with no RAM:** every page, each bit seen as 0 and
-  as 1, pages that answer for each other caught. Zero page and the stack
-  page get their own lines (much else needs them), then the banks as the
-  RAM test numbers them: bank 1 $0000-$3FFF, bank 2 $4000-$7FFF, bank 3
-  $8000-$9FFF (the cartridge covers $A000-$BFFF; the RAM test after it
-  tests that 8K). A bank's row is green when it is good, red when bits are
-  bad, with a dark box at each bad bit's digit (`76543210`), and grey with
-  `NO RAM` when nothing answers there at all: a 16K or 32K machine is
-  fine, so that isn't a fault, except in bank 1, which everything needs.
-  An 8K machine shows bank 1 as `$0000-$1FFF OK`: its upper 8K is empty,
-  which isn't a fault either; RAM above an empty $2000-$3FFF is (bank 1
-  `NO RAM`, red).
-- **The OS ROM chips:** with any good RAM page (anywhere: zero page may be
-  the bad one), each chip's CRC32 and its name, as the ROM test shows
-  them; a chip that reads as an empty socket is `NOT THERE`. Each chip is
-  read 16 times, each read after a short wait of its own, and one whose
-  reads don't all agree is `UNSTABLE`, with no CRC32, letter for letter as
-  with no RAM: `OS $E000   UNSTABLE`, and on an XL/XE, whose OS is one
-  chip, `OS XL/XE   UNSTABLE`. That is a failing chip or a bad contact. A
-  failing chip's bit can hold one value for a while and then the other,
-  so two reads close together can agree; reads spread in time catch it.
-  The 16 reads take about 3.3 s on a 400/800 (its three chips: the
-  $D800 chip's reads spread over about 0.8 s, the $E000 and $F000 chips'
-  over 1.3 s) and 4.7 s on an XL/XE (its one chip's over all of it), in
-  every round, before the round's screen comes up. A chip pulled from a
-  real 800 almost always reads `UNSTABLE` too, as its empty socket reads
-  a different byte each time (a read agrees with the first by chance about
-  1 time in 256, and if all of them do it is `UNKNOWN`); a socket that
-  reads the same every time is `NOT THERE`. An unknown, unstable or
-  missing chip is a fault, and so is a known replacement OS: its name
-  shows in inverse, as `UNKNOWN` does. The two ways of finding `UNSTABLE`
-  aren't the same: with no RAM each byte is read twice in a row (16 reads
-  there would take far more of the cartridge than it has), and every round
-  reads every chip again; with RAM the whole chip is read 16 times as
-  above. So a fault that comes and goes slowly can read `UNSTABLE` one way
-  and not the other, until a later version reads every 2K twice with no
-  RAM too (D7 on the roadmap). With no
-  good RAM at all, see [With no RAM at all](#with-no-ram-at-all). The PIA
-  is checked before the OS chips, and with the PIA bad they aren't read:
-  the row says `OS        NOT CHECKED` (see
-  [The PIA's register selects](#the-pias-register-selects)).
-- **ANTIC, GTIA, POKEY and the PIA:** the frame and its line count, the
-  PAL/NTSC flag against it, a player's collision with the text, POKEY's
-  random numbers and its timers, the PIA's registers (two given different
-  values at once, so a PIA that takes one for the other is caught: see
-  [The PIA's register selects](#the-pias-register-selects)). `BAD` beside
-  a chip is a fault; with ANTIC bad, GTIA shows `--` (both its checks need
-  ANTIC).
-  The row under it shows what ANTIC and GTIA measured: VCOUNT's
-  top (130 on NTSC, 155 on PAL), GTIA's PAL/NTSC flag, and the tries ANTIC
-  took (up to three, so a glitch right after a quick power off and on
-  isn't taken for a bad chip). On the frame's last line VCOUNT reads one
-  past its end (131, or 156 on PAL) for a single cycle before it starts
-  again at 0, and the check reads it often enough to land on that cycle
-  at times: that is a good ANTIC, and the row still shows the frame's top
-  with `TRIES 1`. A VCOUNT that reads 131 (156) more often than that, on
-  whole lines (a stuck output bit), is `BAD`, and the row shows that top.
-  The 8K standalone dead test doesn't check ANTIC or the other chips at
-  all (it tests the RAM alone: see the standalone dead test, below), so
-  it never shows this row, `TRIES` or `ANTIC BAD`, and the one-cycle top
-  can't make it show a fault. (Up to version 0.16.15 this guide said the
-  standalone could show `TRIES 2` or `ANTIC BAD` on a good ANTIC: it
-  never could.) On the 8 Mbit cartridge, an ANTIC whose
-  line counter (VCOUNT) is stuck doesn't stop the dead test: the picture
-  is scrambled (junk in mixed modes), the test goes on, and ANTIC's line
-  says `BAD`. SPACE, START or a stick's right still goes on with the RAM good, but the tests after
-  it run blind, with no picture (their own display check needs VCOUNT to
-  sweep the frame). Each test that times by frames (2 to 5, and the
-  sampled "hello" in 6) counts a frame with the processor instead, about
-  a frame's time, so every one of them runs, by sound, and takes its keys
-  as ever: on the cartridge, and since version 0.16.27 on every tape and
-  disk too (`diag-8k-03-input` included, which stopped at its first wait
-  for a frame; before, a tape's or disk's test failed at once, `NO FRAME
-  CLOCK`). Test 7 says `NOT TESTED` (the notice, yellow:
-  there is nothing to look at) where there is room (not `diag-8k-06-video`),
-  and the final result is a fault (ANTIC). (`diag-8k-memtest`
-  keeps its old waits, no room; they run only with a picture.) The 8K
-  standalone dead test still stops at its first screen: it has no room for
-  its own counts (see the standalone dead test, below).
-- **POKEY's part** (the 8 Mbit cartridge; row 15, under what ANTIC and
-  GTIA measured): with POKEY bad, the row names what failed, as POKEY's
-  own line with no RAM does: `POKEY      BAD: NOT THERE` (nothing of
-  POKEY answers), `RANDOM` (its random numbers stuck), `TIMER 1`, `TIMER
-  2` or `TIMER 4` (timers 3 and 4, which run joined), or several at once:
-  `POKEY      BAD: RANDOM, TIMER 1`, `POKEY      BAD: TIMERS 1, 4`. It is
-  spoken the same way: "pokey random and timer one bad", "pokey timer four
-  bad". Two parts of one chip are one fault: never
-  [Many faults at once](#many-faults-at-once-check-the-power-supply-first).
-  POKEY's serial output can't be checked from inside the machine (nothing
-  reads it back): a POKEY whose serial port alone is dead says `OK`, and
-  only the [serial console](#logging-the-dead-test-on-a-pc-sio2pc) stays
-  silent.
-- **The keys and sticks**, live, on the `INPUT` row while the results
-  are up, a fault's or a pass's: the last key (its code), the console
-  keys, the sticks. With one held down since the round started (the 8
-  Mbit cartridge, v0.16.22) the row says `HELD:` and which instead (see
-  **A key or button held down at the start**, below).
+This is a good XL/XE:
 
-![The dead test: bank 2, bit 4 bad](img/dead-02-fault.png)
+```
+DEAD TEST V0.16.N              XL/XE
+PASS
+PIA        OK
+ZERO PAGE  OK
+STACK      OK
+BANK 1     OK
+BANK 2     OK
+BANK 3     OK
+OS         OK   REV 2
+SELF-TEST  OK
 
-1. Zero page and the stack page. 2. The banks: green good, red bad (a
-dark box at each bad bit's digit: here D4), grey no RAM. 3. The OS chips:
-the name and the CRC32, as the ROM test shows them. 4. The other chips;
-the live input row; what ANTIC and GTIA measured. 5. The verdict. 6. The
-keys, two rows, the ways read now: on a fault, and on the 8 Mbit
-cartridge on a pass too (it loops until a press).
+ANTIC      OK
+GTIA       OK
+POKEY      OK
 
-The 8 Mbit cartridge also sends its results as text out of the SIO port,
-for a PC to show and save: see [Logging the dead test on a PC
-(SIO2PC)](#logging-the-dead-test-on-a-pc-sio2pc).
 
-On a pass it shows `DEAD TEST -- PASS` and plays the charge. The 8 Mbit
-cartridge then says "dead test pass", on POKEY and then on the console
-speaker (the screen is dark for those 2.4 s), and shows the results
-again, until 15 s after they first came up: time to read them (they are
-on the screen for nearly 13 s of it). Then it
-tests again: the next round (see **Round after round**, below). It
-doesn't go on by itself (but with every key and button that could go on
-held down: see **Going on by itself**, below): its two bottom rows say
-`SPACE/START/→=GO ON` and `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`, and
-SPACE, START or a stick pushed right goes on to the RAM test at once, any
-time the results are up. A keyboard key pressed while "dead test pass" is
-spoken only cuts the words short, and START or the stick then does
-nothing (they don't stop a word); the next press goes on. (The
-standalone dead test's pass stays on its screen, with no keys row.) On a
-fault it turns red, plays its code and says it, round after round:
+
+SPACE/START/→=GO ON
+```
+
+And a 400/800 with a bad bit in bank 2:
+
+```
+DEAD TEST V0.16.N              400/800
+FAULT: BANK 2
+PIA        OK
+ZERO PAGE  OK
+STACK      OK
+BANK 1     OK
+BANK 2     BAD: BIT 3
+BANK 3     OK
+OS $D800   OK   REV A/B
+OS $E000   OK   REV B
+OS $F000   OK   REV B
+ANTIC      OK
+GTIA       OK
+POKEY      OK
+
+
+
+SPACE/START/→=GO ON
+T/SELECT/↓=TONES  F/OPTION/↑=FLASH
+```
+
+Line 1 is the verdict: `PASS`, `FAULT:` and the bad part (the first one, if
+there are two in the same part of the machine), or `MANY FAULTS: CHECK THE
+POWER SUPPLY` (see [Many faults at
+once](#many-faults-at-once-check-the-power-supply-first)). The same lines
+stand in the same places on the menu.
+
+#### How to go on
+
+- **SPACE, START or a stick pushed right** (either port) goes on to the RAM
+  test, at any moment, whatever else is bad. A press while it tests acts
+  once the page is judged; a press in the first second can be missed, so
+  press again.
+- **With bank 1, zero page or the stack bad nothing goes on:** the tests
+  can't run without them. The bottom of the page says which, `NO GO ON: BANK
+  1 BAD`. Fix that first.
+- **T, SELECT or a stick's down** plays the tones again. **F, OPTION or a
+  stick's up** asks for the flashes. In the dead test they are the same
+  thing: the code from its start, beeps and flashes together, then the
+  spoken lines from the first. A good page has no code, so they do nothing
+  there.
+- **A press in a note** acts when the note and its quiet are over, 2.3
+  seconds at most.
+- **A key counts only while its chip answers,** and only once it has been
+  seen let go. The keyboard is POKEY's, START, SELECT and OPTION are GTIA's,
+  the sticks are the PIA's. So with one of them out, use another way. The
+  bottom lines always name all three.
+- **With no way left** (all three chips out, or their keys held down) the
+  dead test goes on by itself after one whole round, if bank 1 is good.
+- **With bank 1 bad** a stick plays the tones or the flash only while the
+  page is up. SELECT, OPTION, T and F also count in the dark.
+- **A worn stick, SELECT or OPTION contact** that closes by itself starts
+  the beeps again each time, so the spoken lines may never come. Unplug the
+  sticks first.
+
+#### The beep code
+
+The code says which part is bad to someone with no picture:
 
 <!-- signals: deadcode -->
 
@@ -600,511 +520,120 @@ fault it turns red, plays its code and says it, round after round:
 
 <!-- /signals: deadcode -->
 
-Each code is one sentence: the fail tune and 1.4 s of quiet; for a chip,
-the marker, two quick high blips (780 Hz, 0.1 s each, 0.1 s apart), which
-say "a chip, not RAM", then 0.4 s; the long beeps (where); 1.4 s of quiet;
-the short beeps (what); 1.4 s; and the closer, a low beep twice a long
-one's length (1.2 s). A count above four plays in fours, 0.6 s of quiet
-after each four: POKEY's six long beeps are four, a gap, two; bit D4's
-five short beeps are four, a gap, one. So the marker is all that tells
-the PIA's code (four long, one short) from RAM bank 4, D0's in the suite,
-and POKEY's and ANTIC's from banks 6 and 7. An OS chip's short beeps say
-which part is bad: 1 the XL/XE's one chip ($C000), 2 the 400/800's $D800
-chip, 3 its $E000, 4 its $F000 (the first bad one). GTIA's code is
-ANTIC's with two short beeps, not one. Bank 1 with no RAM is one long
-beep and no short one (the closer follows), and a bad zero page or
-stack page beeps as bank 1 and its bad bit: the screen and the words
-tell them apart. (The 8K standalone dead test keeps version 0.15's codes
-and lengths: no marker, every count played straight with 0.2 s between
-beeps, an OS chip three short for any part, GTIA as ANTIC, bank 1 with no
-RAM as D0, the closer 0.6 s and 0.4 s of quiet after the fail tune. It
-has no room for the new ones.)
+Each code is the fail tune (dun dun DUNNN) and 1.4 s of quiet; for a chip,
+the marker, two quick high blips; the long beeps (where); 1.4 s of quiet;
+the short beeps (what); 1.4 s; and the closer, one very long low beep. A
+count above four comes in fours: bit 4's five short beeps are four, a gap,
+one. The marker is what tells the PIA's four long beeps from a RAM bank 4 in
+the full tests. Zero page and the stack beep as bank 1; the screen and the
+words tell them apart. The table says a bank's lowest bad bit; the screen
+shows every one.
 
-The 8 Mbit cartridge then says it: "bank two bit four bad", "bank one no
-RAM", "zero page bad", "stack bad", "ROM bad", "ROM not there", "E
-unstable" (an unstable OS chip, by its letter: D, E or F, C on an XL/XE;
-the first one, and before "ROM not there"), "antic bad", "G T I A bad",
-"pokey random and timer one bad" (POKEY by its parts: see **POKEY's
-part**, above), "P I A bad". The voice is a natural one, recorded once
-on a PC (Kokoro-82M's "Heart" voice) and played by POKEY as 4-bit sound,
-at its own pace; "zero page" ends in the "j" of "page", made clear so
-the Atari's 16 levels keep it.
+#### What each line means, and what to check
 
-**One fault a round.** A round beeps and speaks one fault, the first
-that failed in this order: bank 1 (with zero page, the stack page, or no
-RAM there), bank 2, bank 3; then, with the RAM good, an OS chip, ANTIC
-or GTIA, POKEY, the PIA. Any other fault is on the screen (and on the
-PC: see [Logging the dead test on a PC
-(SIO2PC)](#logging-the-dead-test-on-a-pc-sio2pc)) but not heard: fix the
-one you hear, and the next takes its place. With the PIA bad the OS chips
-aren't read (`OS        NOT CHECKED`), so no OS chip's code plays, and the
-PIA's own code and words come last, from its line after the round (the
-round plays another chip's code if one is bad too, or holds its results
-about 6 s in quiet and then says "P I A bad"). With no RAM, or with the PIA
-bad, the lines that follow the round name each part in turn (see [With no
-RAM at all](#with-no-ram-at-all)), and each line is spoken as it is shown
-("d pass", "antic pass", "P I A bad"), on POKEY's voice and then on the
-console speaker: with bank 1 of the RAM good with any chip out but ANTIC
-(since the build after v0.16.29; before, with the RAM good only the PIA's
-own line was heard), with it bad only while the PIA is good.
+Before anything else, with any fault: switch off, wait a few seconds and
+switch on again. Take out everything that is plugged in but the cartridge
+and the TV. Then work down this list, easiest first:
 
-**Round after round** (the 8 Mbit cartridge). The dead test doesn't
-test once and stop: each round tests the RAM again, then (with a good RAM
-page) the OS chips and the other chips, or with none the lines of [With
-no RAM at all](#with-no-ram-at-all); shows and sounds what it found; and
-starts the next round. So a fault that starts after power-on (a chip
-that fails once it is warm, a contact that lets go) shows on a later
-round: a RAM bit that goes bad turns its bank's row red, a PIA that lets
-go turns its line to `PIA BAD`. A round is about 20 s on a good 400/800
-and 21 s on an XL/XE (the tests 5 s, 6.4 s on an XL/XE, then the pass's
-15 s), about 22 s with a RAM fault (23 s on an XL/XE: its code, its words
-on POKEY and then on the speaker, and 2 s of quiet), about 59 s with no
-RAM (68 s on an XL/XE: the code, then a line for each part, each spoken
-twice), about 68 s with the PIA bad and the RAM good (77 s on an
-XL/XE: the results, then a line for each part, each spoken twice, the
-PIA's last with its code), and with POKEY out about 63 s (75 s on an
-XL/XE; 52 and 59 s with no RAM: the speaker's code, then a screen for
-each test, each spoken on the speaker, see **With POKEY out** below).
-Between rounds the title
-shows for a second while the RAM is tested, then (with a good RAM page)
-the screen is dark for about 4 s (5 s on an XL/XE) while the OS chips,
-each read 16 times, and the other chips are read. A good machine loops
-until you press SPACE, START or a stick's right;
-nothing is read while the RAM is tested, so a press in that second
-isn't seen: press again once the results are up. With the RAM bad it
-never goes on. (The full tests after the dead test still run once each;
-running them round after round too is later work.) The standalone dead
-test tests once: it has no room for the loop.
+1. **The power supply** (see [Many faults at
+   once](#many-faults-at-once-check-the-power-supply-first) for how to
+   measure it).
+2. **The cartridge's contacts,** and the slot's: clean and dry.
+3. **What you can see:** boards not fully in, chips lifting out of their
+   sockets, green or white corrosion, cracked joints at the connectors, a
+   bent pin.
+4. **The contacts of the part the line names.** With the power off and the
+   supply unplugged, press a socketed chip or a RAM board firmly home, or
+   lift it a little and push it back. A dirty contact is more common than a
+   dead chip.
+5. **The traces to it,** with a meter and the power off.
 
-**The border while it tests** is the one working colour, blue, on the cartridge's dead test as in
-the full tests: a border that stays blue, with no sound, stopped in a test. The standalone dead
-test's border stays black while it tests (no room).
+Only then think of a new chip.
 
-**The keys.** Whether a key can go on depends on the RAM:
+| Line | What it says | What it means, and what to look at |
+|---|---|---|
+| `PIA` | `NOT THERE` | nothing answers: its socket or its power, then the chip |
+| | `REGISTER SELECT` | one of its two address lines doesn't reach it (see [The PIA's register selects](#the-pias-register-selects)) |
+| | `REGISTERS` | it answers but doesn't keep what is written: its socket, then the chip |
+| | `UNSTABLE` | good in its own test, not when another part needed it: a loose contact |
+| `ZERO PAGE`, `STACK` | `BIT n` | the first two pages of bank 1, which everything needs: read it as `BANK 1` |
+| `BANK 1` to `BANK 3` | `BIT n`, `BITS 0 2 5` | these data bits read wrong in $0000-$3FFF, $4000-$7FFF or $8000-$9FFF. One bit is one RAM chip or one line to it: see [When something fails](#when-something-fails) and the [RAM chip map](design/ram-chip-map.md). Many bits: a RAM board's contacts, a RAM chip select, the supply |
+| | `NO RAM` | nothing answers where RAM must be. On an 800, reseat the RAM boards, the first slot's most of all |
+| | `UNSTABLE` | it passed one test and failed the next: contacts, then the supply |
+| `OS $D800`, `$E000`, `$F000`; `OS` on an XL/XE | `NOT THERE` | nothing answers: an empty socket or a chip not making contact |
+| | `UNSTABLE` | a byte read twice gave two values: a dirty socket or a failing chip |
+| | `BIT n` | that bit never changes: a data line, a contact, or a blank chip |
+| | `UNKNOWN` | it reads the same every time but matches no ROM in the list: an OS this list doesn't have, or a chip that has lost bits. If you know the machine has a standard OS, clean and reseat it |
+| | `WRONG SET, REV x` | an Atari chip from another revision than its neighbour: a mixed board |
+| | `SWAPPED, REV x` | the $E000 and $F000 chips are in each other's sockets |
+| | `$C000 ...`, `$E000 ...` | (XL/XE) which half reads wrong. A 1200XL has a chip for each half |
+| `SELF-TEST` | `NOT THERE`, `UNKNOWN` | (XL/XE) the self-test part of the OS chip doesn't come in, or reads wrong. With `OS` good, look at the PIA's port B and the MMU chip that switch it in |
+| `ANTIC` | `VCOUNT` | its line counter is stuck or counts wrong: its socket and its clock, then the chip |
+| | `UNSTABLE` | good in its own test, not when GTIA's needed it: a loose contact |
+| `GTIA` | `NOT THERE` | nothing answers: its socket, then the chip |
+| | `PAL FLAG` | it says PAL where ANTIC counts NTSC, or the reverse: chips of two kinds, or a bad one |
+| | `COLLISIONS` | it doesn't see a player touch the text: the chip, or its lines from ANTIC |
+| `POKEY` | `NOT THERE` | nothing answers: its socket, then the chip |
+| | `RANDOM`, `TIMER 1`, `2`, `4`, or several | that part of it is dead: reseat it, then the chip |
 
-- **Bank 1, zero page and the stack good** (a pass, or the fault is in
-  bank 2 or 3, or a chip: an OS chip, ANTIC, GTIA, POKEY or the PIA):
-  the tests can still run, so **SPACE, START or a stick pushed right**
-  (either port) goes on to the RAM test. Row 22 says
-  `SPACE/START/→=GO ON`, on a pass too. No other key goes on, nor a fire
-  button (since v0.16.29: one key, one console key and one stick
-  direction for each function, as in the tests). With `ANTIC BAD` too:
-  the tests after it then run blind, by their sounds (see ANTIC, above).
-  A key that was already down when the round's results came up counts
-  only once it has been let go, so a stuck key can't skip a result. After a chip's
-  fault the suite finds the chip again by itself: after its RAM test it
-  checks the chips once more, and the menu names it on
-  its own line, `GTIA       BAD:` and what was found (the
-  RAM test's page is about the RAM alone: see [RAM test (line
-  0)](#ram-test-line-0)).
-- **Bank 1, zero page or the stack bad:** nothing goes on, as the tests
-  can't run without them, even with banks 2 and 3 good. On the 8 Mbit
-  cartridge row 22 says why, `NO GO (BANK 1)`, over the ways that still
-  work (`T/SELECT/↓=TONES  F/OPTION/↑=FLASH`); only with no RAM anywhere
-  (all three banks `NO RAM`) it says `NO RAM`. So a 16K 400/800 whose bank
-  1 is bad says `NO GO (BANK 1)`: it has RAM (bank 1's), and its banks 2
-  and 3 read `NO RAM` because a 16K machine has none there. So does a
-  machine with RAM in banks 2 and 3 but none in bank 1 (an 800 with its
-  first RAM board out). With the PIA bad bank 1 is tested on its own
-  and banks 2 and 3 aren't (below): bank 1 `NOT PROVED` then says `NO
-  GO (BANK 1)` too.
-- **The PIA bad** (the chips' row says `PIA BAD`, banks 2 and 3 `NOT
-  CHECKED (PIA)`): with bank 1 proved (`BANK 1 $0000-$3FFF  OK`) SPACE
-  or START goes on, as with any other chip (the sticks aren't read); with
-  it `NOT PROVED` nothing does (`NO GO (BANK 1)` over
-  `T/SELECT=TONES  F/OPTION=FLASH`). The dead test keeps
-  nothing in a PIA that failed its check: bank 1's result is in the
-  processor, so a bad PIA can't open the way on or shut it. The full
-  diag checks the PIA again at its start and names it on its menu
-  (`PIA        BAD: ...`). SPACE or
-  START works while the round's results are up and in the lines that follow
-  them (each part's line, as with no RAM: see [With no RAM at
-  all](#with-no-ram-at-all)), but not while the PIA's code plays at the
-  last line (about 11 s): press once the next line or the next round's
-  results show. A keyboard key while "P I A bad" is spoken stops it and
-  starts the lines again from the first, where the next press goes on. (Up to
-  version 0.16.12 a key in those lines did nothing.)
-  A PIA whose select line lets go only after the round checked it (a
-  contact that lets go once the machine is warm) is met at the fault's
-  words (the round goes on without them, its own way, from its start) or
-  by the next round's check: the chips' row turns to `PIA BAD`, on the
-  screen and on the PC, a pass to `DEAD TEST -- FAULT`, and the PIA's
-  code (four long, one short) and "P I A bad" come at its line, the
-  round's last. Fix the PIA first (see [The
-  PIA's register selects](#the-pias-register-selects)). (Up to version
-  0.16.10 nothing went on with the PIA bad, even with the RAM good: the
-  keys row said `NO GO ON (PIA)`.)
+Lines that are not faults:
 
-Going on works with an OS ROM chip missing or failing too (a row such as
-`OS $E000   NOT THERE`): from the dead test the cartridge starts its tests
-itself, with no routine from the OS ROM, in its own font (the dead
-test's) and with its own clock, so the screens stay readable and the
-tests run; test 1 then names the chip's fault again.
+- **`NONE`** is something this machine doesn't have: banks 2 and 3 on a 16K
+  machine, bank 3 on a 32K one, the self-test in an OS that has none.
+- **`OK   8K`** is bank 1 on an 8K machine.
+- **`CAN'T TEST: PIA BAD`** (or `ANTIC BAD`) means the test needs a chip
+  that is bad. The chip has its own red line. Fix it, and this line gets a
+  result.
+- **A named replacement OS** (Omnimon XL, QMEG-OS and others) is `OK` with
+  its name.
 
-Either way, **T, SELECT** or a stick's down plays the code again from the
-start, and **F, OPTION** or up turns the screen off while held (the whole
-screen is the border's flashes); row 23 says `T/SELECT/↓=TONES
-F/OPTION/↑=FLASH`. Neither ever goes on. On the 8 Mbit cartridge with
-bank 1 not proved (row 22 says `NO GO (BANK 1)` or `NO RAM`) T, SELECT
-or down while the tune plays starts the whole round again instead
-(v0.16.23): the RAM test, a few seconds with the screen dark (with no RAM
-a second or two; with another bank good, its OS reads too, about 3.5 s,
-5 s on an XL/XE), then the code. Nothing is lost by it (nothing goes on there anyway), and it is the
-way out of a note that hangs (see **With POKEY out**, below). On the
-speaker's beeps it is the beeps again, as before. On the 8 Mbit cartridge
-(v0.16.21) each acts on a new press only: one held from before, or stuck, does
-nothing until it is let go (before, a held SELECT played the code's start
-over and over, so it never finished). That holds for the results and the
-code, and since v0.16.22 for the lines that follow with no RAM too (the
-ROM phase's: before, a held SELECT ended each round's first line, so the
-others never showed), but for the lines shown plainly (with ANTIC's or
-POKEY's clock failing), which still take a held SELECT. Those lines take
-the same three ways since v0.16.29 (see **The keys with
-no RAM**, below): T, SELECT or down the next round, F, OPTION or up the
-screen off, and with the RAM good SPACE, START or a stick's right goes
-on from them too. On the 8 Mbit
-cartridge a key without SHIFT on the keyboard also stops the spoken
-fault at once (SPACE, with the RAM good, goes on with it; START or a
-stick's right goes on between two of its words, on the TV's sound and on
-the console speaker's turn alike): with the RAM good a new press then goes on (with the PIA
-bad, a press in the next round's results: nothing is kept in a bad PIA,
-so the round carries on as if the words had ended), with it bad the
-round carries on as if the words had ended. A key held down stops each
-word as it starts, so you hear nothing of it. START and the stick don't stop
-a word (v0.16.20):
-they act between words, so a GTIA that is out and reads START as
-pressed can't cut the words short. Pressed during the fault's words, with
-the RAM good, they go on at the end of the word (v0.16.21; a START held
-since before the round's results only waits). With the PIA bad they wait
-for the words' end.
+RAM that shows up at two addresses at once can read as two bad bits, `BITS 6
+7`: look for an address line first, not for two chips. The 8K at
+$A000-$BFFF is under the cartridge; the RAM test after this one tests it.
+POKEY's serial output can't be checked from inside the machine.
 
-**A key counts only when its chip answers** (the 8 Mbit cartridge,
-v0.16.21). The keyboard is POKEY's, START, SELECT, OPTION and the fire
-buttons are GTIA's, and the sticks come through the PIA: a chip that is
-out reads as anything, so its keys could press themselves (before, a
-400/800 with GTIA out went on by itself, or with no RAM played the code's
-start over and over). So every frame the dead test checks each chip
-first, and reads a key only when its chip answers:
-- **GTIA bad** (its console port doesn't answer): the keyboard (SPACE, T,
-  F) and the stick (right, down, up) still do all three. With GTIA out
-  there is no picture to show it, but the keys work all the same;
-- **POKEY bad** (its keyboard can't be trusted, but POKEY is there: its
-  timer 2 dead, say): START or a stick's right goes on (see **POKEY
-  there, a part of it bad**, below). With POKEY out the keyboard is never
-  read; START or a stick's right goes on while the code beeps (see **With
-  POKEY out**);
-- **both bad** (POKEY's keyboard and GTIA's port): **plug a joystick in**,
-  in either port, and push the stick **right**: that goes on. No screen
-  says so: with GTIA out there is no picture;
-- **the PIA bad**: the sticks aren't read: the keyboard and the console
-  keys do all three (its rows name no stick).
-A chip that answers again counts again at once; one that fails in the
-middle of a round counts no more from that frame on, or while the code
-beeps on the speaker from that beep on: nothing its bus then reads is
-taken for a press (v0.16.21). Rows 22 and 23 name only the ways that are
-read right now: with GTIA's port failing they say `SPACE/→=GO ON
-T/↓=TONES  F/↑=FLASH`, with the PIA bad `SPACE/START=GO ON` over
-`T/SELECT=TONES  F/OPTION=FLASH`, and so on for whatever is left.
+#### Dead chips, and what still works
 
-**A key or button held down at the start** (the 8 Mbit cartridge,
-v0.16.22) is a finding, never a block: a key, START, SELECT, OPTION, a
-fire button or a stick, in port 1 or port 2, held as a round starts (stuck, shorted, or a
-hand on it). At each
-round's start, before the RAM test, the dead test checks each input's
-chip (as above) and looks at the inputs whose chip answers; one held
-down gets the friendly warning: three "pew"
-beeps, on the TV's sound and the console speaker at once, each quicker
-(about three quarters of a second), never red or the fault buzz. Then the
-round runs as ever. With bank 1 of the RAM good, row 13 (the `INPUT` row)
-says `HELD:` and which (`START`, `SELECT`, `OPTION`, `FIRE`, `KEY`,
-`STK1` for port 1's stick, `STK2` for port 2's), on the PC's log
-too, and that input's group is ignored for the round, so the other ways
-still answer: with a key held, START, SELECT and OPTION and the sticks;
-with START, SELECT or OPTION held, the keyboard and the sticks; with one
-stick held, the other port's and the rest. A fire button held is named
-and nothing is ignored for it (fire answers no prompt). Up to v0.16.28
-only START was looked at of the three console keys, so a stuck SELECT or
-OPTION took "the code again" or "screen off" away from every way and
-nothing said so, and a held fire button took START, SELECT and OPTION
-with it. Rows 22 and 23 then name only
-what is still read (a key held: `START/→=GO ON` over `SELECT/↓=TONES
-OPTION/↑=FLASH`; a console key held: `SPACE/→=GO ON  T/↓=TONES
-F/↑=FLASH`; both sticks held: no arrows). Held means down at two looks about a
-second apart (since v0.16.29): a key you tap while the dead test starts
-is not taken for a stuck one, so it costs you nothing later. A key held
-also stops each spoken word as it starts (above), so
-nothing is heard while it is held. Let go: the next round looks again.
-With no RAM nothing goes on anyway, and SELECT and OPTION act on a new
-press only. (There T, SELECT or the stick's down starts the next round,
-and the press is still down as that round begins: it gets the three pews
-too. T and the stick always did; SELECT does since
-v0.16.29, now that it is looked at.) With POKEY out the keyboard is never looked at (with POKEY
-gone it reads as anything), so it is never warned of or shown held;
-the console keys, fire and the sticks are, as here. With every input that could go on held, or
-gone with its chip, the dead test goes on by itself (next).
-What the dead test found goes with it to the full diagnostic: an input it
-found held, or whose chip didn't answer, is not read there either, even
-if it has been let go since (switch off and on to have it looked at
-afresh).
-See also [A key or button held down](#a-key-or-button-held-down).
+- **ANTIC bad:** the only colour is the red border. If ANTIC still draws at
+  all, the page is there without its colours. The words still come at the
+  right speed. The tests after it run by their sounds.
+- **GTIA out:** there is no picture at all, as GTIA makes the video signal.
+  The beeps, the words, the keyboard and the sticks still work. Press SPACE
+  or push a stick right to go on.
+- **POKEY out:** there is no TV sound from it and no keyboard. The beeps and
+  the words come from the console speaker alone. Press START or push a stick
+  right.
+- **The PIA bad:** the sticks aren't read. Press SPACE or START. Bank 2 and
+  bank 3 are still tested. On an XL/XE bank 2, the OS and the self-test can
+  say `CAN'T TEST: PIA BAD`, because the PIA switches what is there.
 
-**Going on by itself** (the 8 Mbit cartridge, v0.16.23). The dead test
-waits for SPACE, START or a stick's right before it goes on to the full
-diagnostic, and tests again round after round until then. Two machines
-can't give it one, so there it goes on by itself, at a round's end, with
-bank 1 of the RAM good:
-- **no way on left**: the keyboard held, not to be trusted (POKEY's
-  timer 2 dead, say) or gone with POKEY, a console key held or GTIA's
-  console port not answering, and no stick to read (the PIA bad, or both
-  sticks held).
-  Row 22 says `NO KEYS: IT GOES ON BY ITSELF` (where there is a picture).
-  It plays the fault's code once, says it, and goes on; a pass goes on
-  after its 15 s. (Since v0.16.29 a stick is a way on in every round, so
-  with a key and START stuck and the PIA good it waits for a stick's
-  right, as it did where the code beeps on the speaker: plug a joystick
-  into either port);
-- **GTIA out** (its console port doesn't answer; no picture to say what to
-  press) with the keyboard or a stick still left: it plays the code and
-  its words **three times**, about a minute, then goes on. SPACE or a
-  stick's right still goes on at once. The second and third times come
-  with no RAM test between.
-It never goes on with bank 1 of the RAM bad (nothing does). With POKEY
-out (see **With POKEY out**) START or a stick's right goes on, and it
-never goes on by itself while one of those two is left; with neither left
-(START held or GTIA out, and the PIA bad or both sticks held) it goes on
-by itself after the one play, as the first case above (since
-v0.16.29; before, it came round for ever). The full diagnostic then
-starts with its RAM test, as after a key.
+The console speaker is inside a 400 or 800, so you need no TV sound (the
+Atari 400/800 System Service Manual, section 4.2.1:
+<https://archive.org/details/Atari400800SystemServiceManual1981-04>). On an
+XL/XE it is mixed into the TV's sound (GTIA's pin 15: the 800XL Field Service
+Manual,
+<https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984>,
+and the Sams Computerfacts for the 130XE,
+<https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams>).
+Everything is said twice, on the TV and then on the speaker, so with one of
+them silent you still hear it. A POKEY that passes its line but is silent on
+the TV points at the sound output or the TV.
 
-**Any chip out but the RAM's bank 1: on to the full diagnostic** (the 8
-Mbit cartridge). With bank 1 of the RAM good, the dead test always has a
-way on to the full diagnostic with POKEY, GTIA, the PIA or ANTIC out, or
-any two of them: the inputs the chips left, or by itself as above:
-- POKEY out: START, or a stick's right (by itself only with neither left);
-- GTIA out: SPACE or a stick's right, or by itself after three plays;
-- the PIA out: SPACE or START;
-- ANTIC out (no picture): any of the three, as ever;
-- two out: what the other chips leave: POKEY and GTIA, a stick's right;
-  POKEY and the PIA, START; GTIA and the PIA, SPACE (or by itself after
-  three plays); ANTIC and another, as that one alone;
-- all three of POKEY, GTIA and the PIA out: by itself, after one play.
-The full diagnostic then runs what it can: a test whose chip is out isn't run, and says
-`CAN'T TEST` on the menu (POKEY: tests 2 and 5; GTIA: test 3; the PIA: test 4). With ANTIC
-out there is no menu: the tests come one after another, each answered as
-ever, then the end's sound (test 7 not run); on a 400/800
-or a 130XE too, whose floating bus the full diagnostic took for ANTIC's
-picture until the three ways' work (its menu drawn unseen). With GTIA out
-there is no picture on the TV either, but the menu is there and waits for
-its keys, unseen.
-
-**The words on POKEY, then on the speaker** (the 8 Mbit cartridge,
-v0.16.28). Every spoken phrase plays first on POKEY's voice (the TV's
-sound), then the same words again on the console speaker (below): a
-one-bit copy of it, rougher than POKEY's voice but still the words.
-Never both at once: from v0.16.20 to v0.16.27 they played together,
-which sounded rough where the two are mixed (an XL/XE's TV sound, the
-MiSTer). On a 400 or 800 the speaker is inside the case; on an XL/XE it
-is in the TV's sound. Each phrase takes twice as long, so a round with
-no RAM is about 9 s longer than before; each line still stays 3 s after
-its words, and a pass still holds its results 15 s in all. With POKEY
-out its voice is skipped and the words are heard on the speaker alone.
-A POKEY that answers every check but makes no sound (its sound output,
-or the TV's or amplifier's audio, dead) can't be told from a good one:
-the speaker's copy is the one you hear then, after a silence as long as
-the phrase.
-
-**With POKEY out: beeps on the speaker, then every test on its own
-screen, by itself.** The tune and the timing of the screens are
-POKEY's, the sound chip's. So before them
-the cartridge's dead test checks that POKEY is there (its random-number
-register held still reads $FF eight times running) and that its timer
-runs (its flag up, then down in time, then up again). If either fails,
-the screen shows the title and the line `POKEY BAD: BEEPS ON THE
-SPEAKER`, and the code plays on the console speaker instead, round after
-round, the border red and flashing with each beep as before. It is
-always a fault's code, never the charge: with the RAM good, POKEY's (the
-doom, the marker's two blips, four long beeps, a gap, two more, one
-short, the closer), or, if the dead test
-also found an OS chip, ANTIC or GTIA bad, that part's code in its place
-(one part a round, as in the table above); with it bad, the RAM's. The
-console speaker is:
-
-- **On a 400 or 800** that is the small speaker inside the machine (the
-  one the keys click on: the Atari 400/800 System Service Manual of
-  April 1981, section 4.2.1,
-  <https://archive.org/details/Atari400800SystemServiceManual1981-04>):
-  no TV sound is needed.
-- **On an XL/XE** it is mixed into the TV's sound (GTIA's pin 15; on an
-  800XL GTIA is U17, as the keyboard click comes: the 800XL Field
-  Service Manual, section 1, and Sams Computerfacts for the 130XE, whose
-  sound check follows pin 15 through C23 and R5).
-
-What happens then depends on whether POKEY is out altogether or only
-partly bad (v0.16.2).
-
-**POKEY out** (it isn't there, or nothing of it answers: its random
-numbers stand still and neither its timer 4 nor its timer 2 runs): **the
-keyboard is ignored** (the 8 Mbit cartridge, since
-v0.16.29; Mike, 2026-12-19). The keyboard is POKEY's, and with POKEY gone
-its keys read as anything (on a 400/800 a missing chip's bus reads at
-random: the keys would press themselves). The other inputs are on other
-chips and still work: with bank 1 of the RAM good, **START goes on** to
-the full diagnostic (GTIA's, checked first), and so does **a stick pushed
-right**, in either port (the PIA's, checked first), while the code beeps
-on the speaker (step 2 below; the bottom rows say `START/→=GO ON` and
-`SELECT/↓=TONES  OPTION/↑=FLASH`); the stick down replays the
-code and up turns the screen off while held, as SELECT and OPTION do. A
-fire button does nothing (since v0.16.29), nor the stick's left. A tap
-is enough: the keys are looked at all through each beep and each gap. A key
-with no job (any but SPACE, T and F where the keyboard is read) changes
-nothing, in a beep or between them.
-The diagnostic then runs with POKEY out: its tests that need POKEY say
-`NOT TESTED`. One held from switch-on (stuck) is warned of
-(three pews) and ignored, as above. With no way left to go on by
-(START held or GTIA's port out, and the PIA out or both sticks held) and
-bank 1 of the RAM good, it goes on to the full diagnostic by itself after
-the one play (since v0.16.29; before, it came round for
-ever). With no RAM, or if nothing is pressed while a way is left,
-it stays in the dead test and loops by itself, round after round:
-
-1. `TESTING THE RAM`, as always.
-2. The code on the console speaker (about 16 s with RAM, 7 s with none).
-   With RAM that passed, every result is on screen while it plays: the
-   title, `DEAD TEST -- FAULT` (or `MANY FAULTS: CHECK THE POWER SUPPLY`
-   when another part is bad too: see [Many faults at once: check the
-   power supply first](#many-faults-at-once-check-the-power-supply-first)),
-   `POKEY BAD: BEEPS ON THE SPEAKER`, the RAM's line (`RAM PASS`, or the
-   first fault, `RAM: BANK 2 BAD, BIT 4`: the same fault the code beeps),
-   the OS chips with their CRC32s, the chips' row (`ANTIC OK  GTIA OK
-   POKEY BAD PIA OK`), the input row, what ANTIC and GTIA measured,
-   `POKEY      BAD: NOT THERE`, and at the bottom `START/→=GO ON` over
-   `SELECT/↓=TONES  OPTION/↑=FLASH` (START or a stick's right goes on now).
-   With no RAM the screen is the title, `POKEY BAD:
-   BEEPS ON THE SPEAKER`, the RAM's line (`NO RAM`, `RAM: ZERO PAGE BAD`,
-   `RAM: STACK BAD` or the first bad bit) and at the bottom `POKEY OUT: NO
-   KEYS, IT LOOPS BY ITSELF` (nothing goes on, no key is read). (With
-   no RAM and another part bad as well, `MANY FAULTS: CHECK THE POWER
-   SUPPLY` comes first and the RAM's screen after the code's notes.)
-3. The fault spoken, on the console speaker alone (v0.16.20; the screen
-   is dark while the words play): with RAM, "pokey bad"; with no RAM,
-   "bank one no ram" (or the first bad bit); with another part bad as
-   well (no RAM with POKEY out is two parts) "check the power supply"
-   first. They need the machine's line clock (ANTIC's): it is checked
-   first, and with it bad there are no words.
-4. Every other test on a screen of its own, about 4.7 s each: the OS
-   ROM's parts (`OS $D800`, `OS $E000`, `OS $F000` on a 400/800; `OS
-   $C000` to `OS $F000` on an XL/XE), then `ANTIC`, `GTIA`, `POKEY` (it
-   says `BAD: NOT THERE`) and `PIA`. These are the lines of [With no RAM at
-   all](#with-no-ram-at-all), and with POKEY out they come with the RAM
-   good too. Each screen is the title, the line, and under it
-   `POKEY OUT: START/→=GO ON` over `SELECT/↓=TONES  OPTION/↑=FLASH`:
-   since v0.16.29 START or a stick's right goes on from
-   these screens too (with bank 1 good), SELECT or down starts the next
-   round and OPTION or up turns the screen off while held; the keyboard is
-   still never read. They look about every 0.4 s, so a tap is enough.
-   (Before, they read no key and said `POKEY OUT: NO KEYS, IT LOOPS BY
-   ITSELF`: they still do, and say it, with bank 1 bad too.) The line
-   shows 1.5 s, then is spoken on the speaker (the screen dark for its
-   words), and stays 3 s more (5.5 to 6 s a line): with the RAM good too
-   since the build after v0.16.29 (before, those lines were silent). With
-   no RAM they start at the code's second pause, a few seconds sooner.
-5. The next round. A round takes about 63 s on a 400/800 and 75 s on
-   an XL/XE (about 52 s and 59 s with no RAM).
-
-The words are on the speaker alone, and nothing goes out on the serial
-console (POKEY is the serial port). To leave with the RAM bad, turn the
-machine off. If the PIA is bad as
-well, the round is the bad-PIA round's (see [The PIA's register
-selects](#the-pias-register-selects)): with
-bank 1 good the same results screen, its RAM line `RAM: BANK 1 PASS, 2-3
-NOT CHECKED (PIA)` and the verdict `MANY FAULTS: CHECK THE POWER SUPPLY`
-(two parts are bad), then the lines, the PIA's last; START goes on
-there while the code beeps, the stick not (the PIA isn't read).
-
-**POKEY there, a part of it bad** (its timer 4 dead, say, while its
-random numbers or another timer still work): the code on the speaker,
-and the keys work. With RAM that passed the screen is the same results
-screen, its part named (`POKEY      BAD: TIMER 4`: see **POKEY's part** in
-[The dead test](#the-dead-test)) and its two bottom lines the keys:
-`SPACE/START/→=GO ON` over `T/SELECT/↓=TONES  F/OPTION/↑=FLASH` where
-POKEY's keyboard can be trusted (its interrupt flags read as a POKEY's
-and its timer 2 runs), else `START/→=GO ON` over `SELECT/↓=TONES
-OPTION/↑=FLASH`. SPACE, START or a stick's right, once let go first, goes
-on to the tests, T, SELECT or down plays the code again, F, OPTION or up
-turns the screen off while held: a tap is enough (since v0.16.29 the keys
-are looked at all through each beep and each gap, with bank 1 good;
-before, once a beep: hold it a second or so). Each only when its chip
-answers (v0.16.21, see **A key counts only when its chip answers**
-above): with GTIA bad too SPACE goes on where POKEY's keyboard is
-trusted, and a stick pushed right either way (plug a joystick in). After the code the fault is spoken, as with a good POKEY
-("pokey timer four bad": its voice needs only its other timers), then the
-next round; a keyboard key while the words play only stops them. With bank 1,
-zero page or the stack bad it never goes on. With no RAM anywhere, after
-the words come the lines of [With no RAM at all](#with-no-ram-at-all):
-each on the plain screen, spoken, POKEY's naming its part, then the next
-round. The serial console may stay silent: its
-clock is timer 4 (the round's lines go out with the words where the chip's
-timer 4 still counts and only its interrupt is lost). In a round where
-another part is bad as well, the words begin with "check the power
-supply" (see [Many faults at once: check the power supply
-first](#many-faults-at-once-check-the-power-supply-first)). A POKEY whose
-timer 2 is dead goes the same way (the
-tune and the lines need it too), with `START/→=GO ON` (its keyboard isn't
-trusted): "pokey timer two bad" is spoken after the code since the build
-after v0.16.29 (before, that round had no words), and with no RAM its
-lines too: the words need only the line clock, which the machine's line
-counter proves.
-
-A POKEY that goes out in the middle of a round is caught within a frame
-when the round is timing a note, a pass's hold or a fault's quiet on it
-(each count is watched by a second, quicker timer: when that stops
-running out, POKEY has gone), and at the next press at the latest
-otherwise: the round starts again as POKEY out's, on the speaker, with
-the results screen. On that screen the chips' row is the round's own,
-from before POKEY went: it can still say `POKEY OK` until the next round.
-A timer 4 that dies alone in the middle of such a count (POKEY still
-there) is caught after about 4 s with bank 1 good (the count is bounded
-in frames, kept in bank 1's RAM): the round starts again on the speaker,
-and the next round names `POKEY      BAD: TIMER 4`. With bank 1 not proved
-there is nowhere to keep that count, and nothing ends the note by itself:
-press **T, SELECT** or a stick's down (either port). There it starts the
-whole round again (v0.16.23; the bottom rows name its ways): the note stops, the RAM is
-tested again, and the round finds timer 4 dead and plays on the speaker,
-its lines after it. (Up to v0.16.22 SELECT played the tune again there,
-the first note hung the same way, and only switching off ended it.)
-
-The beeps come out a little lower and longer than the tune's
-(the speaker's are timed by counting, and the machine's own memory
-refresh slows the count). The standalone dead test has no room for this:
-with POKEY out it shows its screen with no sound, and its border's
-flashes, timed on POKEY too, come wrong. (The speaker is CONSOL bit
-3, toggled with bits 0-2 written 0: the Altirra Hardware Reference
-Manual, <https://www.virtualdub.org/downloads/Altirra%20Hardware%20Reference%20Manual.pdf>,
-p 436; RANDOM reads $FF while SKCTL is 0: p 103, but only from nine
-cycles after SKCTL is written: p 112. The 800XL manual:
-<https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984>;
-the 130XE's Sams:
-<https://archive.org/details/samscomputerfactstechnicalservicedataatarimodel130xecomputer1986sams>.)
+After you go on, the full tests run what they can. The menu names the bad
+chip on its own line, and a test that needs it says `CAN'T TEST`.
 
 #### Many faults at once: check the power supply first
 
-When two or more unrelated parts fail in the same round, the 8 Mbit
-cartridge's dead test says so before anything else:
+With two or more unrelated parts bad, line 1 says `MANY FAULTS: CHECK THE
+POWER SUPPLY`, and after the beep code you hear "check the power supply"
+before the lines. The parts are the PIA, the RAM, the OS, ANTIC, GTIA and
+POKEY. Several bad banks are one part. An OS chip that is `UNKNOWN`,
+`SWAPPED` or of the `WRONG SET` doesn't count: it answers, so it is a
+question of which chip is fitted.
 
-- **It speaks first.** Each round begins with "check the power supply",
-  before the tune and before any other word. The screen is dark for that
-  second and a half. No key stops these words.
-- **The verdict row reads `MANY FAULTS: CHECK THE POWER SUPPLY`** in
-  place of `DEAD TEST -- FAULT`, on the results screen and on the
-  screens of [With no RAM at all](#with-no-ram-at-all) that have the
-  RAM rows (the plain ones, the title and one line, have no verdict
-  row). The serial console's verdict line reads the same.
-- **The rest is as before.** The rows still show each fault, the code
-  still beeps the first one, and its words follow at the first pause.
-
-Several parts failing together is the mark of a power supply whose 5 V
-has gone high. The cartridge can't measure the supply; it judges by the
-pattern. So do this first, before you change any chip:
+Several parts failing together is the mark of a supply whose 5 V has gone
+wrong. The cartridge can't measure it; it goes by the pattern. So do this
+before you touch any chip:
 
 1. **Turn the machine off and unplug the supply from it.**
 2. **Measure the supply's 5 V with a meter,** best with a load on it (a
@@ -1116,436 +645,120 @@ pattern. So do this first, before you change any chip:
    its own 5 V on its power board: measure the 5 V there.
 3. **If it reads high (over 5.25 V), or you can't measure it, stop
    using that supply.** Every minute on it can cost another chip.
-   Replace it with a good 5 V supply before you test further.
-4. **Then test again on the good supply** and read the faults one by
-   one.
+4. **Then test again on a good supply** and read the faults one by one.
 
 The 800XL's black, resin-filled supply (the "ingot", Atari part C061982)
-is known for this: when its regulator fails, the 5 V rises, 8 to 9 V
-have been measured, and it takes chips with it. The RAM chips usually go
-first, then others. Owners' reports:
+is known for this: when its regulator fails the 5 V rises, 8 to 9 V have
+been measured, and it takes chips with it, the RAM usually first. Owners'
+reports:
 <https://forums.atariage.com/topic/293810-ingot-power-supply-garbage-can/>,
 <https://forums.atariage.com/topic/217507-bad-power-supply/> and a
 restoration that traced its bad RAM to the supply:
 <https://classic-computers.org.nz/blog/2010-08-29-restoring-an-atari800XL.htm>.
 
-**What counts as "many".** The parts are the RAM, the OS ROM, GTIA,
-POKEY and the PIA. Two or more of them bad in one round is "many".
-
-- ANTIC and the RAM count as one part: ANTIC refreshes the RAM, so a
-  dead ANTIC can make good RAM read bad.
-- With the PIA bad, only bank 1's RAM result counts. Banks 2 and 3
-  aren't tested then, and their rows can read anything (see
-  [The PIA's register selects](#the-pias-register-selects): a PIA fault
-  can show as RAM BAD). That is one fault.
-- The OS ROM counts only when a chip reads unsteadily (`UNSTABLE`). A
-  chip that is unknown, missing or in the wrong socket is a question of
-  which chips are fitted.
-- With no usable RAM (bank 1, zero page or the stack bad), the RAM is
-  one part already, and any chip out is the second: the PIA failing its
-  check, GTIA not answering, or POKEY bad.
-
-One fault alone never reads `MANY FAULTS`. It is a pattern, so it can
-also be right for other causes that hit several parts at once: a data
-line stuck on the whole bus, for one. The power supply is still the
-first thing to check, because it is the cheapest check and the one that
-keeps doing harm.
-
-**With POKEY out too** the words come on the console speaker alone,
-after the code (v0.16.20; before, none): "check the power supply", then
-the first bad part. With RAM
-that passed, the results screen of **With POKEY out** above has the
-verdict under its title all round: `MANY FAULTS: CHECK THE POWER
-SUPPLY`, then `POKEY BAD: BEEPS ON THE SPEAKER`, the RAM's line and the
-rest. With no RAM the round's first screen is the verdict's: the title,
-`MANY FAULTS: CHECK THE POWER SUPPLY`, `POKEY BAD: BEEPS ON THE SPEAKER`
-and the bottom line, while the code beeps on the speaker; after its
-notes the screen with the RAM's line follows, then the words ("check the
-power supply", "bank one no ram"), and then every other test on a screen
-of its own, each spoken. With POKEY there but a part of it bad, the
-verdict is under the title all round too (the results screen with RAM,
-the speaker's screen without), and after the code "check the power
-supply" is spoken first, then the first bad part (POKEY's voice needs only
-its other timers).
-
-**With GTIA out** the console keys and the fire buttons count for nothing
-(v0.16.21: see **A key counts only when its chip answers**, above): the
-round plays through, its words whole. With the RAM good the code and its
-words then play twice more and the dead test goes on to the full
-diagnostic by itself (v0.16.23: see **Going on by itself**, above; with
-bank 1 bad it comes round again, as ever). SPACE or a stick's right
-still goes on at once (POKEY there, the RAM good), and T or a stick's
-down plays the code again, F or up the screen off. (Before v0.16.21 a 400/800 or
-a 130XE read its console keys at random: the screen flickered, and the
-code started again and again, the machine taking SELECT for pressed.)
-
-The standalone dead test doesn't have this.
+If the supply is good, look for one cause that reaches several parts: a data
+line stuck on the whole bus, or a bad connector between two boards.
 
 #### With no RAM at all
 
-With no good RAM page anywhere, the dead test has nowhere to keep a
-result. It checks the rest of the machine with the chips' own registers
-instead, a line at a time in row 9, in the pause after each round of the
-code (on the 8 Mbit cartridge, after the spoken fault).
+With no good RAM bank there is nowhere to keep a page. So each line is
+tested, shown alone in its own place for about 3 seconds, spoken, and then
+the next one comes:
 
-**The 8 Mbit cartridge** names the OS ROM a part at a time, then checks
-ANTIC, GTIA, POKEY and the PIA, one line each:
+```
+DEAD TEST V0.16.N              400/800
+FAULT: RAM
+PIA
+ZERO PAGE
+STACK
+BANK 1
+BANK 2     BAD: NO RAM
+BANK 3
+OS $D800
+OS $E000
+OS $F000
+ANTIC
+GTIA
+POKEY
 
-- on an XL/XE: `OS $C000`, `OS $D800`, `OS $E000`, `OS $F000` (the four
-  parts of its one OS chip; the self-test at $D000-$D7FF isn't read),
-  then the four chips;
-- on a 400/800: `OS $D800`, `OS $E000`, `OS $F000` (its three OS chips),
-  then the four chips.
 
-It tells the two apart by the OS itself: a known XL/XE chip is an XL/XE.
-Otherwise it looks at $C000-$CFFF, where a 400/800 has no ROM. If it is
-wrong, a 400/800 gets the XL/XE's four lines, and none of them says
-`PASS`.
 
-![The dead test with no RAM: the $E000 chip](img/dead-03-noram.png)
+NO GO ON: BANK 1 BAD
+T/SELECT/↓=TONES  F/OPTION/↑=FLASH
+```
 
-1. One line at a time: here the 400/800's $E000 chip. 2. The keys:
-nothing goes on. Only the title, the line and the keys show (the round's
-own screen before the lines has the RAM rows: zero page, the stack and
-the banks, `NO RAM`).
+The border is red all through. Bank 1's beep code plays on its turn, before
+its words. A round takes about a minute and a half. A name with nothing
+beside it only waits for its turn; it isn't bad.
 
-Each line stays about 1.5 s, then it is spoken on POKEY and then on the
-console speaker, then it comes back for about 3 s more so there is time
-to read it, and the next comes. After the last, the next round: the RAM
-test again, then the tune, the code, the spoken fault, the lines. A line
-takes about 6.5 to 7.5 s in all, a round about 59 s (about 68 s on an
-XL/XE).
+Nothing goes on to the full tests. T, SELECT or down, and F, OPTION or up, go
+back to bank 1's line and its code, while a line is showing. SELECT, OPTION
+or a stick that is already down as a line comes up is ignored until the
+next one: let go and press again.
 
-| An OS line | Means |
-|---|---|
-| `REV B NTSC      PASS` | a genuine Atari chip of that revision, and the rest agrees: on an XL/XE every part of the chip; on a 400/800 the other chip ($E000 or $F000) isn't known to be from another Atari set (if the other chip is missing, bad or not Atari's, its own line says so). The only pass |
-| `OMNIMON XL      NOT ATARI` | a well-known replacement OS (16 for the XL/XE, 3 for the 400/800), named. It may work well, but it isn't Atari's: never a pass |
-| `REV A NTSC      WRONG SET` | (400/800, $E000 or $F000) an Atari chip, but the other one is known to be from another Atari set: a mixed board. A missing or failing other chip, a replacement or an unlisted one doesn't cause this: this chip almost always still says `PASS`, and the other chip's own line names its fault (about 1 time in 85 a failing chip's reading looks like another set's for one round) |
-| `SWAP: $F000 CHIP REV B NTSC` | (400/800) this chip belongs in the other socket: $E000 and $F000 swapped. That is for copies on EPROMs: Atari's own chips answer only at their own address, so swapped they read `UNKNOWN` or `NOT THERE` |
-| `UNKNOWN` | reads the same every time, but matches nothing in the list: another OS, a damaged chip, or (XL/XE) another part of the chip that doesn't agree |
-| `NOT THERE` | nothing answers: an empty socket, or a chip not making contact. A chip with code in it is never taken for one |
-| `UNSTABLE` | a byte read twice in a row gave two values: a failing chip or a bad contact |
-| `BAD BIT n` | data bit n never changes in that part: a stuck data line, or a blank chip |
+What to check: the supply first. On an 800, reseat the RAM boards; without
+the first slot's board bank 1 reads `NO RAM`, and zero page and the stack are
+bad with it. Then read the PIA's and ANTIC's lines before you suspect the RAM
+chips: ANTIC refreshes the RAM, and a bad PIA can switch an XL/XE's memory
+around. RAM chips rarely all die at once, unless a supply killed them.
 
-- **Only a genuine Atari production ROM passes.** A replacement, however
-  good, and any other OS are not a pass.
-- **An XL/XE's OS is one chip, judged whole.** Its $C000 part names the
-  chip, and every other part must agree. If any part doesn't, every line
-  says `UNKNOWN`, never `PASS` and never a name, except a part whose own
-  reading says more (`NOT THERE`, `UNSTABLE`, `BAD BIT n`).
-- **A 400/800's OS is three chips,** each on its own line: the OS is good
-  when all three say `PASS`.
-
-The other chips' lines say `OK` or `BAD`, by the same checks as with RAM
-(ANTIC's frame, GTIA's PAL flag and a collision, POKEY's random numbers
-and its timers, the PIA's registers, which hold the RAM results and get them
-back after). With ANTIC bad, GTIA shows `--`: not checked. The PIA's line
-can also say `BAD: REGISTER SELECT` (see
-[The PIA's register selects](#the-pias-register-selects)). POKEY's line
-names the part that failed, as row 15 does with RAM (**POKEY's part** in
-[The dead test](#the-dead-test)): `POKEY      BAD: NOT THERE`, `BAD:
-RANDOM`, `BAD: TIMER 4`, `BAD: RANDOM, TIMER 1` and so on. It
-starts with the checks that tell whether POKEY is there at all, so a
-POKEY that is out is always `BAD: NOT THERE` (before v0.16.2 a bus that reads
-anything could pass about one time in two; an XL/XE's, which reads $FF
-where nothing answers, makes its random numbers, timer 2 and timer 4 all
-dead at once, which is `NOT THERE`, never the three parts), and its timers are timed by
-the CPU alone, not across ANTIC's frames. An ANTIC whose line counter is
-stuck scrambles the RAM screen while the code plays (junk in mixed
-modes); its lines then come on the plain screen (below), and the turns
-go on.
-
-**With POKEY's timer or ANTIC's frame clock out, the lines still come,
-on a plain screen** (v0.16.2). Before it shows a line the dead test asks
-whether ANTIC counts its lines and frames and whether POKEY's timer
-runs, and looks at the timer again every frame while the line is up. If
-either fails, the line goes on a plain screen: the title row and the
-line alone, drawn by ANTIC by itself, without the RAM rows above it,
-for a time the processor counts. It stays about 1.5 s, is spoken if
-the line clock works (timed on POKEY's timers, or, failing that, by
-ANTIC's line counter: with POKEY out on the speaker alone), then stays
-about 3 s more (about 4.7 s in all when it isn't spoken). That covers:
-
-- POKEY going out in the middle of a round (the round starts again on
-  the speaker, within a frame where it was timing a note or a hold on
-  POKEY, else at the next round), or its timer 4 dying (with bank 1 good
-  within about 4 s; with bank 1 not proved SELECT is the way out: see
-  **With POKEY out** above); with POKEY out altogether these lines are every
-  round's, and the keyboard is not read;
-- an ANTIC whose line counter is stuck: the lines are readable now,
-  and still spoken;
-- no ANTIC at all: no picture, but every line still takes its time,
-  goes out on the serial console, and the rounds go on.
-
-On the plain screen the three ways work as on the full one (since
-v0.16.29): T, SELECT or a stick's down starts the next round,
-F, OPTION or up turns the screen off while held, and with bank 1 good
-SPACE, START or a stick's right goes on to the tests. It looks about
-every 0.4 s, so a tap is enough, and a press held from before counts
-there (the full screen wants a new one). The two rows under the line
-name the ways that work right now, as on the full screen: all three
-(`SPACE/START/→=GO ON` over `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`), or
-without a group whose chip doesn't answer or that was held at the
-round's start; with bank 1 bad `NO GO (BANK 1)` in the first row and no
-go-on way. They are chosen each time the line comes up (twice a line).
-(On any line's screen, two different functions pressed at once on two
-kinds of control go by the control: console keys first, then the
-keyboard, then the stick.)
-Each is read only when its chip answers at
-that look: the console keys with GTIA's port (v0.16.21: with GTIA out
-they do nothing; before, its noise ended lines early), the sticks with
-the PIA's check passing (before this build the plain screen read no
-stick and wrote nothing to the PIA), the keyboard with POKEY's.
-
-Each line is spoken as the part's letter (C, D, E or F) and its result,
-or the chip and its result: "C pass", "E not atari", "F wrong set", "E
-swapped", "D unknown", "E not there", "E unstable", "D bad bit three",
-"antic pass", "pokey random and timer one bad", "pokey timer four bad",
-"pokey not there", "G T I A not checked" (and "P I A bad" for
-`BAD: REGISTER SELECT` too). The names (a
-revision, a replacement's name) are on the screen only. The screen goes
-dark while the words play, on POKEY and then on the speaker, about 2 to
-3 s a line, then the line is back for its 3 s. Between the OS lines the screen is dark for a moment more
-(up to about 0.3 s) while the next part is read.
-
-The words need the PIA to keep their place. With the PIA bad (missing,
-not holding what is written to it, or taking one register for another)
-the round reads nothing from it, on any machine's empty bus (see [The
-dead test](#the-dead-test)): the round's own screen (bank 1 `NOT
-PROVED`, banks 2 and 3 `NOT CHECKED (PIA)`, `MANY FAULTS: CHECK THE
-POWER SUPPLY`, "check the power supply", bank 1's code and "bank one
-bad"), then the lines, each for 4.5 s, unspoken, and the PIA's own line,
-`BAD` or `BAD: REGISTER SELECT`, last: its code (four long, one short,
-on POKEY and the console speaker together) and "P I A bad", then the
-next round. With the RAM good the same lines follow the round's results,
-with SPACE or START going on (see [The PIA's register
-selects](#the-pias-register-selects)). The lines' screens read nothing
-from the PIA: each shows the title, its line, the keys row and, with
-several parts bad, `MANY FAULTS: CHECK THE POWER SUPPLY`; the sticks
-aren't read while the PIA fails its check (they would read as held).
-
-**The keys with no RAM.** Nothing goes on to the RAM test: the tests
-can't run without RAM.
-
-- A keyboard key (one without SHIFT) **while a line is being spoken**
-  stops the word and starts the lines again from the first (one during
-  the spoken fault stops it and goes straight to the first line). While
-  a line is on the screen, before its words or after them, it does
-  nothing: it works for the 1 to 2 s the words take. START and fire don't
-  stop a word (v0.16.20; before, they did as a key).
-- A keyboard key **already held down** when a line would be spoken leaves
-  that line unspoken, and the lines go on: a stuck key can't hold them
-  up. They still show, one by one, each for the same 4.5 s, and the tune
-  still plays between rounds; the spoken fault is not heard. START or
-  fire held down changes nothing: every line is spoken.
-- **T, SELECT** or a stick's down, while a line is on the screen (before
-  its words or after them), starts the round again (the RAM test, then the
-  tune); while the tune plays, the round again too (v0.16.23; before, the
-  tune alone from its start); while the speaker's beeps play, the beeps
-  again (hold it to the end of a beep there: with no RAM the beeps can't
-  remember a tap). **F, OPTION** or up turns the screen off while held.
-  Either port's stick; T and F since v0.16.29. The bottom
-  rows say `NO RAM` (or `NO GO (BANK 1)`) over `T/SELECT/↓=TONES
-  F/OPTION/↑=FLASH`, and name only the ways read right now (a chip that
-  doesn't answer: its names gone).
-- Where these lines come with bank 1 good (after a round with the PIA bad,
-  or with POKEY out) **SPACE, START** or a stick's right goes on to the
-  tests from them, and the rows say so (`SPACE/START/→=GO ON`); any other
-  key, a fire button and the stick's left do nothing (before, any key,
-  START or fire went on). While a line is spoken they work too: SPACE at
-  once, START or the stick at the end of the word (with the PIA bad no
-  stick is read); any other key starts the lines again. One held since
-  before the round's results is ignored: a stuck key that stops a word
-  only starts the next round.
-
-**On an 800 with its boards out:** pull the RAM boards and switch on:
-with the first slot's board out, bank 1 reads `NO RAM` (a fault) and
-zero page and the stack `BAD`; a board that is in but answers nothing
-looks the same. Pull the OS board's $D800 or $E000 chip (rev B) and its
-row reads `NOT THERE`. Which chip on a RAM board holds which bit is being
-worked out ([the RAM chip map](design/ram-chip-map.md)); until it is
-confirmed the result names the bank and the bit.
-
-**Start from power-on.** The RESET key goes through the dead test too,
-but with bad RAM a program that was running may leave an interrupt on that
-fires before the dead test can stop it. On a 400/800 the RESET key works
-through the OS ROM itself: with an OS chip missing or failing it may not
-recover at all. Switch off and on instead. On the boot disk and the 8K
-tapes, a RESET on an XL/XE now does a cold start (the disk boots again),
-not a warm start: the diagnostic's code sits in low RAM where the OS keeps
-its warm-start bytes.
-
-**The standalone dead test**, `carts/diag-deadtest.car` (a standard 8K
-cartridge) and `carts/diag-deadtest.rom` (the raw 8K, for an EPROM), is
-the dead test on its own for any 8K cartridge: the RAM test with no RAM,
-its screen and its beeps. It has no suite to go on to: it tests once and
-stays on its result (a fault's code round after round), and no key goes
-on. On a fault its row 22 says `T/SELECT/↓=TONES  F/OPTION/↑=FLASH`: T,
-SELECT or a stick's down (either port) plays the code again from its
-start, and F, OPTION or up turns the screen off while held; each way is
-read only while its chip answers, a held one acts once, and nothing else
-acts (up to v0.16.28 the row said `ANY KEY=GO ON`, though nothing went
-on, and no keyboard key did either). The row is one fixed line whatever
-answers: 8K has no room for a row for each set of ways. A pass reads no
-key. Its waits on ANTIC's line counter (VCOUNT)
-aren't counted, as the 8 Mbit cartridge's are (it has no room): with
-VCOUNT stuck the standalone still stops at its first screen and shows no
-result. That is ANTIC's fault, or what feeds it, not a dead machine; the
-8 Mbit cartridge's dead test goes on and says `ANTIC BAD`.
+**Start from power-on.** RESET goes through the dead test too, but a program
+that was running may leave an interrupt on that fires before the dead test
+can stop it, and a 400/800's RESET needs a working OS ROM. Switch off and on
+instead.
 
 #### The PIA's register selects
 
-The PIA picks each of its registers by two address lines: A0 goes to its
-pin 35 (the PIA's RS1) and A1 to its pin 36 (its RS0). If one of them
-doesn't reach it (a broken trace, a cracked joint, a socket contact), two
-registers read as one, and a value meant for one lands in the other. On
-an XL/XE that matters more than anywhere: the PIA's port B is its memory
-controller (the OS ROM, BASIC, the self-test ROM, a 130XE's extended
-banks), so a value that lands in the wrong register can switch the OS
-ROM out from under the processor.
+The PIA picks its registers by two address lines: A0 goes to its pin 35
+(RS1) and A1 to its pin 36 (RS0). If one doesn't reach it, two registers
+read as one and a value meant for one lands in the other. On an XL/XE the
+PIA's port B is the memory controller, so that can switch the OS ROM out from
+under the processor. The dead test checks the PIA first, with values that do
+no harm wherever they land, and says `BAD: REGISTER SELECT`.
 
-The dead test writes the PIA test values and checks that each register
-keeps its own:
-
-- With RAM, the chips' row says `PIA BAD` and the dead test stops on a
-  fault. The PIA is checked first, before the OS chips: the test that
-  tells an XL/XE from a 400/800, and the XL/XE's self-test ROM that its
-  OS reading needs, go through the PIA's port B, so with the PIA bad the
-  OS isn't judged, on any machine, and the row says
-  `OS        NOT CHECKED`. So on an XL/XE an A0 fault shows as the
-  PIA's, with its code (four long, one short) and "P I A bad", not as an
-  OS fault (taken for a 400/800, its OS would read as three `UNKNOWN`
-  chips, "rom bad"). On the 8 Mbit cartridge the round with the PIA bad
-  keeps nothing in it and reads nothing from it: bank 1 is tested on its
-  own (`BANK 1 $0000-$3FFF  OK`, or `NOT PROVED`), banks 2 and 3 say
-  `NOT CHECKED (PIA)`, the sticks aren't read, and with bank 1 proved
-  SPACE or START goes on (see **The keys**): the full diag then names the PIA at its
-  start. The round's results play another chip's code if one is bad too
-  (else they stay about 6 s in quiet); then each part's line follows, as
-  with no RAM (the OS can't be read through a bad PIA, so its regions are
-  read one by one), the PIA's last, round after round: its line, then its
-  code (four long, one short, on POKEY and the console speaker together)
-  and "P I A bad", then the next round. SPACE or START goes on from those lines
-  too (bank 1 proved; a key already down when a line comes up is taken
-  for one held from before and does nothing: let go and press again;
-  none is read while the PIA's code plays), and their screens show only
-  the title, the line and the keys row (and `MANY FAULTS: CHECK THE
-  POWER SUPPLY` with several parts bad). An A0 or A1 that lets go after
-  the start is met at the round's next words or by the next round's
-  check: the row turns to `PIA BAD`. A PIA that fails a check during a
-  round's results or its words, even once (a loose contact), makes the
-  rest of that round the bad-PIA round: its screen (banks 2 and 3 `NOT
-  CHECKED (PIA)`), its words, then the lines. The check reads the RAM
-  results the round keeps in the PIA twice before it puts them back, so
-  one misread there is a failed check too, never a bank's result
-  (earlier 0.16 builds could turn a bad bank 2 into `DEAD TEST -- PASS`
-  so). One that fails while the lines show is checked line by line,
-  every frame: from there the lines' keys row may say `NO GO (BANK 1)`
-  and the lines may go unspoken, as a bad-PIA round's lines do. The next
-  round checks it again, so a PIA that comes and goes shows one way or
-  the other round by round.
-- With no RAM: bank 1 `NOT PROVED`, `MANY FAULTS: CHECK THE POWER SUPPLY`
-  (bank 1 not proved and the PIA bad are two parts: see [Many faults at
-  once](#many-faults-at-once-check-the-power-supply-first)) and "check the
-  power supply", bank 1's code and "bank one bad"; then each part's line,
-  unspoken (a line's words need the PIA), and the PIA's last,
-  `PIA        BAD: REGISTER SELECT`, its code and "P I A bad"; then the
-  next round, on any machine and any empty bus (with A1 broken too: up to
-  version 0.16.12 the lines didn't come then, the sticks read through the
-  PIA as held). `PIA        BAD` alone is any other fault: a PIA that
-  doesn't keep what is written to it, or none there at all.
-- **The full diag** checks the PIA too, at its start, and on the cartridge
-  again after the RAM test. The menu then names it on its own line (the boot disk's and the
-  16k system tape's says `BAD CHIPS         PIA`), and the end is a fault.
-  An A1 or A0 that lets go while the
-  suite runs shows where it next switches port B: the RAM under the OS
-  reads `CAN'T TEST` (the RAM test is then
-  `NOT ALL TESTED`: yellow), and so does test 1's BASIC line (its OS needs no
-  port B), never an OS fault.
-
-**A PIA fault can show as RAM BAD.** A select fault that reaches port B
-can switch the self-test ROM in over $5000-$57FF or, on a 130XE, extended
-RAM over $4000-$7FFF, so a RAM test reads something else there and calls
-that RAM bad. On a real XL/XE with A1 stuck at 0 a value meant for a
-control register lands in port B's direction register and can switch the
-OS ROM out (with no RAM every OS line then reads `BAD BIT 0`) and, on a
-130XE, extended RAM in. The machine's own OS can do the same on its way
-up: by its code (not yet seen on a machine), a real XL/XE with A1 at 0
-switches its own ROM out while it starts, so no tape or disk loads at
-all (the cartridge's dead test starts before the OS touches the PIA).
-So with a RAM fault in bank 2, or a machine that won't load anything,
-read the PIA's line, at the round's end, before you change any RAM.
-
-What to check, with a meter and the power off: A0 from the CPU to the
-PIA's pin 35, and A1 to its pin 36. The PIA is A102 on a 400 or 800 (on
-the console motherboard), U23 on an 800XL or 130XE. Checked on the
-schematics: the 400's (the Atari 400/800 Field Service Manual, FD100001,
-Figure 2-2A, page 2-4: A102's pin 35, RS1, joins A0 and pin 36, RS0,
-joins A1:
-<https://archive.org/details/atari400800fieldservicemanualmay1983>), the
-800XL's (the 800XL Field Service Manual, FD100740, its schematic, scan
-pages 35 and 36: U23's pin 35 is drawn as A0, pin 36 as A1:
-<https://archive.org/details/atari-800-xl-computer-field-service-manual-rev-01-feb-1984>)
-and the 130XE's (the Atari XE Field Service Manual, Figure 2-1: U23's
-pin 35 A0, pin 36 A1:
+With the power off, measure A0 from the CPU to the PIA's pin 35 and A1 to its
+pin 36. Look for a socket contact, a cracked joint or a broken trace. The PIA
+is A102 on a 400 or 800 and U23 on an 800XL or 130XE. Checked on the
+schematics: the 400's (the Atari 400/800 Field Service Manual, Figure 2-2A,
+page 2-4: <https://archive.org/details/atari400800fieldservicemanualmay1983>),
+the 800XL's (the 800XL Field Service Manual, linked above) and the 130XE's
+(the Atari XE Field Service Manual, Figure 2-1:
 <https://jsobola.atari8.info/DEREATARI/literatdere/Atari%20XE%20Field%20Service%20Manual.pdf>).
-The 800's own motherboard schematic wasn't checked; its PIA answers at
-the same addresses, which needs the same wiring.
+The 800's own schematic wasn't checked; its PIA answers at the same
+addresses.
 
-The dead test keeps banks 2 and 3's results in the PIA (bank 1's is in
-the processor), but on the 8 Mbit cartridge only once the PIA has passed
-its check, the first thing in each round: a PIA that fails it is given
-nothing to keep, only bank 1 is tested, and the round reads nothing from
-it. A contact that lets go after the start is caught by the next round's
-check, or at the round's next words. Earlier 0.16 builds, which kept the
-results in a bad PIA, showed:
+**A bad PIA can make good RAM look bad.** On a 130XE it can switch other RAM
+in at $4000-$7FFF. So with the `PIA` line red, fix that before you change any
+RAM. A real XL/XE with A1 stuck low also switches its own OS out as it
+starts, so no tape or disk loads at all: use the cartridge, whose dead test
+starts before the OS touches the PIA.
 
-- **A0 not reaching the PIA:** banks 2 and 3 shared one result (bank 1's
-  is in the processor), and with no RAM every line showed, but only the
-  PIA's own was spoken (and on an XL/XE the C and D lines, by chance). In
-  this build banks 2 and 3 say `NOT CHECKED (PIA)` and with no RAM the
-  lines come, only the PIA's spoken.
-- **A1 not reaching the PIA, from power-on:** a control register and a
-  direction register are one. In this build the PIA's check finds it and
-  nothing more is written to it; the round shows and comes round, and
-  the lines after it come with no RAM too (up to version 0.16.12 they
-  didn't: their screens read the sticks through the PIA, as held, and
-  started the round again at the first line).
-  Earlier 0.16 builds kept the RAM test's results in the PIA, so they and
-  the dead test's own settings shared those registers: with the pin at 1
-  the results landed in the PIA's control registers; at 0 the settings
-  meant for the control registers landed on the results. With no RAM the
-  screen showed RAM faults: zero page and the stack `BAD`, and the banks
-  `BAD` instead of `NO RAM` (with the pin at 0, bank 2 `NO RAM` until the
-  round's words had played). The round then got to the PIA's line about
-  45 s after power-on on a 400/800 and 51 s on an XL/XE: `PIA        BAD:
-  REGISTER SELECT`, "P I A bad"; and on the 8 Mbit cartridge again every
-  round (about 51 s a round, 57 s on an XL/XE), whatever the machine read
-  where there is no RAM (its empty bus: see [The dead test](#the-dead-test)).
+#### The standalone dead test
 
-  With RAM the screen went dark, a red border only, and one note
-  sounded without end: its look at the sticks read the PIA's other
-  registers, as up and down held. In this build the round with the PIA
-  bad reads no stick, and the lines after a round check the PIA before
-  every look at them; an A1 contact that lets go after the start, during
-  a good round's results, still does that until the next round (a later
-  version checks the PIA there too). So if the
-  screen stays dark with one steady note, check A1 at the PIA's pin 36
-  first.
+`carts/diag-deadtest.car` (a standard 8K cartridge) and
+`carts/diag-deadtest.rom` (the raw 8K, for an EPROM) are for any 8K
+cartridge. It is an older, smaller program: the RAM alone, with version
+0.15's screen and beep codes and no words. It tests once and stays on its
+result, and nothing goes on. On a fault T, SELECT or a stick's down plays the
+code again, and F, OPTION or up turns the screen off while held. Its border
+stays black while it tests.
+
+Its codes have no marker, an OS chip's isn't among them, and every count
+plays straight. It has no room to check the other chips, so with ANTIC's
+line counter stuck it stops at its first screen, and with the PIA missing it
+can call good RAM `NO RAM`. The 8 Mbit cartridge tells you which chip it is.
 
 ### Logging the dead test on a PC (SIO2PC)
 
-The 8 Mbit cartridge's dead test also sends its lines as plain text out
+The 8 Mbit cartridge's dead test also sends its page as plain text out
 of the SIO port (the one the disk drive plugs into), so a PC with an
-SIO2PC adapter can show and save them. You need nothing on the Atari,
+SIO2PC adapter can show and save it. You need nothing on the Atari,
 and the dead test runs the same with nothing plugged in. It helps most
 on a machine with no picture, and it leaves a log you can keep or send.
 
-Only the cartridge's dead test sends it: "serial output would be limited
-to the cart dead test which does not use the disk drive" (Mike). The
-boot disk and the disk set load through that port, so it isn't free
-there. The full tests after the dead test, the tapes and the standalone
-8K dead test never send it either.
+Only the cartridge's dead test sends it. The boot disk and the disk set
+load through that port, so it isn't free there. The full tests, the tapes
+and the standalone 8K dead test never send it either.
 
 **Setting up PuTTY** (<https://www.chiark.greenend.org.uk/~sgtatham/putty/>),
 or any serial terminal:
@@ -1561,107 +774,46 @@ or any serial terminal:
    name.
 5. Click Open, then switch the Atari on with the cartridge in.
 
-**What you get.** Each line ends with a carriage return and a line feed.
-A good machine sends this about 5 s after power-on (6 s on an XL/XE),
-and again each round:
+**What you get.** Once a round, as soon as the page has its result, the
+page itself, a line for each line that isn't blank (the bottom two, the
+keys, are left out):
 
 ```
-DEAD TEST V0.16.1
-RAM PASS
-OS $D800   REV A/B, ANY      $6A5D766E
-OS $E000   REV B NTSC        $D818F3E8
-OS $F000   REV B NTSC        $C1690A9B
-ANTIC OK  GTIA OK  POKEY OK  PIA OK
-INPUT  KEY $--  CONSOL -  STICKS $--
-VCOUNT TOP 130  GTIA FLAG NTSC  TRIES 1
-DEAD TEST -- PASS
-```
-
-1. The title, with the version (the build number too: `V0.16.1` here).
-2. The RAM result, one of:
-   - `RAM PASS`;
-   - `NO RAM` (nothing answers in bank 1);
-   - `RAM: ZERO PAGE BAD`;
-   - `RAM: STACK BAD`;
-   - `RAM: BANK 2 BAD, BIT 4`: the first bad bank (1 to 3) and its
-     lowest bad bit (0 to 7), the same one the beep code gives. The
-     beep code counts a bit as its number plus 1, so bit 4 is five
-     short beeps;
-   - with the PIA bad, by bank 1 alone (the only bank tested then: see
-     [The PIA's register selects](#the-pias-register-selects)): `RAM:
-     BANK 1 PASS, 2-3 NOT CHECKED (PIA)` or `RAM: BANK 1 NOT PROVED (PIA
-     BAD)`. Bank 1 proved, the lines come as a fault's with RAM (with
-     the PIA the only part bad, when the round's results first show: its
-     words are its own line's, after the round); not proved, as with no
-     RAM at all (below).
-3. Rows 9 to 15 of the screen, as they are there (a blank row is left
-   out; text shown in inverse comes as plain text): the OS chips' lines
-   with their CRC32s, the chips' row, the live input row, what ANTIC
-   and GTIA measured, and with POKEY bad its part (`POKEY      BAD:
-   RANDOM, TIMER 1`). They need one good RAM bank, so with no RAM at
-   all they aren't sent.
-4. The verdict, as row 20 of the screen has it: `DEAD TEST -- PASS`,
-   `DEAD TEST -- FAULT` or, with two or more unrelated parts bad, `MANY
-   FAULTS: CHECK THE POWER SUPPLY` (see [Many faults at once: check the
-   power supply
-   first](#many-faults-at-once-check-the-power-supply-first)).
-
-**When they come:**
-
-- **A pass:** every round, before its results first show. The screen
-  is dark for a third of a second longer while they go out.
-- **A fault with RAM** (a bad bank with another one good, a missing OS
-  chip, a bad chip): every round, right before the fault is spoken. The
-  screen is dark while the words play anyway; the lines go out at the
-  start of that dark spell, which makes it a third of a second longer
-  (2.7 s, say, where it was 2.4). So the first lines come about 14 s
-  (an OS chip missing) to 16 s (a bad bank) after power-on, and again
-  each round, about every 18 to 20 s (measured in the simulator). The
-  screen never goes dark just for the console. No key is read while the
-  lines go out: a tap that begins and ends inside that third of a second
-  is missed, so press again.
-- **No RAM at all:** the title, the RAM line and the verdict at the
-  start of every round, then each line of [With no RAM at
-  all](#with-no-ram-at-all) as its turn first shows it, exactly as on
-  the screen:
-
-```
-DEAD TEST V0.16.1
-NO RAM
-DEAD TEST -- FAULT
-OS $D800   REV A/B, ANY    PASS
-OS $E000   REV B NTSC      PASS
-OS $F000   REV B NTSC      PASS
+DEAD TEST V0.16.N              400/800
+FAULT: BANK 2
+PIA        OK
+ZERO PAGE  OK
+STACK      OK
+BANK 1     OK
+BANK 2     BAD: BIT 3
+BANK 3     OK
+OS $D800   OK   REV A/B
+OS $E000   OK   REV B
+OS $F000   OK   REV B
 ANTIC      OK
 GTIA       OK
 POKEY      OK
-PIA        OK
 ```
 
-Then the next round starts with the title again, about every 46
-seconds on a 400/800.
+Every line means what it means on the screen (see [What each line
+means](#what-each-line-means-and-what-to-check)). With no RAM there is no
+title and no verdict: each line is sent by itself, just before it is shown,
+all the way round and then again.
 
 **Good to know:**
 
-- The screen is dark while lines go out, because the dead test can't
-  draw it and send at once. With RAM that is always a moment it is dark
-  anyway (before a pass's results; while a fault is spoken). With no
-  RAM it is up to a twentieth of a second before each line, in the dark
-  gap between two turns, and under a tenth at the start of a round.
+- The page takes about 0.4 s to send, with the screen dark. A key pressed
+  meanwhile still counts.
 - The rate is 9,623 baud on an NTSC machine and 9,535 on a PAL one, both
   close enough to 9600 for any PC.
-- It needs POKEY: POKEY sends it. With `POKEY BAD: BEEPS ON THE SPEAKER`
-  on the screen nothing is sent, nor on the screens that follow it with
-  POKEY out. A POKEY that works only in part may
-  send nothing or garbage, and the dead test goes on either way: it
-  never waits for the port. A POKEY whose serial output alone is dead
-  can't be seen at all from inside the machine (nothing reads the line
-  back): the screen says `POKEY      OK` and the PC gets nothing.
+- It needs POKEY: POKEY sends it. With POKEY out nothing is sent. A POKEY
+  that works only in part may send nothing or garbage, and the dead test
+  goes on either way: it never waits for the port. A POKEY whose serial
+  output alone is dead can't be seen from inside the machine: the screen
+  says `POKEY      OK` and the PC gets nothing.
 - A disk drive left plugged in ignores the text. A drive acts only on a
   command sent with the port's COMMAND line low, and the dead test
   leaves that line high.
-- It is for a real machine. On a MiSTer with the CPU turbo on, the
-  bytes come faster than POKEY can send them, and some are lost.
 - If you see nothing: check the COM port number, that the other program
   is closed, and that the adapter's cable is the SIO2PC kind (the PC
   receives on the Atari's DATA OUT, pin 5 of the SIO jack). If you see
@@ -1684,12 +836,12 @@ friendly way: three short "pew" beeps, like a toy ray gun, each a little
 quicker. Never red, never the fault buzz: it is a warning, not a fault.
 
 The 8 Mbit cartridge's dead test does it at each round's start: a key,
-START, SELECT, OPTION, a fire button or a stick (each port by itself), each only when its chip answers (not with
-POKEY out), on the TV's sound and the console speaker together. With
-bank 1 good, row 13 says `HELD:` and which, and that input is ignored for
-the round while any other goes on (see **A key or button held down at the
-start** under [The dead test](#the-dead-test)); with none left it goes on
-by itself at the round's end (**Going on by itself**, there).
+START, SELECT, OPTION, a fire button or a stick, each only when its chip
+answers, on the TV's sound and the console speaker together. Its page
+doesn't name the input; the RAM test after it does (below). A held input is
+never a press: it counts again once it has been let go for about a quarter
+of a second, and all the others go on working. With none left the dead test
+goes on by itself (see [How to go on](#how-to-go-on)).
 
 The cartridge's suite does it as it starts, after asking each chip (see
 **A key counts only when its chip answers** under
@@ -1714,7 +866,7 @@ any of the looks), is dropped alone and the stick in the other port is
 still read (row 21 says `STK1` for port 1's, `STK2` for port 2's). An
 input the dead test found held is named on row 21 and warned of like the
 rest, let go or not (`KEY`, `STK1`, `STK2`; for a console key let go
-since `CONSOLE`: the dead test's own row 13 said which).
+since `CONSOLE`).
 An input that sticks later in the run is caught at the next wait for its
 release: see **Let go of a key once it has acted** under [Keys](#keys).
 
@@ -1787,14 +939,13 @@ control registers before it writes any.
 
 With the PIA bad port B isn't touched again: on an XL/XE built-in BASIC
 stays in if it was in, the RAM under the OS and a 130XE's extra banks
-aren't tested, and test 1's lines for the ROMs behind port B say `NOT
-CHECKED`. It is a fault, but not the RAM's: the menu
+aren't tested, and test 1's lines for the ROMs behind port B say `CAN'T
+TEST` (`NOT CHECKED` on the older screens). It is a fault, but not the RAM's: the menu
 names every bad chip, each on its own line (the boot disk and the 16k system tape on one,
 `BAD CHIPS         PIA`), and the end is a fault. No test's screen names a chip. A program with no menu
 (`diag-16k-01-ram`, the long memory test) says only what the RAM did.
-(From the cartridge the dead test names the PIA first, round after round,
-and goes on only by SPACE or START with bank 1 proved; see
-[The PIA's register selects](#the-pias-register-selects). A select line
+(From the cartridge the dead test names the PIA first; see [The PIA's
+register selects](#the-pias-register-selects). A select line
 that lets go after that is caught here.)
 
 ### Colours
@@ -1829,7 +980,7 @@ its sound (green and red a beep, white a click), steady
 red comes with the doom, steady green with the charge, and steady yellow at a
 result comes with the notice. Silent are: blue (unless a question is
 about a sound), black, and the
-dead test's row colours (each row says its result in words). From the ROM
+lines' colours (each line says its result in words). From the ROM
 test on, with the picture confirmed, a code plays with the border
 steady: the sound, no flash, until **F, OPTION** or a stick's up
 switches to full-screen flashes.
@@ -1876,9 +1027,8 @@ are the code. The closer (1.2 s) is twice a long beep, so it can't be
 taken for one there. Some images have no room for the start-up chirp's
 ticks and play the chirp on POKEY alone, as version 0.15 did:
 `diag-8k-01-ram`, `diag-8k-02-rom` and `diag-8k-memtest` (tapes, and
-their disks in the disk set). (The dead test
-uses the speaker only with POKEY out: see **With POKEY out** in [The
-dead test](#the-dead-test).)
+their disks in the disk set). (The dead test's codes play on both at once
+too.)
 
 A fault plays as: the doom and 1.4 s of quiet, then the fault's code:
 long beeps (where), 1.4 s, short beeps (what), 1.4 s, the closer. A count
@@ -2089,7 +1239,7 @@ data sheets.
   GTIA answers before they read START, SELECT, OPTION or a fire button
   (its lines pulled low must read 0, let go one must come up; a bus with
   no GTIA does neither).
-- **A key or button held down.** The dead test's `HELD:` reads the
+- **A key or button held down.** The start-up look reads the
   keyboard's "a key is down" bit (SKSTAT bit 2: POKEY's parts, above),
   START (CONSOL bit 0) and the
   triggers (TRIG0, TRIG1: pp 158 and 436, above), and both sticks as port
@@ -2115,7 +1265,7 @@ data sheets.
   Its line sync, WSYNC, lets the processor go on at cycle 105 of the line
   and VCOUNT steps at cycle 111 (the same manual; Altirra's own kernel
   notes it), so a read right after a sync sees the line's count: how the
-  dead test checks the words' clock with POKEY out (VCOUNT standing and
+  dead test checks ANTIC's line count (VCOUNT standing and
   stepping by one, line after line).
 - **The voice.** The spoken words are Kokoro-82M's voice af_heart (an
   open text-to-speech model, Apache-2.0):
@@ -2132,8 +1282,13 @@ data sheets.
 
 ## The tests, screen by screen
 
-The pictures come from the project's simulator, with the MiSTer Atari800
-core's NTSC palette and a real Atari OS font; a real TV or monitor may
+**Which screens are the new ones.** The dead test, the RAM test, test 1 and
+the menu show one line for each part, the same on all of them. Tests 2 to 7,
+the 8K and 16K tapes and the boot disk still have their older screens: the
+RAM test's page is the new one wherever 16K or more runs it.
+
+The pictures come from the project's simulator, with an NTSC palette and a
+real Atari OS font; a real TV or monitor may
 differ a little. Most are from the tapes: the boot disk, the cartridge and
 the tapes show the same test screens, and the cartridge shows them in its own font (the dead test's,
 so it needs nothing from the OS ROM), not the OS's. The RAM test is where
@@ -2304,7 +1459,7 @@ CARTRIDGE  OK                               CARTRIDGE  OK
                                             CRC32 BASIC     $4BEC4DE2
 
 SPACE/START/→=GO ON                         SPACE/START/→=GO ON
-T/SELECT=TONES  F/OPTION=FLASH              T/SELECT=TONES  F/OPTION=FLASH
+T/SELECT/↓=TONES  F/OPTION/↑=FLASH          T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
 
 - **Line 1 is the verdict:** `TESTING` while it reads, then `PASS`,
@@ -2358,8 +1513,8 @@ OS twice), and BASIC and an XEGS's game twice. Reads that don't agree
 mean a failing chip, a dirty or loose socket, or a bad data line. A
 failing chip's bit can hold one value for a second or more and then the
 other, so two reads close together can agree; 16 spread over several
-seconds catch it. With no RAM (the dead test) each byte is read twice in
-a row instead, and every round reads again.
+seconds catch it. The dead test reads each byte twice in
+a row instead, and reads it all again every round.
 
 - That chip's line says `UNSTABLE` (`BAD: UNSTABLE` on the board, inverse
   on the older screen), even when one of the reads matched a known ROM.
@@ -2393,7 +1548,7 @@ one made in RAM that failed its test proves nothing about the ROM.
   RAM tape before them found: they always read every ROM. Run the RAM
   tape first, and fix any fault it finds before you trust test 1.
 
-#### With a bad PIA
+#### When the PIA doesn't switch
 
 A bad PIA never stops a ROM that can be read. A 400/800's three OS chips
 need nothing from it, nor does the 14K of an XL/XE's OS. An XL/XE's
@@ -2622,7 +1777,7 @@ sticks and their buttons are what it tests).
    already active at the start counts as stuck (item = port).
 
 With the PIA bad the sticks can't be read (every format): `TEST 4 NOT
-TESTED (PIA)`. The fire buttons are GTIA's: with its console port out
+TESTED`. The fire buttons are GTIA's: with its console port out
 they aren't shown. They are read with a console key held at the start
 too, and a fire button held no longer has the console keys ignored
 (since v0.16.29), so a stuck fire button fails the test. With neither START nor SPACE left (POKEY and GTIA out:
@@ -2950,6 +2105,10 @@ blaming a chip.
   it again (one failed load means nothing). If it fails every time, it
   points at the first part of RAM, or the cassette, disk or SIO
   connection.
+- **`MANY FAULTS: CHECK THE POWER SUPPLY`:** do that first, before any chip
+  (see [how](#many-faults-at-once-check-the-power-supply-first)).
+- **A chip's own line red:** see [What each line
+  means](#what-each-line-means-and-what-to-check).
 - **An OS chip `UNKNOWN`, `NOT THERE` or `UNSTABLE`:** the ROM map
   (below) shows what the machine really reads there.
 - **An XL/XE that shows nothing at all with the cartridge in** (a black
@@ -3297,28 +2456,15 @@ the executables (`.xex`) up to 0.11. The joystick and paddle ports get
 their real test there. The cartridge, on an 8 Mbit MaxFlash (0.14), in a
 real 48K 800: every test, the results, the self-check, and the 8K under
 it (48K shown). The dead test (0.15), on the same cartridge: in that 800
-with its first RAM board out (the fault, round after round, with no zero
-page or stack) and in a real 800XL. Its naming of the OS chips and of
-ANTIC, GTIA, POKEY and the PIA with no RAM at all (0.16) has run in that
-800 with no RAM: the three OS chips and the four chips all pass. The
-speaker with POKEY's checks (0.16) is good in the 800 and the 800XL. Not
-yet on a real machine in 0.16: test 1's skip and repeated reads, the
-serial console, and the dead test's newer checks with RAM (the PIA
-checked before a key goes on and before the OS chips are read, and an
-OS chip read 16 times for `UNSTABLE`, in the dead test and test 1); the
-cartridge's check of the chips
-after its RAM test (its GTIA check rests on emulators alone: a good
-machine showing `GTIA BAD` there would be the check's fault, not the
-chip's); the PIA checked before the machine line on the tapes and disks;
-and the frame waits counted by the processor when the frame clock stops
-(on the cartridge since version 0.16.26, on the tapes and disks since
-0.16.27: so far in the simulator only); and the three ways of every
-prompt, with the 8k tapes in parts (v0.16.29: so far in
-the simulator only).
-Every format has also run on the
-author's development set-up, the MiSTer's Atari800 core, as a 400/800
-and as an XL/XE (64K and a 128K 130XE). Not tried yet: a physical disk
-drive, the cassettes on a
-real machine. The dead test's naming of a faulty or wrong OS chip with
-no RAM is so far only in the simulator (with every ROM file the author
-has); a good set is confirmed on the 800, as above.
+with its first RAM board out, and in a real 800XL. In 0.16 its naming of the
+OS chips and of ANTIC, GTIA, POKEY and the PIA with no RAM has run in that
+800, and the console speaker in the 800 and the 800XL. Since then the dead
+test, the RAM test's page, test 1's page and the menu have been made anew,
+and so far those have run in the simulator only. So have the three ways of
+every prompt with the 8k tapes in parts, test 1's skip and its repeated
+reads, the serial log, the check of the chips after the RAM test (its GTIA
+check rests on emulators alone: a good machine showing `GTIA BAD` there
+would be the check's fault, not the chip's), the PIA checked first on the
+tapes and disks, and the frames counted by the processor when the frame
+clock stops. Not tried yet: a physical disk drive, and the cassettes on a
+real machine.
