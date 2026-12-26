@@ -202,7 +202,11 @@ scrcand	.byte $1C, $3C, $7C, $BC
 	.endif
 	.else
 SCR1	= [TSTART+3]&$FC
+	.ifdef ONE32		; the 32k+ tape: its image runs past $4000, so $3C00 is the program
+scrcand	.byte SCR1, $7C, $BC, $BC	; itself (a bad SCR1 put the screen on it)
+	.else
 scrcand	.byte SCR1, $3C, $7C, $BC
+	.endif
 	.endif
 	.if .def ONE32		; the one-load 32k+ tape: 32K
 	.if SCR1+4>$80
