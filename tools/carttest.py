@@ -827,11 +827,12 @@ CHECKS = {
                           '%04X-%04X:1:1' % (cmembss0(), cmembss0() + 0x100), '--stuckat', '55'],
                          [('ev', 84, 100, 0xD01A, 0x34, 'min', 1), ('ev', 84, 100, 0xD200, 144, 'min', 1),
                           ('ev', 84, 100, 0xD201, 0xA8, 'min', 3), (100, '!PASSES 1')]),
-    # the long test on a 16K 600XL (no RAM under the OS): it runs (item 3), and pass after pass with nothing red. With
+    # the long test on a 16K 600XL (no RAM under the OS; the empty bus noise, seed 11's $5A as xebanks
+    # looks for a 130XE's banks: none): it runs (item 3), and pass after pass with nothing red. With
     # 16K there is no room for copy B, so every pass sums the image and compares it with pass 1's sum (B9): red
     # from pass 2 while rwait left its masks in it. The tape, its disk and the cartridge's; a 16K 800: size-mem16k; the
     # boot disk's: disktest.py's mem-16k*
-    **{f'mem-600xl{x}': (f, ['--xl', '--ram', '0x4000'] + a, [(t, 'PASSES 3'), *((t, f'!B{b} D') for b in (4, 9)), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
+    **{f'mem-600xl{x}': (f, ['--xl', '--ram', '0x4000', '--floatnoise', '--seed', '11'] + a, [(t, 'PASSES 3'), *((t, f'!B{b} D') for b in (4, 5, 9)), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
        for x, f, a, t0, t in (('', 'diag-16k-memtest.cas', [], 0, 65), ('-disk', 'diag-16k-memtest.atr', [], 0, 65),
                               ('-cart', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 115))},
 

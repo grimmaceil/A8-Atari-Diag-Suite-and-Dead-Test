@@ -180,9 +180,15 @@ of_x	rts
 ; is kept 1, so ANTIC goes on showing main RAM: the screen stays right even
 ; if it is in that window. Banks are charged as 5-8.
 XEKEEP	= %11100011		; PORTB bits left as they were
-; The PIA bad: port B isn't touched, and no bank is found.
+; The PIA bad: port B isn't touched, and no bank is found. Nor with no main RAM
+; at $4000 (a 16K 600XL; ramat, main RAM in): the byte that must stay as it was
+; would be the empty bus's, and noise reads $5A 1 time in 256. (Main RAM asked,
+; not bank 0: a 130XE's banks all dead are still found, tested and BAD.)
 xebanks	lda PIABAD
 	bne xe_x
+	lda #$40
+	jsr ramat
+	bcs xe_x
 	lda PORTB
 	sta PBSAVE
 	lda $4000		; (main RAM's byte: put back at the end. It can

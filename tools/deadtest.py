@@ -3273,6 +3273,9 @@ CHECKS.update({
            *((f'{k}-noise', [], BUS800 + ['--seed', '1', '--ram', top, '--dtres', '000000' + dt + '00' * 8 + 'FFFF'], 20 + 10 * (k == '32k'), r | {'B4': 'NONE'}, {})
              for k, top, dt, r in (('8k', '0x2000', '011B1B', {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}),
                                    ('16k', '0x4000', '001B1B', {'B2': 'NONE', 'B3': 'NONE'}), ('32k', '0x8000', '00001B', {'B3': 'NONE'}))),
+           # a 16K 600XL on that noise, seed 11's $5A where xebanks looks for a 130XE's banks (the 50th read): it has none
+           ('600xl-noise', XL3, ['--floatnoise', '--seed', '11', '--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20,
+            {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}),
            # seven bits of BANK 2 stuck, one good: still RAM, and BAD by its bits, not NO RAM (the dead test's rule)
            ('b2-7bits', [], [x for b in range(1, 8) for x in ('--stuck', f'2:{b}:{b % 2}')], 50, {'B2': 127, 'B4': 'NONE'},
             {16: 'FIRST $4000  WROTE $00  READ $55', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}))},

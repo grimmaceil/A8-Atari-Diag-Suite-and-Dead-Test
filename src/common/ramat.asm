@@ -1,5 +1,5 @@
-; ramat: C clear if there is RAM at page A: the size (boot.asm), under an XL/XE's OS (xlram.asm), under the
-; cartridge (undercart.asm's copy in low RAM: no address of its own in it). The dead test's rule for a bank
+; ramat: C clear if there is RAM at page A: the size (boot.asm), under an XL/XE's OS and under a
+; 130XE's banks (xlram.asm), under the cartridge (undercart.asm's copy in low RAM: no address of its own in it). The dead test's rule for a bank
 ; (deadtest/ramrow.asm's EMPTY): no RAM is every one of the eight bits read wrong somewhere, here in 16 bytes,
 ; $A5 and $5A in each. A bus with nothing on it, steady (the same byte for both), a ROM or noise (a real 800:
 ; a bit right all 32 times, 1 in 2^32) gets every bit wrong; RAM with up to seven bits dead doesn't, and is
