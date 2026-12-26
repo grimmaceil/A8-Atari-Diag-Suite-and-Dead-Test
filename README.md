@@ -39,8 +39,8 @@ at all.
 
 | | File | Needs | What it is |
 |---|---|---|---|
-| **Cartridge** | `carts/diag-cart-8mbit.bin` (the raw 1 MB image, for the MaxFlash's flasher), `carts/diag-cart-8mbit.car` (the same as a `.car`, for emulators and the MiSTer) | any Atari (8K); an 8 Mbit MaxFlash cartridge | the best test: a dead test first that needs no RAM at all, then every test on one menu, run from its own ROM: no loading, and it works when the RAM is too sick to load a program into |
-| **Dead test on its own** | `carts/diag-deadtest.car` (standard 8K), `carts/diag-deadtest.rom` (raw 8K, for an EPROM) | any Atari; any 8K cartridge | the dead test alone: the RAM tested with no RAM, its screen and beeps |
+| **Cartridge** | `carts/diag-cart-8mbit.bin` (the raw 1 MB image, for the MaxFlash's flasher), `carts/diag-cart-8mbit.car` (the same as a `.car`, for emulators) | any Atari (8K); an 8 Mbit MaxFlash cartridge | the best test: a dead test first that needs no RAM at all, then every test on one menu, run from its own ROM: no loading, and it works when the RAM is too sick to load a program into |
+| **Dead test on its own** | `carts/diag-deadtest.car` (standard 8K), `carts/diag-deadtest.rom` (raw 8K, for an EPROM) | any Atari; any 8K cartridge | an older, smaller dead test: the RAM alone, tested with no RAM, its screen and beeps |
 | **Boot disk** | `disks/diag-disk.atr` | any Atari (8K) with a disk drive or an SIO adapter (SIO2PC, SIO2SD, FujiNet) | the most convenient free way: the cartridge's menu from a disk you boot: no DOS; each test loads as you pick it; the long test and the "hello" with 16K |
 | **Disk set** | `disk-set/diag-8k-01-ram.atr` to `diag-8k-06-video.atr`, `diag-8k-memtest.atr` | any Atari (8K) with a disk drive or an SIO adapter | the 8k tapes as disks, the same programs: one test to a disk, no menu, no DOS. With 16K or more the RAM disk tests the rest by itself, the sound disk adds the "hello", and the memtest disk runs `diag-16k-memtest` |
 | **Memory test disk** | `disks/diag-16k-memtest.atr` | 16K; a disk drive or an SIO adapter | boots straight into the long memory test (`diag-16k-memtest`) |
@@ -86,30 +86,26 @@ Keys at every prompt, in every format, the dead test's too: each
 function three ways, one keyboard key, one console key and one stick
 direction (either port), so a dead chip never traps you. **SPACE**,
 START or right goes on; **Y**, START or right is yes, **N**, SELECT or
-down no; **T**, SELECT or down plays the tones (in the dead test the
-code) again; **F**, OPTION or up the full-screen flashes (in the dead
-test the screen off while held); **R**, START or right re-tests at an
+down no; **T**, SELECT or down plays the tones again; **F**, OPTION or up the full-screen flashes (in the dead test both
+play the code, beeps and flashes together, and then the words again); **R**, START or right re-tests at an
 end with nothing to go on to; **S**, SELECT or left skips (the RAM test
 on the boot disk, the cartridge and the 32k+ tape; test 1's count of the
 cartridge's banks; test 5's open-input check). Nothing else acts: not
 any key, not fire. Each screen's bottom rows name its ways
 (`SPACE/START/→=GO ON`), and the guide's [Keys](docs/USER-GUIDE.md#keys)
 has the table and the few places where three can't be. Each way is
-read only once its chip answers. A key, console key, fire button or
+read only once its chip answers. Hold SELECT or left to skip until the bank
+being tested ends; a tap of S is enough. A key, console key, fire button or
 stick held from switch-on gets three "pew" beeps as
 the program starts and is then ignored (`HELD:` on the RAM test's
 screen; each stick by itself, so a worn one in port 1 leaves port 2's;
 a fire button is named and nothing else is ignored for it). One that
 sticks later gets the same warning about eight seconds after its press
 was taken and is ignored from then on.
-The 8 Mbit cartridge's dead test does the same at each round's start,
-and the other ways still go on; what it found goes with it to the full
-diagnostic. With none left that could go on, or with GTIA out (no
-picture), it goes on to the full diagnostic by itself (bank 1 of the RAM
-good, also with POKEY out when bank 1 is proved, by START or the stick's
-right, or by itself with no way left; with bank 1 not proved it loops). Every tape and disk runs the same check of
-the keys as it starts (the 8k tapes load in two parts
-to have the room for it).
+The 8 Mbit cartridge's dead test gives the same warning at each round's
+start, and the other ways still go on; what it found goes with it to the full
+tests. With no way left it goes on by itself after one round. With bank 1 of
+the RAM, zero page or the stack bad nothing goes on.
 
 **Dirty contacts cause a lot of "faults".** An unpaid recommendation from
 the author: DeoxIT contact cleaner (CAIG Laboratories) on the cartridge
@@ -127,30 +123,19 @@ Tried on a real 800 and a real 800XL over SIO2PC with AspeQt: the boot
 disk, and the executables (`.xex`) up to 0.11. The joystick and paddle
 ports get their real test there. The cartridge on an 8 Mbit MaxFlash in a
 real 48K 800: every test, straight from power-on; its dead test (0.15)
-in that 800 (with its first RAM board out too: the fault, round after
-round) and in a real 800XL. In 0.16 the dead test's naming of the OS
-chips, ANTIC, GTIA, POKEY and the PIA with no RAM at all has run in that
-800 with no RAM, and the speaker's part in the 800 and the 800XL. Not on
-a real machine yet: the three ways of every prompt and the 8k tapes in
-parts (v0.16.29), test 1's skip and repeated reads, the serial console,
-the dead test's newer checks with RAM (the PIA before the OS chips, and
-the round of its own with the PIA bad; an OS chip read 16 times for
-`UNSTABLE`), the
-cartridge's check of the chips after its RAM test (its GTIA check rests
-on emulators alone), the PIA checked before the machine line on the
-tapes and disks, and the frame waits counted by the processor when the
-frame clock stops.
-Every format has also
-run on the author's development set-up, the MiSTer's Atari800 core, as a
-400/800 and as an XL/XE (64K, and a 128K 130XE). Not tried yet: a
-physical disk drive, and
-the cassettes on a real machine. Reports from other machines are
-welcome.
+in that 800 (with its first RAM board out too) and in a real 800XL. In 0.16
+the dead test's naming of the OS chips, ANTIC, GTIA, POKEY and the PIA with
+no RAM has run in that 800, and the console speaker in the 800 and the
+800XL. The dead test's new page and spoken lines, the new pages of the RAM
+test, test 1 and the menu, the three ways of every prompt, the 8k tapes in
+parts and the serial log have so far run in the simulator only. Not tried
+yet: a physical disk drive, and the cassettes on a real machine. Reports
+from other machines are welcome.
 
 ## New in 0.16 (in work, not yet released)
 
 The cartridge is now the 8 Mbit one only (`carts/diag-cart-8mbit.car`
-for emulators and the MiSTer, `.bin` for the MaxFlash); the 128K is no
+for emulators, `.bin` for the MaxFlash); the 128K is no
 longer made.
 
 - **Every prompt takes three ways** (every format): one keyboard key,
@@ -162,76 +147,36 @@ longer made.
   goes on to it with any chip out but bank 1 of the RAM. Every tape and
   disk checks the keys as it starts; the 8k tapes but the sound one load
   in two parts for the room.
-- **The dead test names every ROM and chip with no RAM at all** (the
-  cartridge): each OS chip by its region, then ANTIC, GTIA, POKEY and the
-  PIA, each on its own line, shown and spoken, round after round, on a
-  machine with no working RAM. The words are clearer (15.7 kHz, no
-  clicks), each phrase on POKEY's voice and then on the console speaker
-  (never both at once), so a machine with POKEY out still talks. A pass is
-  held 15 s so it can be read.
-- **Many faults at once: check the power supply first** (the
-  cartridge): when two or more unrelated parts fail in one round, the
-  mark of a supply whose 5 V has gone high, the dead test says "check
-  the power supply" before anything else, every round, and its verdict
-  reads `MANY FAULTS: CHECK THE POWER SUPPLY`. One fault alone never
-  does.
-- **POKEY's fault named by part** (the cartridge): not there, its random
-  numbers stuck, timer 1, 2 or 4, or several at once
-  (`POKEY      BAD: RANDOM, TIMER 1`), on the screen, in the words
-  ("pokey timer four bad") and on the serial console, with RAM and
-  without.
-- **The keys rows say why nothing goes on** (the cartridge): with bank
-  1 bad row 22 reads `NO GO (BANK 1)` over the ways that still work,
-  also on a 16K machine and under good banks 2 and 3; `NO RAM` only when
-  there is no RAM anywhere.
-- **The dead test loops** (the cartridge): every round tests the RAM,
-  the OS chips and the other chips again and shows and sounds what it
-  found, so a fault that starts once the machine is warm (a contact that
-  lets go) is caught on a later round. A good machine holds its pass
-  15 s each round and loops until you press SPACE, START or a stick's
-  right; a RAM
-  fault still never goes on.
-- **If it stops, the border says where:** each test paints the border
-  with its part's colour (a dark shade: the RAM darkest red, the OS dark
-  grey, the PIA dark cyan, POKEY dark pink, ANTIC dark blue, GTIA dark
-  violet) while it runs, and the result's colour takes it back. Every
-  test of the dead test on the cartridge, and the suite's RAM test, ROM
-  test and chip checks (not the boot disk's ROM test, nor the standalone
-  dead test: no room).
-- **It doesn't stop on a sick chip.** Every wait is counted: a stuck
-  ANTIC line counter scrambles the screen but the test goes on and says
-  `ANTIC BAD`. With POKEY out, the beep code plays on the console speaker
-  (`POKEY BAD: BEEPS ON THE SPEAKER`), and a floating bus can't pass for
-  a POKEY. With POKEY out the dead test reads no key, since any may read
-  as pressed, and shows every test on its own screen by itself, round
-  after round, every result on screen while its code plays where RAM
-  passed; with bank 1 of the RAM good START or a stick's right goes on to
-  the tests while the code beeps and from the test screens after it
-  (SELECT or down the next round, OPTION or up the screen off), and with
-  bank 1 not proved nothing goes on (`POKEY OUT: NO KEYS, IT LOOPS BY
-  ITSELF`). With
-  bank 1 good it goes on with any one or two of POKEY, GTIA, the PIA and
-  ANTIC out, and the tests say `NOT TESTED` for what the missing chip
-  holds; with only POKEY's timer 4 dead the
-  keyboard and the words still work; with POKEY's timer or ANTIC's frame
-  clock out the no-RAM lines still come, on a plain screen. A PIA whose address lines A0 or A1 don't reach it is caught,
-  and with RAM it is checked before the OS: with the PIA bad the OS row
-  says `NOT CHECKED`, so a select fault on an XL/XE isn't blamed on its
-  OS. With the PIA bad the round keeps nothing in it and reads nothing
-  from it: bank 1 is tested on its own (banks 2 and 3 `NOT CHECKED
-  (PIA)`), and SPACE or START goes on when bank 1 passed. Then every OS
-  part and chip still gets its line, round after round, the PIA's last,
-  with its code and "P I A bad"; SPACE or START goes on from those lines
-  too when bank 1 passed.
+- **One page for the dead test, the RAM test, test 1 and the menu** (the
+  cartridge; the 32k+ tape but for the dead test; the RAM test's page on the
+  boot disk and the RAM tapes too, with 16K): every part has one line, in the
+  same place on each. Green is good, red is a fault, grey is `NONE` or
+  `CAN'T TEST`. The dead test and the menu name the bad chip. Tests 2 to 7,
+  the rest of the tapes and the boot disk's menu keep their older screens.
+- **The dead test is one round for every machine** (the cartridge): it tests
+  every part, shows the page, and on a fault beeps the first bad part's code
+  and speaks every line, good or bad. Then the next round, so a fault that
+  starts once the machine is warm is caught. It goes on when you press SPACE,
+  START or a stick's right, whatever else is bad, but not with bank 1 of the
+  RAM bad.
+- **It says what is wrong with each part:** which bits of a RAM bank, an OS
+  chip not there, unstable or in the wrong socket, which half of a 1200XL's
+  OS, POKEY's timer 4, the PIA's register select. A bad PIA no longer hides
+  the rest: banks 2 and 3 and an OS that reads right get their result.
+- **It works with no RAM and with any of ANTIC, GTIA, POKEY or the PIA
+  out:** each line is spoken on the TV and then on the console speaker. With
+  no RAM each part is shown and spoken in turn.
+- **Many faults at once: check the power supply first** (the cartridge): two
+  or more unrelated parts bad are the mark of a failing supply, and the
+  verdict and the words say so.
+- **The menu is the results page** (the cartridge and the 32k+ tape): line 8
+  and the separate results page are gone from it. The number at the right of
+  a line runs its test.
 - **Going on with an OS chip missing:** from the dead test the cartridge
   starts its tests with no routine from the OS ROM, in its own font.
-- **A chip the dead test called bad is a fault in the suite too** (the
-  cartridge): SPACE, START or a stick's right still goes on, and after its RAM test the suite checks
-  ANTIC, GTIA, POKEY and the PIA again: its menu, the one page with every
-  part's result, has each bad one red on its own line, and
-  the end is a fault, with the chip's code (the RAM test's own
-  summary is about the RAM alone). It also catches a PIA that lets go after
-  the dead test.
+- **A chip that lets go after the dead test** is caught too: the suite
+  checks ANTIC, GTIA, POKEY and the PIA again after its RAM test, and the menu
+  has each bad one red on its line.
 - **The dead test's beep codes read as one sentence** (the cartridge): the
   doom, then for a chip two quick blips (the marker), the long beeps,
   1.4 s, the short beeps, 1.4 s, the closer; counts above four in fours
@@ -243,8 +188,8 @@ longer made.
   way), the too-little-RAM tone and the boot disk's sector tone now
   sound on the speaker with POKEY, as the suite's codes already did, so
   a machine whose POKEY is out still beeps.
-- **A serial console:** every dead-test line goes out of the SIO port as
-  text at 9600 baud, for PuTTY on a PC with an SIO2PC adapter. It helps
+- **A serial log:** the dead test's page goes out of the SIO port as
+  text at 9600 baud once a round, for PuTTY on a PC with an SIO2PC adapter. It helps
   most on a machine with no picture, and it leaves a log.
 - **Test 1 (ROMs):**
   - every ROM is read again, the OS chips 16 times where there is room
@@ -255,12 +200,12 @@ longer made.
     disk, the 32k+ tape), a checksum isn't worked out on RAM that
     failed its test: after a RAM fault the CRC32 lines say `CAN'T TEST` (the boot
     disk: `NOT JUDGED: RAM FAULT`);
-  - the cartridge's count of its own banks shows a counter, and S,
-    SELECT or a stick's left skips it. The result then reads `NOT ALL TESTED`, on
+  - the cartridge's count of its own banks (about 21 s) shows a counter,
+    and S, SELECT or a stick's left skips it. The result then reads `NOT ALL TESTED`, on
     yellow: a skip is not a pass;
   - the XE Game System's whole 32K chip is checked, Missile Command too.
 - **A test left with X has no result:** test 3 (console keys) failed,
-  run again and left with X used to read PASS; its line now shows `-`.
+  run again and left with X used to read PASS.
 - **The ROM map** (`diag-rommap.car`): what every ROM page from
   $C000 to $FFFF reads, for sorting out an 800's ROM board.
 - **A 130XE's bad extended bank 5** is caught by the RAM test.
@@ -357,9 +302,8 @@ screen and the beeps said.
     [misaki](https://github.com/hexgrad/misaki) (Apache-2.0) and spaCy's
     `en_core_web_sm` (MIT): tools used once, on a PC, to make the words'
     recordings (`tools/mkvoice.py`); none of them is in the release files;
-  - the [MiSTer Atari800 core](https://github.com/MiSTer-devel/Atari800_MiSTer)
-    and [AspeQt](https://sourceforge.net/projects/aspeqt/), which the
-    testing relies on;
+  - [AspeQt](https://sourceforge.net/projects/aspeqt/), which the testing
+    relies on;
   - prior art: Atari's SALT and Super SALT diagnostic disks, and Sys-Check.
 
 No Atari ROM code is included. The simulator and the pictures used the

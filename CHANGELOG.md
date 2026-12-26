@@ -4,99 +4,79 @@ Every release, newest first. Each release file has its version in its
 name, and every screen shows it at the right of the title bar.
 
 - **0.16** (in work on branch `rom-id`; not yet released), against 0.15.
-  The first part is phase 0 of "the dead test, more"
-  (`docs/superpowers/specs/2026-11-27-deadtest-more-design.md`), by its
-  tasks; the second is what the branch built before it.
-  - **The dead test and the board, joined** (the one-page plan's join,
-    2026-12-25; not yet deployed). The dead test hands its results to the
-    full tests, and the menu shows what the dead test showed, line for
-    line. A bank the dead test read OK stays OK where the RAM test can't
-    reach it (bank 3 above a dead bank 2). Test 1's `CARTRIDGE` line now
-    checks every bank the cartridge uses, the words and the long memory
-    test's too: about 21 s (it was 10), still skipped with S. The part
-    colours ("crumbs") and the orange flash are gone: blue at work, red a
-    fault.
-  - **The menu is the one results screen** (the one-page plan's S6,
-    2026-12-25; not yet deployed): the cartridge and the 32k+ tape. Every
-    part on its fixed line with its result, every fault red at once, a chip
-    by its name; the end of the tests is the same page with its sound, once.
-    The results page, the final page and key 8 are gone; the results stay
-    through the RAM test and the long memory test. The 16k system tape and
-    the boot disk keep their menu for now.
-  - **The RAM on the page** (the one-page plan's Task 4, 2026-12-24; not yet
-    deployed). ZERO PAGE, STACK, BANK 1, BANK 2 and BANK 3: a line each,
-    shown and said in every round, with RAM and without, and with the PIA
-    bad too (before, banks 2 and 3 went untested then). Every bad bit is
-    named by its number. Banks a 16K or 32K machine hasn't got say NONE; an
-    8K machine's bank 1 OK 8K. 0.7 s a row. On an XL/XE with the PIA bad a
-    bank 2 that isn't OK is can't test. Today's RAM test still runs after
-    the rows, for the results page. 25 banks free.
-  - **The OS chips on the page** (the one-page plan's Task 5, 2026-12-24;
-    not yet deployed). OS $D800, OS $E000 and OS $F000 on a 400/800, OS and
-    SELF-TEST on an XL/XE: a line each on the dead test's page, shown and
-    said in every round, with RAM and without. A good chip says its name;
-    a bad one says not there, unstable, which bit, swapped (the $E000 and
-    $F000 chips in each other's sockets), wrong set, or unknown; on an
-    XL/XE which 8K half, as a 1200XL has a chip for each. SELF-TEST is
-    NONE, no fault, with an OS that has none (BIBOMON, OLDRUNNER). With
-    the PIA bad a chip that matches is still OK; else can't test.
-    - The no-RAM ROM phase, its lines one at a time after the fault, is
-      gone, and with it their own key readers. So with no RAM, with the PIA
-      bad or with POKEY out the round starts again right after its results.
-  - **The words at their right speed with ANTIC out** (the one-page plan's
-    Task 2, 2026-12-24; not yet deployed). They were over in a fifth of
-    their time, a chirp; now they last 87-88% of it. With ANTIC there
-    nothing changes: one sample a scan line. Three words recorded for the
-    new page, not spoken yet: "O S", "self test", "can't test". The words
-    fill 37 banks (28 before); 36 banks free.
-  - **The dead test always talks** (ruling T12-6, task AT1, 2026-12-23;
-    after v0.16.29, not yet deployed). Mike, on the fault core's "PIA DDRs
-    read FF": "cycling the dead tests and displaying them but only speaking
-    the bad part not all of them. It should always talk."
-    - With bank 1 good every line the dead test shows one at a time is
-      spoken with any chip out but ANTIC: the PIA bad (out, its direction
-      registers reading $FF, A0 or A1 not reaching it), POKEY out (on the
-      console speaker alone; before, those lines were silent with the RAM
-      good), or both. Each on POKEY's voice, then on the speaker, as
-      before. Before, with the RAM good only the PIA's own line was heard.
-    - With bank 1 bad, bank 2 or 3 good and POKEY out the lines are spoken
-      too (they were shown silent).
-    - The PIA bad and nothing else: the round's results say "P I A bad"
-      after their 6 s (they were silent, the first word 35 to 55 s into the
-      round); the PIA's own line still comes last, with its code, and is
-      held 3 s after its words like the others.
-    - A key during a line's words with the RAM good: SPACE goes on, any
-      other key stops the word and starts the lines again. START or a
-      stick pushed right goes on too, after the word being spoken. A key
-      held or stuck since the round's start does neither: the next round.
-    - The round with the PIA bad and the RAM good is 68 s on a 400/800
-      and 77 s on an XL/XE (50 s and 58 s before).
-    - POKEY there with its timer 2 dead: "pokey timer two bad" is spoken
-      after the code's notes (the round had no word at all).
-    - Still silent: the lines with no RAM and the PIA bad (but the PIA's),
-      and with ANTIC out (its line clock paces the words).
-  - **The RAM test reports the RAM alone; a chip found bad has its own line
-    in the menu's results** (Mike, 2026-12-23: "The failures from the dead
-    test shouldn't show up in the ram test in the diag suite but in the
-    menu results!"; after v0.16.29):
-    - The RAM test's summary on the cartridge, the boot disk and the 32k+
-      tape no longer names a bad chip, counts it, turns red or plays the
-      doom for it, and line 0 on the menu and the results page is the RAM's
-      own result.
-    - The menu and the results page have a line under the tests,
-      `DEAD TEST         GTIA BAD` (every bad chip named), and on the boot
-      disk and the 32k+ tape `CHIPS             PIA BAD`; with none bad, no
-      line. The cartridge checks the chips on every way to the menu: with
-      the RAM test skipped and back from the long memory test too (before,
-      nothing named the chip then, and the final wasn't a fault).
-    - The final result is still a fault; on the cartridge it now plays the
-      bad chip's code, which the RAM summary played before.
-    - The cartridge's summary says `RAM PASSED  BANK 4 NOT CHECKED (PIA)`,
-      yellow, with the notice, when it couldn't switch in the RAM under the
-      OS, as the tapes and disks do.
-    - The boot disk's long memory test is about the RAM alone too. The
-      programs with no menu after them (`diag-16k-01-ram`,
-      `diag-16k-memtest`) still name a bad PIA in their summary.
+  The first entry is what the dead test and the pages are now. The entries
+  after it are the history of the test builds up to v0.16.30, newest first.
+  Where one of them describes the dead test's screens, keys or lines, or the
+  results page of the cartridge and the 32k+ tape, the first entry has taken
+  its place.
+  - **One page, one round** (after v0.16.30, not yet deployed). The dead
+    test, the RAM test, test 1 and the menu were made anew, so that every
+    part has one line, in the same place on each of them.
+    - **The page.** Green is good, red is a fault, grey is `NONE` (this
+      machine hasn't got it) or `CAN'T TEST`, with the chip that is bad beside
+      it. Line 1 is the verdict: `PASS`, `FAULT:` and the part, `MANY FAULTS:
+      CHECK THE POWER SUPPLY`, or on the full tests' pages `NOT ALL TESTED`.
+      The dead test and the menu name a bad chip; no other page does. Which
+      machine it is, is told from the OS ROM, not through the PIA.
+    - **Colours.** The border is dark blue at work and red for a fault only.
+      The part colours while testing and the orange flash of the held-key
+      warning are gone; its three "pew" beeps stay.
+    - **The dead test's round.** Every part is tested, whatever else is bad;
+      then the page takes its colours at once. On a pass it says so and stays
+      15 seconds. On a fault it plays the first bad part's beep code once, on
+      the TV and the console speaker together, and then speaks every line,
+      good or bad, on the TV and then on the speaker. Then the next round.
+      There are no separate screens any more for no RAM, a bad PIA, POKEY out
+      or ANTIC out.
+    - **With no RAM** each line is tested, shown in its place, spoken, and the
+      next one follows.
+    - **The RAM:** every bad bit is named, not only the lowest. Banks 2 and 3
+      are tested with the PIA bad too. A 16K or 32K machine's missing banks
+      are `NONE`, an 8K machine's bank 1 is `OK   8K`. A bank that passes once
+      and fails once is `UNSTABLE`.
+    - **The OS:** each chip by its name with RAM and without, or not there,
+      unstable, a stuck bit, swapped, of the wrong set, or unknown. On an
+      XL/XE a fault in one half says which, as a 1200XL has a chip for each.
+      The self-test has its own line, `NONE` with an OS that has none. A known
+      replacement OS is `OK` with its name, no longer a fault. With the PIA
+      bad an OS that reads right is still `OK`. The checksums are on test 1's
+      page alone.
+    - **Chips by their parts:** the PIA (not there, a register select, its
+      registers, unstable), ANTIC, GTIA (not there, the PAL flag, collisions)
+      and POKEY (random numbers, each timer).
+    - **Keys in the dead test.** SPACE, START or a stick's right goes on at any
+      moment, also when pressed during the tests or a word, unless bank 1,
+      zero page or the stack is bad: then the page says so. T, SELECT or down,
+      and F, OPTION or up, both play the code and the words from the start
+      (F turned the screen off while held before). The bottom lines always
+      name all three ways. With GTIA out it no longer goes on by itself after
+      three plays: press SPACE or push a stick right. With no way left it goes
+      on after one round, as before.
+    - **The words** keep their speed with ANTIC out (they were a chirp).
+    - **The serial log** is the page, once a round, or a line at a time with
+      no RAM.
+    - **The full tests** start from the dead test's results, and the menu
+      shows them. The RAM test's page speaks of the RAM alone; a bank found
+      bad once stays bad on the cartridge; it goes to the menu with `NOT ALL
+      TESTED` when it was skipped or couldn't reach the RAM under the OS. The
+      cartridge checks its chips again on every way to the menu, and a bad one
+      makes the end a fault, with its code.
+    - **The menu is the results page** on the cartridge and the 32k+ tape. Line
+      8, the results page and the final page are gone from both. The other
+      results stay through the RAM test and the long memory test; a test run
+      again and left with X keeps the result it had. The end of the tests is
+      the menu with its sound, once. With no picture a press at the end runs
+      everything again. The boot disk and the 16k system tape keep their menu
+      and results page, with a line `BAD CHIPS` for the chips.
+    - **Test 1's page** has the OS, BASIC, the cartridge or tape and their
+      checksums. Its count of the cartridge's banks covers every bank in use,
+      the words and the long memory test's too: about 21 seconds (it was 10).
+      S, SELECT or left skips it; hold SELECT or left until the bank ends.
+    - **Fixed:** a press made as a result's page came up could be lost; the
+      long memory test could say `ALL PASSED` over RAM it couldn't test.
+    - Tests 2 to 7, the 8K and 16K tapes and the boot disk keep their old
+      screens for now, but for the RAM test's page where 16K or more runs it.
+      The 8K dead test on its own (`diag-deadtest`) is unchanged.
   - **Every prompt takes three ways: one key, one console key, one stick
     direction** (the three-ways plan, Tasks 2-9, after Mike's ruling of
     2026-12-19: "Every prompt will need 3 options"; deployed as v0.16.29

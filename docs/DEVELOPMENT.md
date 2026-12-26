@@ -782,8 +782,8 @@ verdicts and the colours. The pictures are in
   tones, not 18, on NTSC, and 20, not 9, on PAL: `delay`'s own start, two to four lines with no `PAINT`, does it too.) `NOROWS` (the long memory test; the boot
   disk's RAM8 and VIDEO pieces, no room and no coloured line yet) leaves the colour out.
 - **One working colour**: `C_WORK`, blue $84, the border from the load to the result, a question
-  too. Green, red and yellow are a result's (a held key's pews have no flash in the suite; the
-  dead test's still do). No crumbs in the suite.
+  too. Green, red and yellow are a result's; a held key's pews have no
+  flash.
 - **`mkrows.page(machine, results, screen)`** is a screen's 24 lines; a test's own drawing is
   not in it.
 - **Checks:** `op-page-text` (the pictures, and their document's list of every result's text
@@ -3348,18 +3348,7 @@ lines, 16.3 ms).
   and `g7` 0.2 s, leaves them.
 - `[colours]`: name, Atari value, RGB (the MiSTer's NTSC palette, as the
   guide's swatches: `tools/docshots.py`), brightness (the value's low
-  bits: checked). Then the parts' rows (the flow-first plan's Task 3, d3
-  Task 17's table): `part NAME flash crumb`, two colour names each: the
-  part's own colour (OS $0E, PIA $AC, POKEY $4A, ANTIC $86, GTIA $68, RAM
-  the red flash) and its crumb, the border while its test runs (the
-  flash's hue at brightness 4: OS $04, PIA $A4, POKEY $44, ANTIC $84,
-  GTIA $64; RAM $30, the darkest red, as red $34 is a fault: the plan's
-  question to Mike, its recommendation until he answers, one row).
-  `build/signals.asm` gets `PC_<PART>` and `CRUMB_<PART>`, `signals.json`
-  `parts`, the guide's "The crumbs" table `{PART.flash.value}`,
-  `{PART.crumb.rgb}` and the like; `mksignals.py --crumbs` (the build;
-  `deadtest.py --static`) stops on a crumb that is a status colour
-  (`STATUS`: green, yellow, red, orange) or another part's.
+  bits: checked).
 - `[codes]`, columns split by `|`: the design's rows 1-14 and 20-32 (id,
   meaning, shape, status colour, part, phrase, screen text, serial text,
   images). The shape is what plays, as built: element and tune names in
@@ -4834,10 +4823,9 @@ SKCTL out of init mode. At the end the simulator prints, only when
 something was sent:
 
 ```
-serial port: 9623 baud, 8N1 (AUDCTL $28 AUDF3 $56 AUDF4 $00 SKCTL $23), 122 bytes, 6 lines at 1.90 1.93 1.95 13.66 13.69 13.71 s
-serial: DEAD TEST V0.16
-serial: RAM: BANK 3 BAD, BIT 4
-serial: DEAD TEST -- FAULT
+serial port: 9623 baud, 8N1 (AUDCTL $28 AUDF3 $56 AUDF4 $00 SKCTL $23), <n> bytes, <n> lines at <s> s
+serial: FAULT: BANK 3
+serial: BANK 3     BAD: BIT 4
 ```
 
 - `serial port:` gives the rate and registers at the first byte, the
@@ -5031,27 +5019,29 @@ Manual decides.
   `.bin` beside it is the MaxFlash's), genuine OS ROMs and CPU speed 1x. Each
   step picks a fault on the Faults page or loads one of the sample files
   in its `faults/` (37 since the scout's part 1), presses F10, and says what the dead test should
-  show and say: "VCOUNT stuck at 0" gives `ANTIC BAD`, `pia-out.flt`
-  gives `PIA BAD`, `bad-version.flt` must be refused. To end a file's
+  show and say: "VCOUNT stuck at 0" gives `ANTIC      BAD: VCOUNT`,
+  `pia-out.flt` gives `PIA        BAD: NOT THERE`, `bad-version.flt` must be
+  refused. To end a file's
   faults: load `none.flt`, then F10. Its `sim/flt.py` writes new `.flt`
   files.
-- **Where a fault locks the machine** (the flow-first plan's Task 3:
-  Mike's request, from the fault runs that froze). Each test paints the
-  border with its part's crumb as it starts (the guide's "The crumbs"
-  table: RAM $30, the OS $04, the PIA $A4, POKEY $44, ANTIC $84, GTIA
-  $64), and a result's status takes it back: a run that freezes on a
-  dark border names the test it stopped in. Red, green, yellow and
-  orange are a result's, never a crumb (`mksignals.py --crumbs`); a
-  black border at a round's start is the cold start's, just before the
-  RAM test's crumb.
+- **Where a fault locks the machine:** a run that freezes on the blue
+  working border ($84) stopped in a test. A black border at a round's
+  start is the cold start's.
+- **The CPU's turbo: off (1x).** The page's row colours are written by the
+  CPU, line by line; at 2x they landed a line below their text (seen on the
+  core as a 130XE, 2026-11-27, on the page before this one). POKEY's checks
+  have room for a CPU four times as fast; at 16x a good POKEY is taken for
+  out. The serial bytes come faster than POKEY can send them.
 - **By machine (D3's FX6, the diag's side).** "Empty reads: Like
   hardware", the default and every sample file's, reads a random byte on
   a 400/800 and on the 130XE setting (RAM XL 128K), and $FF on an XL/XE
   at 64K (`fault_inject.vhd:782-784`; `fault_config.vhd:165-166`); a
   missing RAM bank reads the same. In the checks: `BUS800`, `XE3` (with
   it `--nopia`, `--nopokey` and `--nogtia` read random) and `XL3`
-  (`carttest.py`). So several faults differ by machine. What the D3
-  cartridge does (the core's `docs/faults-design.md` 11.3 has every row,
+  (`carttest.py`). So several faults differ by machine. The list is
+  history: what the D3 build did, in the old screens' words (a line's words now
+  are `rows.txt`'s). What the D3
+  cartridge did (the core's `docs/faults-design.md` 11.3 has every row,
   as the MiSTer fault run's v0.16 did it, each marked "until FXn"):
   - **OS $E000 or $D800 chip out, or a bit flaky:** the 400/800 only (an
     XL/XE ignores a chip-out pick, `fault_inject.vhd:811`). Like
@@ -5144,9 +5134,9 @@ line (no players or missiles). The 16k menu pictures walk tests 1-6 by
 their keys and then open line 8, the results (`--walk 1234568`); test 7
 shows there as not run. (The simulator's 32k+
 menu doesn't take the number keys, so it has no results picture of its
-own: the page is the same.) The dead test's pictures run the 8 Mbit
-image: a pass, a fault (bank 2, D4), and with no RAM at all the ROM
-phase's $E000 line (`dead-noram`).
+own: the page is the same.) The dead test's three pictures (`dead-01` to `dead-03`)
+and their runs are of the page before the board: the guide shows the page as
+text, and the runs wait for words it no longer has.
 
 ## Lessons learned
 
