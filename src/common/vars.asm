@@ -154,7 +154,7 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; 2 (each port by itself: a held or worn stick is dropped
 			; alone, the other still answers: rdfn); bits 4-7 the same
 			; four held at a sample. The cartridge's comes from the
-			; dead test (its s2_hd; the same byte, BSS $0800: boot.asm
+			; dead test (the same byte, BSS $0800: boot.asm
 			; carries it over its clear), ANDed with the boot's own
 			; probes (inboot), so the suite never reads a group the
 			; dead test found bad or held; a tape's or disk's is its

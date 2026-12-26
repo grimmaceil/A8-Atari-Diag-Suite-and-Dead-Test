@@ -769,8 +769,6 @@ def notes_span(want):
 RI3 = sig_items(20, [dict(n=3, d=d) for d in (4, 5, 6)]) if sig() else []
 RIC = sig_items(20, [dict(n=n, d=4) for n in (3, 5, 6, 7)]) if sig() else []
 RFB = sig_items(31, [dict(n=2), dict(n=3)]) if sig() else []
-RMRAM = sig_items(20, [dict(n=2, d=4)]) if sig() else []
-#                                 (rm-ram's final: bank 2, then GTIA's code after the one doom)
 RICAP = 71.4                    # (72.1 before the signals' Task 16b, which moved the RAM
                                 # test's code: its loops' page crossings)
 

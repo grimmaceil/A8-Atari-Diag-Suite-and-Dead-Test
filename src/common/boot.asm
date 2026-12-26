@@ -480,12 +480,10 @@ pr_done
 	sta RAMK
 	.ifdef ROM
 ; The cartridge's PIA (the flow-first plan's Task 7): the cartridge comes
-; from the dead test, whose hand-over runs no OS start (deadtest/main.asm)
-; and leaves the PIA as its round set it (port B's latch $FF, the direction
-; registers selected, its RAM results in them), or, in a bad-PIA round,
-; untouched but by its probe (NOPIABK: since the flow-first plan's Task 8
-; a bad PIA goes on when this round's RAM test proved bank 1, its gate
-; gone). A select line can be bad from power-on or let go at any time,
+; from the dead test, whose hand-over runs no OS start (deadtest/page.asm's
+; pg_on) and leaves the PIA as its round's start set it (deadtest/start.asm:
+; PACTL $3C, PBCTL $38, port B's direction register), or, with the PIA bad,
+; untouched but by the probe. A select line can be bad from power-on or let go at any time,
 ; and then a write meant for one register lands in another: on an XL/XE
 ; port B is the memory controller (PB0 the OS ROM, PB1 BASIC, PB7 the
 ; self-test, a 130XE's
@@ -503,7 +501,7 @@ pr_done
 ; 400/800's all inputs. A, X.
 ; Reads first where PBCTL reads bit 2 set (Task 7's fix round 1, as
 ; piachk.asm's step 1): bank 0's boot has three ways in. From the dead
-; test's hand-over (entry) PBCTL is the round's $38, bit 2 clear, and
+; test's hand-over (entry) PBCTL is start.asm's $38, bit 2 clear, and
 ; P_PIAF's step 1 writes no control register. But the RAM test again from
 ; the menu (again, jmp lowram) and the long memory test's way back
 ; (tape2's backcart: entry) come with the set-up's PBCTL $3C in force, and

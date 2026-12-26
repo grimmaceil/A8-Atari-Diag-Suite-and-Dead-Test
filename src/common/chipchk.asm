@@ -257,7 +257,7 @@ ip_f	sec
 ; Task 13's), the sticks (bit 2) by the PIA's probe (PIABAD 0). IRQEN $40
 ; again (the keyboard latch for S: the probes leave it 0).
 ; The dead test's hand-off (the three-ways plan's Task 2b; INSTAT, vars.asm:
-; its s2_hd's status of this round, carried over the boot's clear): a group
+; its round's status, carried over the boot's clear): a group
 ; is trusted only if the dead test trusted it and its probe passes now (Y,
 ; INSTAT's bits 0-3: the sticks' two, 2 and 3, by the one PIA), so the
 ; suite never reads one the dead test found bad or held; a group it found
