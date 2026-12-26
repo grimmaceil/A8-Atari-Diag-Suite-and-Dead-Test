@@ -74,16 +74,30 @@ rr_n	lda MTMP
 	lda #0
 	sta BADMASK+2
 	beq rr_s
-rr_q	cpy #RS_NONE		; OK or NONE by the dead test, and no RAM here now:
-	bne rr_n
-	tay			; what it was stays: NONE, or the OK of a bank above the one where this test's RAM
-	cpy #RS_NONE		; ends (the sizing stops at the first gap), as the menu and the dead test's page have it.
-	beq rr_n
-	lda RAMTOP		; But the RAM ends at this bank's own first page: it answered the dead test and doesn't now (a
-	cmp rr_pg-3,x		; board that lost contact as it warmed): all eight bits, BAD: NO RAM. (BANK 4, OK before the test
-	bcc rr_n		; was run again: rr_pg+11 is a 14 of rr_row, under any RAMTOP: BAD too)
-	dec MTMP		; ($FF: it was 0)
+rr_q
+	.ifdef ROM		; the dead test's plain OK (its mask 0; not this test's own OK, marked below; not 8K or NONE), and the RAM
+	ora DTMASK-1,x		; ends in that bank or at its start: it answered the dead test and doesn't now (a board, or one of an
+	bne rr_r		; 800's 8K boards, that lost contact as it warmed): all eight bits, BAD: NO RAM. The cartridge's alone:
+	cpx #6			; elsewhere an OK is this test's own, and half a bank a 24K or 40K machine's real size. BANK 4 is
+	bcs rr_r		; whole or none
+	lda RAMTOP
+	cmp rr_end-1,x		; (ZERO PAGE, STACK: 0, never under it)
+	bcs rr_n
+	cmp rr_pg-3,x
+	bcc rr_r
+	lda #$FF
+	sta MTMP
 	bne rr_n		; (always)
+	.endif
+rr_r	cpy #RS_NONE		; no RAM here now: what it was stays, NONE, or the OK of a bank above the one where this test's
+	bne rr_g		; RAM ends (the sizing stops at the first gap), as the menu and the dead test's page have it
+	ldy DTRES,x
+	bcs rr_n		; (always)
+rr_g
+	.ifdef ROM
+	sta DTMASK-1,x		; (NONE by the dead test, which can't tell half a bank from a dead board, and good here: marked by
+	.endif			; what it was, so the test run again keeps it OK; a mask is read only of a BAD row, rr_k's own)
+	jmp rr_n
 rr_o	lda DTMASK-1,x		; BAD already: its bits stay
 	ldy MTMP
 	bne rr_p
@@ -113,6 +127,9 @@ rr_s	tya
 	ldx #BD_B4
 rr_d	jmp bline
 rr_pg	.byte 0,$40,$80
+	.ifdef ROM
+rr_end	.byte 0,0,$40,$80,$A0	; by row, from ZERO PAGE: where its bank ends (BANK 3's under the cartridge)
+	.endif
 rr_os	.byte RS_NONE, RS_NONE, RS_OK, RS_CANT	; by OSRAM
 
 rr_row	.byte 3,4,5,14,14,14,14,14,3	; the results' entries, 1 to LDRIDX: their row

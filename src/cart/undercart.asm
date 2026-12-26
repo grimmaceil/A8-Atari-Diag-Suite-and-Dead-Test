@@ -81,17 +81,23 @@ ucsrc	sta CARTOFF		; the cartridge off
 	sty PTR
 	lda #$A0
 	sta PTR+1
-	lda #$A5		; RAM at all? (An empty bus reads the same for
-	sta (PTR),y		; both; RAM, even with bad bits, doesn't.)
-	lda (PTR),y
-	sta UCPAT
-	lda #$5A
+	ldy #16
+	lda #$A5		; RAM at all? $A5 and $5A in 16 of its bytes: an empty bus, steady or noise (a 40K
+uc_l	sta UCPAT		; 800's), gets every bit wrong somewhere in them; RAM, even with bad bits, doesn't
 	sta (PTR),y
-	lda (PTR),y
-	eor UCPAT
+	eor (PTR),y
+	ora UCERR
+	sta UCERR
+	lda UCPAT
+	eor #$FF
+	bpl uc_l		; ($5A)
+	dey
+	bne uc_l
+	inc UCERR
 	bne uc_ram
 	jmp UCAT+uc_none-ucsrc
-uc_ram	txa			; only the look: there is RAM
+uc_ram	sty UCERR		; (Y 0 again)
+	txa			; only the look: there is RAM
 	bne uc_go
 	jmp UCAT+uc_yes-ucsrc
 uc_go	tya			; (0: the first pattern)

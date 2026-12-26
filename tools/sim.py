@@ -2576,9 +2576,9 @@ def _main():
     ap.add_argument('--carpoke', default='',
                     help='BANK:ADDR=VAL,... (hex address and value): a .car byte changed')
     ap.add_argument('--palflag', action='store_true', help="GTIA's PAL register reads PAL, the frame NTSC's (a bad or a PAL GTIA)")
-    ap.add_argument('--dtres', type=bytes.fromhex, metavar='HEX',
+    ap.add_argument('--dtres', type=lambda h: bytes.fromhex(h).ljust(21, b'\0'), metavar='HEX',
                     help="a .car: the dead test's results for the suite (DTRES, $0340, a number a row in rows.txt's "
-                         "order), put in RAM at power-on and over the dead test's own at the hand-over; none: "
+                         "order; then the RAM rows' masks, 0 if not given, as it leaves them), put in RAM at power-on and over the dead test's own at the hand-over; none: "
                          'what is there')
     ap.add_argument('--vcounttop', type=int, default=None,
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')

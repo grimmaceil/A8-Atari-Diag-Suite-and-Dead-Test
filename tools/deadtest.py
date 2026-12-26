@@ -58,17 +58,13 @@ from carttest import GO8M, GO8M_KEY   # noqa: E402 (a key in the pass's hold: th
 from carttest import T1X, T1XXL   # noqa: E402 (test 1's 16 passes: the flow-first plan's Task 16)
 from carttest import PINLOG, pb_safe, _pb_safe   # noqa: E402, F401 (port B's pins: Tasks 5-7)
 from carttest import sig_items, sig_notes, sig_speaker   # noqa: E402 (the signals' notes)
-# The flow-first plan's Task 16: stage A reads every OS chip 16 times, so in
-# a round with the RAM good (and the PIA good: with it bad no OS is read)
-# whatever comes after stage A comes later: SA16 s on a 400/800 (its OS
-# reads 0.673 -> 3.290 s, the OS crumb's span), SA16XL on an XL/XE (1.504
-# -> 4.708 s; stage A's end 1.970 -> 4.588 s and 2.801 -> 6.005 s), every
-# such round. Measured on a good machine (a chip found
-# UNSTABLE ends its own passes at once: less). A check's time t in a round's
-# show is t + SA16 in round 1, t + 2 x SA16 in round 2. T_A, T_AXL: the
-# first round's stage A results by then (by 4 s before: a 400/800's pass
-# from 5.2 s now, an XL/XE's from 6.5 s, on the checks' 0.5 s screens).
-SA16, SA16XL = 2.618, 3.204
+# The walks with VCOUNT stuck or short (st-vc*, st-t7-nopic, vc-top110*): S(k), k s after the dead test's hand-over (5.56 s on
+# the 400/800, 5.66 s on XL3: T_HO, below), test 1's presses, from k = 98, its 16 passes later (T1X, T1XXL). XL3's RAM test and
+# test 1 take longer: 1 s, and with no picture 2.5 s
+def since(ho, t1):
+    return lambda k: ho + k + (t1 if k >= 98 else 0)
+
+
 # The flow-first plan's Task 17 (the suite's inputs, INOK): T_HO, a part
 # out from just after GO8M's hand-over (17.35 s on the 400/800 and XL3)
 # and before the suite's boot asks its chips (test 2's bank's inboot,
@@ -159,9 +155,8 @@ def nopic(t1, nt):
 
 def vc0keys(S, n=11):
     """The flow-first plan's Task 18: the walk with VCOUNT stuck (no frame
-    clock, no picture: no menu, the tests in order), S(k) a time of the
-    vc-* checks' (round 2's show, test 1's 16 passes): a key at S(25) hands
-    over, START at S(50) leaves the RAM summary's fault; from S(100), test 1's
+    clock, no picture: no menu, the tests in order), S(k) k s after the
+    hand-over, by START at 1 s (since()): START at S(50) leaves the RAM summary's fault; from S(100), test 1's
     result up, START every 4 s and Y every 4 s between: test 2 runs and START
     ends it (S(104): item 2, the keys not pressed); test 3, Y (a key: its
     console keys not seen, items 1-3), START to its speaker's question; test
@@ -174,8 +169,7 @@ def vc0keys(S, n=11):
     answer at test 6's questions, START answers them: test 6 from S(126.25), its hello's
     speaker word at S(143.42), test 7's notice from S(148.37), START at S(152) leaves it,
     measured; so n + 3 STARTs)"""
-    return ['--kb', ','.join([f'21:{S(25):.3f}:0.2'] + [f'21:{S(102) + 4 * k:.3f}'
-                                                        for k in range(n)]),
+    return ['--kb', ','.join(f'21:{S(102) + 4 * k:.3f}' for k in range(n)),
             '--con', ','.join([f'START:{S(50):.3f}'] + [f'START:{S(100) + 4 * k:.3f}'
                                                         for k in range(n + 3)])]
 DEADBK = 4                      # the first dead bank: the cold start and each round's start
@@ -471,11 +465,6 @@ def carloga(out):
             re.findall(r'([\d.]+) s bank (\d+) A=(\d+)', m.group(1) if m else '')]
 
 
-# VCOUNT stuck at 0 on XL3 (st-vc*, st-t7-nopic: their S()): round 2's show from
-# 31.80 s, 1.57 s later than 2 SA16XL put it (measured, Task 9b: round 1's "antic bad" on the
-# speaker, Task PO, and the three-ways looks; the key at S(25) fell in its stage A): the key
-# and every press after it so much later
-VC0XL = 1.57
 
 
 # Port B's pins on an XL/XE, its memory controller (the flow-first plan's
@@ -737,14 +726,11 @@ CHECKS = {
     # at the end. The same on both machines and at 0 and 200 (vsync gives
     # up on its other side there). v0.16 sat in vsync from START at 100 s
     # on, its last write at 95.8 s.
-    # (The flow-first plan's Task 16: each round's stage A SA16 longer, so
-    # the key comes 2 x SA16 later, at the same point of round 2's show,
-    # and the suite's presses after it so much later, those after test 1
-    # its 16 passes' T1X later again: S())
+    # (S(): since().)
     # (vc-stuck0, -200 and vc-stuck0-final walked the old dead test's second round by the second; the same walk from the
     # hand-over on is st-vc0* and st-vc200*, and 3w-out-antic* from power-on.)
     # VCOUNT topping out at 110 (sim.py's --vcounttop: up to 110, then 110):
-    # the dead test calls ANTIC bad (its row), a key at 25 s goes on, and
+    # the dead test calls ANTIC bad (its row), START at 1 s goes on, and
     # the suite has its picture (VCOUNT under 10 and up to 100: DISPOK), but
     # vsync's 124 never comes. Its RAM test passes as on a good machine
     # (TEST 1 PASS by 86.9 s on the 400/800, 94.4 s on the XL/XE, measured
@@ -760,8 +746,7 @@ CHECKS = {
     # XL/XE too (the flow-first plan's Task 16: S() as st-vc0's,
     # test 1's end, the menu's START, after its 16 passes)
     **{f'vc-top110{t}': ('diag-cart-8mbit.car',
-                         m + ['--vcounttop', '110', '--kb', f'21:{S(25):.3f}:0.2',
-                              '--con', f'START:{S(50):.3f},START:{S(98):.3f},START:{S(103):.3f},'
+                         m + ['--vcounttop', '110', '--con', f'START:{S(50):.3f},START:{S(98):.3f},START:{S(103):.3f},'
                               f'START:{S(110):.3f}'],
                          # (the one-page dead test: on at its first page, 5.6 s; the RAM test's page names no chip, the menu's
                           # verdict does; the presses as they were, each still in its page: measured)
@@ -769,9 +754,8 @@ CHECKS = {
                           (S(98), 'CARTRIDGE  OK'), (S(98), S(103), '|MENU '), (S(98), S(103), ' 1|FAULT: ANTIC\n'),
                           (S(104), S(110), '#2#keyboard##'), (S(104), S(110), 'PRESS EVERY KEY'),
                           ('ev', S(111), S(116), 0xD200, 121, 'min', 1), never('NO FRAME CLOCK', S(116))])
-       for t, m, found, S in (('', [], FOUND48, lambda k: k + 2 * SA16 + (T1X if k >= 98 else 0)),
-                              ('-xl', XL3, '#xl/xe#',
-                               lambda k: k + 2 * SA16XL + (T1XXL if k >= 98 else 0)))},
+       for t, m, found, S in (('', [], FOUND48, since(5.56, T1X)),
+                              ('-xl', XL3, '#xl/xe#', since(5.66 + 1, T1XXL)))},
 
     # (ho-*, 49 checks, are gone with their subject: the RAM summary naming a chip the suite's probes found, its red and
     # its code there, FAILURES: n, and the bad-PIA round's line. Now: op-suite-dtres-cart-* (the probes turn an OK into
@@ -1067,8 +1051,7 @@ CHECKS = {
                         m + ['--vcountstuck', str(v)] + vc0keys(S) + ['--bss', '0x0800', '--peek', '40-F0'],
                         [noclk_nofail(2, 6, S(160.5)), beeps(S(142.5), S(144), {783: 1}),
                          ('ev', S(152), S(160.5), 0xD01A, 0x34, 'min', 1)])
-       for v in (0, 200) for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
-                       ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
+       for v in (0, 200) for x, m, S in (('', [], since(5.56, T1X)), ('-xl', XL3, since(5.66 + 2.5, T1XXL)))},
     # ... with no picture and nothing to press (START, a key and both sticks
     # held from power-on: dropped, INOK AND 7 = 0; one stick alone, since the
     # three-ways plan's Task 2b, leaves the other to press; POKEY and GTIA there, so
@@ -1101,8 +1084,7 @@ CHECKS = {
                             ('ev', S(148.3), S(152), 0xD01A, 0xC8, 'max', 0),
                             ('ev', S(148.3), S(152), 0xD01A, 0xCC, 'max', 0),
                             suitebss(S(160.5), {'MRUN': 0x3F})])
-       for x, m, S in (('', [], lambda k: k + 2 * SA16 + (T1X if k >= 100 else 0)),
-                       ('-xl', XL3, lambda k: k + 2 * SA16XL + VC0XL * (k >= 25) + (T1XXL if k >= 100 else 0)))},
+       for x, m, S in (('', [], since(5.56, T1X)), ('-xl', XL3, since(5.66 + 2.5, T1XXL)))},
 
     # (two-pia-pokey, the bad-PIA round's RAM line, is gone with that round: op-fault-pia-*, op-join-pia-pokey-b2-*.)
     # (Going on by itself with no way left, two-none-alone, is the new dead test's op-alone-*; two-t2-alone, timer 2 dead with
@@ -3144,13 +3126,13 @@ CHECKS.update({
            ('nopokey', {}, ['--nopokey'], {'POKEY': 'GONE'}), ('timer4', {}, ['--pokeyt4dead'], {'POKEY': 'P08'}))},
     # A chip that dies after the dead test, on a random bus (BUS800, a real 800's; XE3's own): out from just before chipchk
     # (test 2's bank at 20.91 s, 50.91 s, measured; earlier a random key or console key skips the RAM test), GTIA past inboot, so
-    # there is a picture still. Its probe never takes the bus for the chip (ruling R56: one read each way passed 1 time in 256):
+    # there is a picture still. Its probe never takes the bus for the chip (ruling R56: one read each way passed 1 time in 256, seed 145):
     # DTRES has it BAD and no other chip, and the menu says so.
     **{f'op-suite-late-{p}-{b}-s{n}': ('diag-cart-8mbit.car', DTPEEK + bus + GO8M + [f'--no{p}at', str(at), '--seed', str(n),
                                                                                      '--on', 'CARTRIDGE  OK@1', key, '--on', '~|MENU @0.8', '-', '--onend', '0.1'],
                                        [('fn', 150, functools.partial(dt_is, p.upper(), sym)), ever(line, 150)])
        for p, sym, key, line in (('gtia', None, 'KB:21', r'^12\|GTIA       BAD: '), ('pokey', 'GONE', 'CON:START', r'^13\|POKEY      BAD: NOT THERE'))
-       for b, bus, at in (('800', BUS800, 20.85), ('xe', XE3, 50.85)) for n in range(1, 5)},
+       for b, bus, at in (('800', BUS800, 20.85), ('xe', XE3, 50.85)) for n in (1, 2, 3, 4, *[145] * (p == 'gtia'))},
     # the dead test's four BAD, all named on the menu, on no test's page
     'op-suite-badchips': ('diag-cart-8mbit.car', SUITE + ['--dtres', dtres(PIA='SELECT', GTIA='PAL', POKEY='P06', ANTIC='VCOUNT'), '--auto', '--kb', '2B:145,2B:155'],
                           [('fn', 170, functools.partial(op_suite_page, '400/800')), (170, ' 1|MANY FAULTS: CHECK THE POWER SUPPLY\n'),
@@ -3280,6 +3262,10 @@ CHECKS.update({
            ('b3-gone', [], ['--ram', '0x8000'], 30, {'B3': 'NORAM', 'B4': 'NONE'}, {}),
            ('b2-gone', [], ['--hole', '4000-8000'], 30, {'B2': 'NORAM', 'B4': 'NONE'}, {}),
            ('b2-gone-xl', XL3, ['--hole', '4000-8000'], 40, {'B2': 'NORAM', 'B4': 'OK'}, {}),
+           # ... and half a bank, one of an 800's 8K boards (BANK 3's: 4K of the 8K below the cartridge)
+           ('b1-half', [], ['--ram', '0x2000'], 30, {'B1': 'NORAM', 'B4': 'NONE'}, {}),
+           ('b2-half', [], ['--ram', '0x6000'], 30, {'B2': 'NORAM', 'B4': 'NONE'}, {}),
+           ('b3-half', [], ['--ram', '0x9000'], 30, {'B3': 'NORAM', 'B4': 'NONE'}, {}),
            # (the dead test's NONE handed over: a machine that never had them)
            ('16k', [], ['--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}))},
     # what the dead test found stays, and what this test finds is added (DTRES by hand: bank 2 D4, bank 3 good)
@@ -3291,11 +3277,23 @@ CHECKS.update({
             {'B2': (127, 17), 'B3': (128, 128)}, 'FAULT: BANK 2'),
            ('none', '0000000000000000000000000000FFFF' + 'A5A5A5A5A5', [], {'B1': ('OK', 0), 'B2': ('OK', 0), 'B4': ('NONE', 0)}, 'PASS'))},
     # ... and on the menu as on the RAM test's page
-    **{f'op-suite-ramkept-{k}-gone': ('diag-cart-8mbit.car', SUITE + ['--bss', '0x0340', '--peek', '0-1D', '--auto', '--on', '~|MENU @0.8', '-', '--onend', '0.1'] + opt,
-                                      [('fn', 120, functools.partial(op_suite_ramkept, None, {**dict.fromkeys(('B2', 'B3'), ('OK', 0)), k.upper(): ('NORAM', 255)})),
-                                       ever(r'^ 0\|MENU ', 120), ever(rf'^ {ln}\|BANK {k[1]}     BAD: NO RAM', 120), never(rf'BANK {k[1]}     OK', 120),
-                                       (120, f' 1|FAULT: BANK {k[1]}\n')])
-       for k, ln, opt in (('b2', 6, ['--hole', '4000-8000']), ('b3', 7, ['--ram', '0x8000']))},
+    **{f'op-suite-ramkept-b{b}-{k}': ('diag-cart-8mbit.car', SUITE + ['--bss', '0x0340', '--peek', '0-1D', '--auto', '--on', '~|MENU @0.8', '-', '--onend', '0.1'] + opt,
+                                      [('fn', 120, functools.partial(op_suite_ramkept, None, {**dict.fromkeys(('B1', 'B2', 'B3'), ('OK', 0)), f'B{b}': ('NORAM', 255)})),
+                                       ever(r'^ 0\|MENU ', 120), ever(rf'^ {b + 4}\|BANK {b}     BAD: NO RAM', 120), never(rf'BANK {b}     OK', 120),
+                                       (120, f' 1|FAULT: BANK {b}\n')])
+       for b, k, opt in ((2, 'gone', ['--hole', '4000-8000']), (3, 'gone', ['--ram', '0x8000']),
+                         (1, 'half', ['--ram', '0x2000']), (2, 'half', ['--ram', '0x6000']), (3, 'half', ['--ram', '0x9000']))},
+    # A machine that size, from the dead test on (it says NONE of a half bank, but BANK 1's 8K), on a real 800's empty bus: the RAM
+    # test, test 1, the menu, the RAM test again and the menu: never a fault
+    **{f'op-suite-real-{k}': ('diag-cart-8mbit.car', BUS800 + ['--ram', top, '--seed', '1', '--bss', '0x0340', '--peek', '0-1D',
+                                                               '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', 'CARTRIDGE  OK', 'KB:21', '--on', '~MENU', 'KB:32',
+                                                               '--on', '~RAM TEST  &&TESTING', '-', '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', '~|MENU @0.8', '-', '--onend', '0.1'],
+                              [handed(5, 7), ('fn', 150, functools.partial(op_suite_ramkept, None, {b: (v, 0) for b, v in want.items()})),
+                               never('BAD:|FAULT', 150), *(ever(rf'^ 0\|{page} [\s\S]*^ {ln}\|BANK {ln - 4}     {w} *$', 150)
+                                                           for page in ('RAM TEST', 'MENU') for ln, w in zip((5, 6, 7), words))])
+       for k, top, want, words in (('8k', '0x2000', {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}, ('OK   8K', 'NONE', 'NONE')),
+                                   ('24k', '0x6000', {'B1': 'OK', 'B2': 'OK', 'B3': 'NONE'}, ('OK', 'OK', 'NONE')),
+                                   ('40k', '0xA000', {'B1': 'OK', 'B2': 'OK', 'B3': 'OK'}, ('OK', 'OK', 'OK')))},
     # S in the march of BANK 2: its fault is kept, BANK 3 stays not run
     'op-suite-ramkept-skip': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', RAMNEW]
                               + ['--stuck', '2:5:1', '--kb', '3E:11:0.3'],
