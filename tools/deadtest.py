@@ -2437,7 +2437,7 @@ def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
     got = [[int(x, 16) for x in m.split()] for m in re.findall(r'^BSSB? .*?: (.*)$', out, re.M)]
     miss += [f'handed over {got[0]}, not {want}'] * (got[0][:14] + got[0][16:] != want) + notrun(out)
     miss += [f'INSTAT ${got[1][0]:02X}, not ${ways:02X}'] * (got[1][0] != ways)
-    return miss + (_ever(r'^ 0\|RAM TEST  ', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' else [])      # (GTIA out: no picture)
+    return miss + (_ever(r'^ 0\|RAM TEST  ', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' and ways & 0x22 else [])      # (GTIA out: no picture)
 
 
 def op_alone(k, res, ways):
@@ -2489,6 +2489,18 @@ CHECKS.update({'op-keys-nopokey': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nop
                    op_go('xl', op_res('xl', {'PIA': 'GONE'}), 7.0, 'page', 0x03)]),
                'op-keys-noantic': ('diag-cart-8mbit.car', OPM['800'][1] + ['--vcountstuck', '60'] + OPWAY['space'](7.0) + OPPEEK, [
                    op_go('800', op_res('800', {'ANTIC': 'VCOUNT', 'GTIA': 'CANT'}), 7.0, 'page')])})
+# START, SELECT and OPTION down at once, which P_GTIA reads as no GTIA, on the good page and over its judging; the PIA away for a moment:
+# the group is trusted again once all are let go, and the suite has it: START goes on there, and test 3 runs.
+# (START let go last, and by itself; the bus's noise for the sticks: what was noted then is no press, or it would go on before SPACE.)
+OP3 = lambda t, d: ['--con', f'START:{t}:{d + 0.1:.1f},SELECT:{t}:{d},OPTION:{t}:{d}']
+CHECKS.update({f'op-keys-{x}': ('diag-cart-8mbit.car', OPM[k][1] + a + OPWAY['space'](10.0) + OPPEEK, [op_go(k, op_res(k, {}), 10.0, None)])
+               for k, x, a in (('800', 'three', OP3(8.0, 0.4)), ('xl', 'three-judged', OP3(4.0, 2.0)), *(('800', f'pia-away-s{n}', ['--nopiaat', '8.0:8.2', '--seed', str(n)]) for n in range(1, 9)))})
+CHECKS['op-keys-three-suite'] = ('diag-cart-8mbit.car', OPM['800'][1] + OP3(8.0, 0.4) + OPWAY['space'](10.0) + [
+    '--on', 'RAM TEST  &&=GO ON@1', 'CON:START', '--on', 'TEST 1&&=GO ON@1', 'CON:START', '--on', '~|MENU @2', 'KB:1A', '--on', 'ONE DEAD?@1', '-', '--onend', '0.5'],
+    [ever('ONE DEAD', 200)])
+# ... and a chip really gone in mid-round is no way on (op-late-noise-*), nor the suite's, whose own probe drops it.
+CHECKS.update({f'op-keys-late-{c}': ('diag-cart-8mbit.car', OPM['800'][1] + [f'--no{c}at', '8.0'] + OPWAY['space'](10.0) + OPPEEK, [
+    op_go('800', op_res('800', {}), 10.0, None, ways)]) for c, ways in (('gtia', 0x0D), ('pia', 0x03))})
 # The fault's code (the one-page plan's Task 7). op-code-<row>: every row's, by a fault of its own, as signals.txt has it, on
 # POKEY and the speaker at once, once, before the words (op_page: op_code_is); with POKEY out (the speaker's alone), GTIA out
 # (POKEY's alone) and no ANTIC, where the first bad row may be the chip that is out: its code then. The plain simulator's CPU

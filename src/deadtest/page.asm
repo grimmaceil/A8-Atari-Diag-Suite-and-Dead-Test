@@ -28,11 +28,12 @@ B	= [STORE=0]*$0400+STORE*$4000
 RES	= B+SB_RES+ST_RES
 COL	= B+SB_COL
 V_CODE	= B+SB_V		; the row whose code the round plays: the verdict's; $FF none (a good page)
-V_EAT	= B+SB_V+1		; not 0: a console key was still down when its code started (ke_cd)
+V_EAT	= B+SB_V+1		; those (V_TRY's bits 1-3) that count for nothing till they are seen let go
+				; again: held into their code (ke_cd), or no answer from their chip (KEYS)
 V_STOP	= B+SB_V+3		; the row that lets nothing go on (B1, ZP, STACK), or 0
 V_PART	= B+SB_V+4		; the bad parts, a bit each (PART_*)
 V_D	= B+SB_V+5		; 0: START or a right was down before there was a store (NOTED)
-V_TRY	= B+SB_V+6		; the ways whose chip answers: bit 0 the keyboard, 1 the
+V_TRY	= B+SB_V+6		; the ways whose chip is there by its row: bit 0 the keyboard, 1 the
 				; console keys, 2 and 3 the sticks (INSTAT's bits)
 V_ARM	= B+SB_V+7		; those seen let go, 16 looks running: only then is one down a
 				; press (a key held or chattering from power-on never is)
@@ -69,19 +70,20 @@ LOOKS	= 16
 ; one code. A chip that answered when the page was judged may be gone since, and a 400/800's bus
 ; is noise then: START down 1 look in 8, SPACE, T or F 1 in 43. So each is asked again at each look,
 ; before its keys: GTIA by its port, the PIA by the $3C it was given, eight times (1 in 2^24, in
-; 2^40), POKEY by IRQST as its own, eight times (1 in 2^32). One that is gone is no way on this round.
+; 2^40), POKEY by IRQST as its own, eight times (1 in 2^32). One that doesn't answer counts for
+; nothing (V_EAT) till it is seen let go at 16 looks again, which noise never is; what was noted meanwhile goes
+; then. V_TRY and V_ARM keep it for the suite: it may be a hand, not a fault, as all three console keys down read as
+; no GTIA, and without its bit the suite takes GTIA for out: no console keys, no picture. Its own probes drop a chip
+; that is really gone, its own sample a key still down (chipchk.asm's inboot).
 .macro KEYS
 	FIND1 B,ke_0
 	ldx #DEADBK
 	jmp XBANK
 ke_0	P_GTIA ke_u
 	bne ke_v		; (always: a key's line is up)
-ke_u	lda V_TRY
-	and #$FD
-	sta V_TRY
-	lda V_ARM
-	and #$FD
-	sta V_ARM
+ke_u	lda V_EAT
+	ora #2
+	sta V_EAT
 ke_v	ldx #8
 ke_w	lda PACTL
 	and #$3E
@@ -90,12 +92,9 @@ ke_w	lda PACTL
 	dex
 	bne ke_w
 	beq ke_y
-ke_x	lda V_TRY
-	and #$F3
-	sta V_TRY
-	lda V_ARM
-	and #$F3
-	sta V_ARM
+ke_x	lda V_EAT
+	ora #$0C
+	sta V_EAT
 ke_y	lda CONSOL		; NOTEK's look, and the same one tells which are let go: two reads, down
 	and CONSOL		; if either is: one read, P_GTIA's before it, could find a chattering key
 	sta V_CON		; up each time
@@ -139,23 +138,33 @@ ke_b
 	bne ke_1
 	ora V_ARM		; 16 looks: those let go all through count from now on
 	sta V_ARM
-	eor V_TRY		; every way there is counts again, after one held into its code: what
-	and #$0E		; that hold noted is no press
-	bne ke_e
-	lda V_EAT
-	beq ke_e
-	lda #$FF
-	sta B+SB_KC
-	sta B+SB_K1
-	sta B+SB_K2
-	lda #0
+	lda V_UP		; one that counts again (V_EAT): what was noted meanwhile is no press
+	and V_EAT
+	lsr
+	lsr
+	ldx #$FF
+	bcc *+5
+	stx B+SB_KC
+	lsr
+	bcc *+5
+	stx B+SB_K1
+	lsr
+	bcc *+5
+	stx B+SB_K2
+	lda V_UP
+	eor #$FF
+	and V_EAT
 	sta V_EAT
-ke_e	lda #LOOKS
+	lda #LOOKS
 	sta V_CNT
 	lda #$0F
 	sta V_UP
-ke_1	lda V_ARM		; a key: POKEY's own latch (IRQST bit 6), on since the round's start but
-	lsr			; for POKEY's row, which notes the key itself. Emptied here: once a press
+ke_1	lda V_EAT		; V_NOW: the ways that count at this look
+	eor #$FF
+	and V_ARM
+	sta V_NOW
+	lsr			; a key: POKEY's own latch (IRQST bit 6), on since the round's start but
+				; for POKEY's row, which notes the key itself. Emptied here: once a press
 	bcc ke_2
 	ldx #8
 ke_q	lda IRQST
@@ -170,12 +179,10 @@ ke_q	lda IRQST
 	lda KBCODE
 	and #$3F
 	sta B+SB_KS
-ke_2	ldx V_CODE		; the code again, where the page has one (and none while a hold is
-	cpx #ROW_POKEY+1	; waited out, V_EAT): SELECT or OPTION alone, a stick's down or up, T or F
+ke_2	ldx V_CODE		; the code again, where the page has one (a hold
+	cpx #ROW_POKEY+1	; into it counts no more, V_EAT): SELECT or OPTION alone, a stick's down or up, T or F
 	bcs ke_s
-	lda V_EAT
-	bne ke_k
-	lda V_ARM
+	lda V_NOW
 	and #2
 	beq ke_j
 	lda B+SB_KC
@@ -184,7 +191,7 @@ ke_2	ldx V_CODE		; the code again, where the page has one (and none while a hold
 	cmp #4
 	bne ke_j
 ke_t	jmp ke_cd
-ke_j	lda V_ARM
+ke_j	lda V_NOW
 	and #4
 	beq ke_i
 	lda B+SB_K1
@@ -192,7 +199,7 @@ ke_j	lda V_ARM
 	beq ke_cd
 	cmp #1
 	beq ke_cd
-ke_i	lda V_ARM
+ke_i	lda V_NOW
 	and #8
 	beq ke_k
 	lda B+SB_K2
@@ -200,7 +207,7 @@ ke_i	lda V_ARM
 	beq ke_cd
 	cmp #$10
 	beq ke_cd
-ke_k	lda V_ARM
+ke_k	lda V_NOW
 	lsr
 	bcc ke_s
 	lda B+SB_KS
@@ -210,30 +217,30 @@ ke_k	lda V_ARM
 	beq ke_cd
 ke_s	lda V_STOP
 	bne ke_n1
-	lda V_ARM		; before the store
+	lda V_NOW		; before the store
 	and #$0E
 	eor #$0E
 	ora V_D
 	beq ke_go
-	lda V_ARM		; START alone
+	lda V_NOW		; START alone
 	and #2
 	beq ke_3
 	lda B+SB_KC
 	cmp #1
 	beq ke_go
-ke_3	lda V_ARM		; a stick's right: stick 1's bit 3, stick 2's bit 7
+ke_3	lda V_NOW		; a stick's right: stick 1's bit 3, stick 2's bit 7
 	and #4
 	beq ke_4
 	lda B+SB_K1
 	cmp #8
 	beq ke_go
-ke_4	lda V_ARM
+ke_4	lda V_NOW
 	and #8
 	beq ke_5
 	lda B+SB_K2
 	cmp #$80
 	beq ke_go
-ke_5	lda V_ARM		; SPACE
+ke_5	lda V_NOW		; SPACE
 	lsr
 	bcc ke_n1
 	lda B+SB_KS
@@ -243,19 +250,19 @@ ke_go	jmp pg_on
 ke_n1	jmp ke_no
 ; SELECT, OPTION and the sticks' down and up let go first, 256 reads running (14 ms: a contact's
 ; bounce is over), so one press is one code; one still down after a second: the console keys
-; and the sticks count no more until all are let go (V_ARM, V_EAT), and what the hold noted is
+; and the sticks count no more, each until it is let go (V_EAT), and what the hold noted is
 ; dropped then. Then the notes go: the code's own looks would write a held key's again. A group
-; is read only where its chip answers (V_TRY).
+; is read only where its chip answers (V_NOW).
 ke_cd	ldy #0
 kc_0	ldx #0
-kc_1	lda V_TRY
+kc_1	lda V_NOW
 	and #2
 	beq kc_2
 	lda CONSOL
 	and #6
 	eor #6
 	bne kc_h
-kc_2	lda V_TRY
+kc_2	lda V_NOW
 	and #4
 	beq kc_3
 	lda PORTA
@@ -275,10 +282,7 @@ kc_h	.rept 12		; (4.5 ms)
 	bne kc_h
 	dey
 	bne kc_0
-	lda V_ARM
-	and #1
-	sta V_ARM
-	lda #1
+	lda #$0E
 	sta V_EAT
 kc_x	lda #$FF
 	sta B+SB_KC
@@ -495,7 +499,8 @@ pg_ser	CONON
 	CONOFF
 
 ; The ways on, each once its chip answers, so an empty bus is no press: the keyboard with
-; POKEY there; the console keys by GTIA's port; the sticks with the PIA good (port A, all
+; POKEY there; the console keys with GTIA there, by its own row (not by its port: three keys down now would lose
+; them for the round, and for the suite); the sticks with the PIA good (port A, all
 ; inputs since the round's start).
 	ldx #1
 	lda RES+ROW_POKEY
@@ -503,7 +508,9 @@ pg_ser	CONON
 	bne *+4
 	ldx #0
 	stx V_TRY
-	P_GTIA pg_k1
+	lda RES+ROW_GTIA
+	cmp #RS_GTIA_GONE
+	beq pg_k1
 	lda V_TRY
 	ora #2
 	sta V_TRY

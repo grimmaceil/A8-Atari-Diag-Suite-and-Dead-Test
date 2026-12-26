@@ -493,8 +493,8 @@ to name (NO RAM, UNSTABLE) no short at all (row 21). An OS row's short beeps are
   console key and a stick for each, as everywhere; the down arrow is the dead test's own character, `DFONT`). The
   player gives the tones and the flash together, so both start the same thing: the code from its start, then the
   phrases from the first. A console key or a stick is let go first (256 reads running, 14 ms), so one press is one
-  code; one still down after a second: the console keys and the sticks count no more until all are let go, and
-  what the hold noted is dropped then (`V_EAT`). T and F are POKEY's latch, as SPACE; POKEY's row notes the key
+  code; one still down after a second: the console keys and the sticks count no more, each until it is let go, and
+  what the hold noted is dropped then (`V_EAT`; the same for a chip that didn't answer for a moment). T and F are POKEY's latch, as SPACE; POKEY's row notes the key
   itself (`SB_KS`: its code). A good page has no code: its keys do nothing, and row 23 is not on it (`rows.txt`,
   `[screens]`), nor while the tests run.
 - **In the dark** (a word, a note, a quiet) `NOTEK` notes the console keys where each store's cell would be, so a
@@ -512,12 +512,14 @@ to name (NO RAM, UNSTABLE) no short at all (row 21). An OS row's short beeps are
   no RAM and no PIA went back to bank 1 for ever, `op-noram-nopia-*`), the latch with POKEY out 1 in 2^38, SELECT and OPTION with GTIA out 1
   look in 2^32. With a store the page asks each chip when it has judged, and again at every look, before that look's keys (`KEYS`: GTIA by
   `P_GTIA`, 1 in 2^24, the PIA by the same $3C, 2^40, POKEY by the same IRQST, 2^32), as it may go in between
-  (`op-late-noise-*`); one that is gone is no way on for the rest of the round.
+  (`op-late-noise-*`); one that doesn't answer is no way on till it is seen let go again, which noise never is.
+  The suite still gets it as trusted (`V_ARM` keeps it, `V_EAT` stops it): START, SELECT and OPTION all down at once read as no GTIA (`op-keys-three*`), and the suite's
+  own probes and sample drop a chip that is really gone (`op-keys-late-*`) or a key still down.
 
 **On to the suite.** SPACE, START or a stick's right, at any moment of the round: one taken in the
 tests acts when they are over and the page is judged. Never with bank 1, page zero or the stack bad: row 22 then says `NO GO ON: BANK 1 BAD`
 (or which). Each way counts only once its chip answers (the keyboard with POKEY there, the
-console keys by `P_GTIA`, the sticks with the PIA good; asked again at every look), and only once it has been seen let go at
+console keys with GTIA there, the sticks with the PIA good; asked again at every look), and only once it has been seen let go at
 16 looks running (0.27 s): a key held or chattering is never a press; one held from power-on and then let go is one.
 
 - **The console keys and the sticks** are looked at everywhere (`NOTEK`, `store.asm`: 22 cycles), 35 ms apart at most, and what was down is kept (`SB_KC`: 1 START, 2
@@ -3022,7 +3024,7 @@ seeds, Task 17's review M2); the long memory test (tape 2's image: Task
   test 2's bank 868 (1,560; 878 before fix round 1's 10 for I1: `chipchk`
   keeps its place in its page, `CHIPOFF`, so the growth before it moved it
   a page on).
-- **The simulator:** `--nopiaat SECS` (the PIA out from SECS, as
+- **The simulator:** `--nopiaat SECS[:UNTIL]` (the PIA out from SECS, as
   `--nogtiaat`). Checks (`deadtest.py`): `si-nopokey-*`, `si-nogtia-*`,
   `si-t4-key*`, `si-stuck-*`, `two-sticks*`, `two-alone*`, `si-good*`;
   fix round 1's `si-chk-pokey`, `-gtia`, `-pia` and their `-xl` twins (a
