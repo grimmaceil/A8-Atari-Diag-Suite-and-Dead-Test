@@ -5272,9 +5272,13 @@ Notes from the sessions, for whoever works on this next.
   it). Any other stuck bit there was caught, as bank 5. Found 2026-11-27
   by the boot disk's first 130XE checks; fixed the same day: main RAM's
   $5A surviving the write is the proof of banking, and what bank 0 reads
-  back is `march2`'s to report (`xe-bank5`, `xe-bank5-hi`). (Main RAM
-  itself is asked for first, by `ramat`: on a 16K 600XL the empty bus's
-  noise is $5A 1 time in 256: `op-suite-ram-600xl-noise`.) Every RAM
+  back is `march2`'s to report (`xe-bank5`, `xe-bank5-hi`). It then asked
+  main RAM's $4000 to be good: one bit stuck there, or main bank 2 dead,
+  hid the four banks and BANK 4 said `OK 64K`. Since 2026-12-26 the byte is
+  compared with what main RAM read before, not with $5A; with no main RAM
+  there (`ramat`), RAM that answers with bank 0 in is the proof
+  (`op-suite-ram-130xe-b2-*`; none on a 16K 600XL's noise:
+  `op-suite-ram-600xl-noise`). Every RAM
   test with `xlram.asm` had it: the RAM tapes, the 32k+ tape, the 16k
   memory test, the boot disk and the cartridge.
 

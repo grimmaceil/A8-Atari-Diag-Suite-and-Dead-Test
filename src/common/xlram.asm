@@ -180,28 +180,38 @@ of_x	rts
 ; is kept 1, so ANTIC goes on showing main RAM: the screen stays right even
 ; if it is in that window. Banks are charged as 5-8.
 XEKEEP	= %11100011		; PORTB bits left as they were
-; The PIA bad: port B isn't touched, and no bank is found. Nor with no main RAM
-; at $4000 (a 16K 600XL; ramat, main RAM in): the byte that must stay as it was
-; would be the empty bus's, and noise reads $5A 1 time in 256. (Main RAM asked,
-; not bank 0: a 130XE's banks all dead are still found, tested and BAD.)
+; The PIA bad: port B isn't touched, and no bank is found.
+; With main RAM at $4000 (ramat), extended RAM exists if a write with bank 0 in
+; leaves main RAM's byte as it read before: the banking is proven then, whatever
+; bank 0 itself reads back (a bit bad there is march2's to report, as bank 5, and
+; banks all dead are still found, tested and BAD). The two bytes differ in every
+; bit, so main RAM with one good bit left still shows a write that went to it.
+; With none (a 16K 600XL, or main bank 2 dead), RAM there with bank 0 in is
+; extended RAM (ramat again: an empty bus's noise isn't).
 xebanks	lda PIABAD
 	bne xe_x
-	lda #$40
-	jsr ramat
-	bcs xe_x
 	lda PORTB
 	sta PBSAVE
 	lda $4000		; (main RAM's byte: put back at the end. It can
 	pha			; be part of the program)
-	lda #$5A		; extended RAM exists if a write with bank 0 in
-	sta $4000		; leaves main RAM's byte alone: the banking is
-	ldx #0			; proven then, whatever bank 0 itself reads back
-	jsr xesel		; (a stuck bit there is march2's to report, as
-	lda #$B0		; bank 5: it must not hide the four banks)
+	lda #$40
+	jsr ramat
+	bcc xe_main
+	ldx #0
+	jsr xesel
+	lda #$40
+	jsr ramat
+	bcc xe_have
+	bcs xe_back
+xe_main	lda #$5A
+	sta $4000
+	ldy $4000		; (as it reads: with its bad bits)
+	ldx #0
+	jsr xesel
+	lda #$A5
 	sta $4000
 	jsr xemain
-	lda $4000
-	cmp #$5A
+	cpy $4000
 	beq xe_have
 xe_back	lda #0			; bank 0 is main RAM: no extended RAM
 	sta BANKOVR

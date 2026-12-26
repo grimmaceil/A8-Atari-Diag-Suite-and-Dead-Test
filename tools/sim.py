@@ -53,7 +53,8 @@ Cartridges and the empty bus:
                            empty bus that isn't steady; with MASK (24: hex) those
                            bits alone are random
   --hole LO-HI             no RAM there (a pulled board): reads float, writes
-                           are lost; more than one --hole may be given
+                           are lost; more than one --hole may be given. Main
+                           RAM's: a 130XE's extended banks still answer there
   --nochip D800|E000       a 400/800 OS chip pulled: its range reads as an
                            empty socket (--emptyread: a floating bus)
   --nochip D000            an XL/XE's self-test ROM never comes in: the RAM
@@ -1536,7 +1537,7 @@ class Atari:
                 return v
             if self.game is not None and not pb & 0x40 and not self.slot:
                 return self.game[a - 0xA000]   # the XEGS's game (PORTB bit 6 = 0): below BASIC
-        if any(lo <= a < hi for lo, hi in self.holes):
+        if self.holes and any(lo <= a < hi for lo, hi in self.holes) and self._ext(a) is None:
             return a >> 8        # --hole: floating bus
         if self.ramtop <= a < 0xC000:
             if self.dmabus and a >= 0xA000 and self.regs.get(0xD400, 0):
@@ -1728,7 +1729,7 @@ class Atari:
             return
         if a >= self.ramtop or a >= 0xC000 or self.caron and a >= 0xA000:
             return
-        if any(lo <= a < hi for lo, hi in self.holes):
+        if self.holes and any(lo <= a < hi for lo, hi in self.holes) and self._ext(a) is None:
             return
         x = self._ext(a)
         if x is not None:
