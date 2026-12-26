@@ -784,7 +784,7 @@ CHECKS = {
     # mutant, which the menu's own gate hides from never('TEST [2-7] '))
     **{f'si-nopokey-{b}-s{n}': ('diag-cart-8mbit.car',
                                 bus + ['--bss', '0x0340', '--bssb', '0x08D0', '--peek', '0-D'] + GO8M + ['--nopokeyat', str(T_HO), '--seed', str(n)],
-                                [handed(5.5, 5.7), ('fn', 150, functools.partial(dt_is, 'POKEY', 'GONE')),
+                                [handed(5.55, 5.75), ('fn', 150, functools.partial(dt_is, 'POKEY', 'GONE')),
                                  never('RAM NOT TESTED', 150), never('TEST [2-7] ', 150),
                                  never(r'\|MENU ', 150), suitebss(150, {'INOK': 0x06})])
        for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
@@ -1944,9 +1944,10 @@ FLASH = 0x38                # a beep's flash (signals.txt's redflash: static_sig
 
 
 def op_store(res):
-    """The bank the results are kept in: the first that passes (page zero and the stack are in bank 1), or None."""
+    """The bank the results are kept in: the first that passes (page zero and the stack are in bank 1; half a
+    bank 2 is none), or None."""
     ok = [mkrows.row(k)['results'][str(res[k])][0] < mkrows.NONE for k in OPRAM]
-    return next((n for n, good in enumerate((all(ok[:3]), ok[3], ok[4])) if good), None)
+    return next((n for n, good in enumerate((all(ok[:3]), ok[3] and res['B2'] != '8K', ok[4])) if good), None)
 
 
 def op_page(m, res, fl=262, after=0, blind=False, secs=(16, 105), low=11.5, pace=PACE):
@@ -2113,7 +2114,7 @@ CHECKS.update({f'op-once-{x}-{k}': ('diag-cart-8mbit.car', OPM[k][1] + ['--stuck
 CHECKS['op-once-pia'] = ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nopiaat', '3.0'], [op_page('XL/XE', OPGOOD['xl'] | {'PIA': 'UNSTABLE', 'SELF': 'CANT'})])
 # ANTIC good in its own row, not in GTIA's: from there on, or for that moment.
 CHECKS.update({f'op-once-antic-{k}': ('diag-cart-8mbit.car', OPM[k][1] + ['--vcountstuck', '60', '--vcountat', t], [
-    op_page(OPM[k][0], OPGOOD[k] | {'ANTIC': 'UNSTABLE', 'GTIA': 'CANT'})]) for k, t in (('800', '4.9'), ('xl', '5.03:5.3'))})
+    op_page(OPM[k][0], OPGOOD[k] | {'ANTIC': 'UNSTABLE', 'GTIA': 'CANT'})]) for k, t in (('800', '4.95'), ('xl', '5.08:5.35'))})
 # A PIA that misreads once: no line blames it while its own is OK; a 130XE; and bank 3 the same RAM as bank 2.
 CHECKS.update({f'op-pia-glitch-{x}': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--piaglitch', x], [op_page('XL/XE', OPGOOD['xl'] | r)])
                for x, r in (('0', {}), *((x, {'PIA': 'UNSTABLE', 'SELF': 'CANT'}) for x in ('1.0', '1.0:ctl')))})
@@ -2286,10 +2287,10 @@ def op_ram_to(store):
 
 def op_ram_find(screens, events, out):
     """RFIND: for each set of bad banks to the page of the first that passes, with none to the first row; an 8K
-    machine's bank 1 does, one with RAM above a hole at $2000-$3FFF doesn't."""
+    machine's bank 1 does, one with RAM above a hole at $2000-$3FFF doesn't, nor half a bank 2."""
     miss = []
     for bad, ram, want in [({b for b in range(3) if n >> b & 1}, 0xA000, (0, 1, 0, 2, 0, 1, 0, None)[n]) for n in range(8)] + [
-            (set(), 0x2000, 0), (set(), 0x4000, 0), (set(), 0, None), ({'hole'}, 0xA000, 1)]:
+            (set(), 0x2000, 0), (set(), 0x4000, 0), (set(), 0, None), ({'hole'}, 0xA000, 1), ({0}, 0x6000, None)]:
         r = RamRun(4, ram, lambda a, v: a >> 8 if 'hole' in bad and 0x2000 <= a < 0x4000 else v ^ 4 * (a >> 14 in bad)).run(8)
         if r.end[:2] != op_ram_to(want):
             miss.append(f'bad {bad}, {ram >> 10}K: {r.end}, not to store {want}')
@@ -2313,9 +2314,9 @@ def op_ram_store(screens, events, out):
 # An unsteady bit (D4 reads wrong 1 time in 2, 10, 100) in each half of bank 1 and in banks 2
 # and 3, on each size that has it; and good machines with 0, 1, 2 and 8 noisy bits on the
 # empty bus (the others hold the address's high byte): (RAM, noise, from, to, the chance).
-OPUNSTEADY = [(ram, 0, lo, hi, p) for ram in (0x4000, 0x8000, 0xA000) for lo, hi in
-              ((0, 0x2000), (0x2000, 0x4000), (0x4000, 0x8000), (0x8000, 0xA000)) if hi <= ram for p in (.5, .1, .01)]
-OPEMPTY = [(ram, noise, 0, 0, 0) for ram in (0x2000, 0x4000, 0x8000, 0xA000) for noise in (0, 8, 0x24, 0xFF)]
+OPUNSTEADY = [(ram, 0, lo, hi, p) for ram in (0x4000, 0x6000, 0x8000, 0xA000) for lo, hi in
+              ((0, 0x2000), (0x2000, 0x4000), (0x4000, 0x6000), (0x4000, 0x8000), (0x8000, 0xA000)) if hi <= ram for p in (.5, .1, .01)]
+OPEMPTY = [(ram, noise, 0, 0, 0) for ram in (0x2000, 0x4000, 0x6000, 0x8000, 0xA000) for noise in (0, 8, 0x24, 0xFF)]
 
 
 def op_ram_bus(case, seed):
@@ -2327,17 +2328,17 @@ def op_ram_bus(case, seed):
 
 def op_ram_cases(cases, screens, events, out):
     """The bank rows and RFIND over each case: the unsteady bit by its number in its own bank, a
-    bank that isn't fitted NONE (bank 1's upper half: 8K), and never a bad bank for the results."""
+    bank that isn't fitted NONE (bank 1's or 2's upper half: 8K), and never a bad bank for the results."""
     miss = []
     for seed, case in enumerate(cases * 2):
         ram, noise, lo, hi, p = case
         bad = lo >> 14 if p else None
         for i, b in enumerate(('B1', 'B2', 'B3')):
-            want = 'NONE' if ram <= i << 14 else '8' if i == bad else '8K' if ram < 0x4000 else 'OK'
+            want = 'NONE' if ram <= i << 14 else '8' if i == bad else '8K' if i < 2 and ram < i + 1 << 14 else 'OK'
             got = RamRun(3, ram, op_ram_bus(case, seed)).run(8 + 4 * i).end[:3]
             miss += [f'{case} seed {seed} {b}: {got}, not {want}'] * (got != op_ram_end(2 + i, want))
         got = RamRun(4, ram, op_ram_bus(case, seed)).run(8).end[:2]
-        want = op_ram_to(0 if bad != 0 else 1 if ram > 0x4000 else None)
+        want = op_ram_to(0 if bad != 0 else 1 if ram >= 0x8000 else None)
         miss += [f'{case} seed {seed} RFIND: {got}, not {want}'] * (got != want)
     return miss
 
@@ -2366,11 +2367,22 @@ CHECKS.update({f"op-ram-{n}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram(k, r, *
                    ('8k', ('800',), {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}, ['--ram', '0x2000']),
                    ('16k', ('800', 'xl'), {'B2': 'NONE', 'B3': 'NONE'}, ['--ram', '0x4000']),
                    ('32k', ('800', 'xl'), {'B3': 'NONE'}, ['--ram', '0x8000']),
+                   # half a bank 2: a 24K 400/800 (no XL/XE had that), and with a bad bit in it, D4, which NONE and PASS once hid
+                   ('24k', ('800',), {'B2': '8K', 'B3': 'NONE'}, ['--ram', '0x6000']),
+                   ('24k', ('xl',), {'B2': 'NORAM', 'B3': 'NONE'}, ['--ram', '0x6000']),
+                   ('24k-bit', ('800', 'xl'), {'B2': 16, 'B3': 'NONE'}, ['--ram', '0x6000', '--stuck', '4000-6000:5:1']),
+                   # ... the lower half gone, and the upper with bank 3 there: faults
+                   ('b2-low', ('800', 'xl'), {'B2': 'NORAM', 'B3': 'NONE'}, ['--ram', '0x8000', '--hole', '4000-6000']),
+                   ('b2-high', ('800', 'xl'), {'B2': 'NORAM'}, ['--hole', '6000-8000']),
                    ('hole', ('800', 'xl'), {'B1': 'NORAM'}, ['--hole', '2000-4000']))
                for k in ks for np in (False, True)})
+# (Half a bank 2 with no store, bank 1 bad: the same.)
+CHECKS.update({f'op-ram-24k-nostore{n}': op_ram('800', {'ZP': 8, 'STACK': 8, 'B1': 8, 'B2': r, 'B3': 'NONE'}, '--ram', '0x6000', '--stuck', '0000-4000:4:1', *opt)
+               for n, r, opt in (('', '8K', []), ('-bit', 16, ['--stuck', '4000-6000:5:1']))})
 # (The empty bus steady, and with one and two noisy bits.)
 CHECKS.update({'op-ram-8k-bus0': op_ram('800', {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}, '--ram', '0x2000', '--floatnoise', '0'),
                'op-ram-16k-bus1': op_ram('800', {'B2': 'NONE', 'B3': 'NONE'}, '--ram', '0x4000', '--floatnoise', '8'),
+               'op-ram-24k-bus8': op_ram('800', {'B2': '8K', 'B3': 'NONE'}, '--ram', '0x6000', '--floatnoise', 'FF'),
                'op-ram-32k-bus2': op_ram('800', {'B3': 'NONE'}, '--ram', '0x8000', '--floatnoise', '24')})
 CHECKS.update({f"op-ram-{at}-{what}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram_at(k, at, what, np)
                for at in OPRAMAT for what in ('bit', 'pair', 'none') for k in OPM for np in (False, True)})
@@ -3266,6 +3278,8 @@ CHECKS.update({
            ('b1-half', [], ['--ram', '0x2000'], 30, {'B1': 'NORAM', 'B4': 'NONE'}, {}),
            ('b2-half', [], ['--ram', '0x6000'], 30, {'B2': 'NORAM', 'B4': 'NONE'}, {}),
            ('b3-half', [], ['--ram', '0x9000'], 30, {'B3': 'NORAM', 'B4': 'NONE'}, {}),
+           # ... a 24K machine's 8K of BANK 2
+           ('24k-gone', [], ['--ram', '0x4000', '--dtres', '00000000' + '011B' + '00' * 8 + 'FFFF'], 20, {'B2': 'NORAM', 'B3': 'NONE', 'B4': 'NONE'}, {}),
            # (the dead test's NONE handed over: a machine that never had them)
            ('16k', [], ['--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}),
            # ... on the noise of an empty bus whose first byte reads back near enough as written (seed 1: carttest.py's
@@ -3301,7 +3315,7 @@ CHECKS.update({
                                        (120, f' 1|FAULT: BANK {b}\n')])
        for b, k, opt in ((2, 'gone', ['--hole', '4000-8000']), (3, 'gone', ['--ram', '0x8000']),
                          (1, 'half', ['--ram', '0x2000']), (2, 'half', ['--ram', '0x6000']), (3, 'half', ['--ram', '0x9000']))},
-    # A machine that size, from the dead test on (it says NONE of a half bank, but BANK 1's 8K), on a real 800's empty bus: the RAM
+    # A machine that size, from the dead test on (half of BANK 1 or 2 is OK 8K), on a real 800's empty bus: the RAM
     # test, test 1, the menu, the RAM test again and the menu: never a fault
     **{f'op-suite-real-{k}': ('diag-cart-8mbit.car', BUS800 + ['--ram', top, '--seed', '1', '--bss', '0x0340', '--peek', '0-1D',
                                                                '--on', 'RAM TEST  &&=GO ON', 'KB:21', '--on', 'CARTRIDGE  OK', 'KB:21', '--on', '~MENU', 'KB:32',
@@ -3310,7 +3324,7 @@ CHECKS.update({
                                never('BAD:|FAULT', 150), *(ever(rf'^ 0\|{page} [\s\S]*^ {ln}\|BANK {ln - 4}     {w} *$', 150)
                                                            for page in ('RAM TEST', 'MENU') for ln, w in zip((5, 6, 7), words))])
        for k, top, want, words in (('8k', '0x2000', {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}, ('OK   8K', 'NONE', 'NONE')),
-                                   ('24k', '0x6000', {'B1': 'OK', 'B2': 'OK', 'B3': 'NONE'}, ('OK', 'OK', 'NONE')),
+                                   ('24k', '0x6000', {'B1': 'OK', 'B2': '8K', 'B3': 'NONE'}, ('OK', 'OK   8K', 'NONE')),
                                    ('40k', '0xA000', {'B1': 'OK', 'B2': 'OK', 'B3': 'OK'}, ('OK', 'OK', 'OK')))},
     # S in the march of BANK 2: its fault is kept, BANK 3 stays not run
     'op-suite-ramkept-skip': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', RAMNEW]

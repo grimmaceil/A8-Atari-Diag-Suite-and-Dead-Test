@@ -94,6 +94,7 @@ RAM    | NORAM  | BAD: NO RAM          | bad no_ram
 RAM    | UNSTABLE | BAD: UNSTABLE      | bad unstable
 B1     | 8K     | OK   8K              | pass
 B2     | NONE   | NONE                 | none
+B2     | 8K     | OK   8K              | pass
 B3     | NONE   | NONE                 | none
 # (one 8K half of an XL/XE's OS alone: a 1200XL has a chip for each, ruling OP-15)
 XOS    | CBIT0  | BAD: $C000 BIT 0     | c bad bit d0

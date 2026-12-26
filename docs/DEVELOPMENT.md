@@ -671,15 +671,20 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   complement, falling; after each the row's own pages are read, each byte's
   wrong bits into S (`ORA r_id,X`: no RAM). Every read is paced to stage B's
   time after its write (`PACE`), so what fades still shows. 0.73 s a row (screen
-  off), BANK 1 0.78 s. One bank for each store the results can be in: that one never
+  off), BANK 1 and BANK 2 0.78 s. One bank for each store the results can be in: that one never
   writes nor reads the store's 2K ($0400, $4000, $8000). The fifth finds the
   store (`RFIND`) and goes on to its page, or with no bank good to the first row.
 - **An empty bank** is stage B's: all eight bits went wrong. $2000-$3FFF is
-  read by itself first; for the other banks one page is read against pass 1's
+  read by itself first, and $6000-$7FFF in BANK 2's row; for the other banks one page is read against pass 1's
   bytes (`EMPTY`). A bus with nothing on it, steady or noisy, gets every bit
   wrong; RAM with an unsteady bit has seven right. Bank 1 with nothing at
   $2000-$3FFF is OK 8K if banks 2 and 3 are empty too, else NO RAM; bank 2 or 3 with every bit bad, empty, nothing
   above it and bank 1 there is NONE, else NO RAM.
+- **Half of bank 2:** nothing at $6000-$7FFF and $4000-$5FFF good is OK 8K, by NONE's rule: a 24K 400/800. A 32K
+  one with that 8K board dead reads the same on the bus, so the line says the size and its owner sees what is missing.
+  Bad bits in the lower half are BAD by their bits, whatever is above. RAM in bank 3 above the gap, or an XL/XE (none
+  was sold with 24K): NO RAM. It is no place for the results (`RFIND`). The RAM test says the same (`rr_8k`), and
+  NO RAM on the cartridge if the 8K goes after the dead test (`op-ram-24k*`, `op-suite-ram-24k-gone`, `size-24k*`).
 - **Bank 2 on an XL/XE** when it isn't OK: the PIA is asked again (`P_PIAF`);
   bad, it may have put the self-test or a 130XE's bank there: CAN'T TEST: PIA
   BAD. The PIA is asked nowhere else in a RAM row.

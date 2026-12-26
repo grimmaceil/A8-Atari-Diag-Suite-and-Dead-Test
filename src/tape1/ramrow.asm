@@ -8,7 +8,7 @@
 ;   ramdone   every row, the verdict (RVERD), the detail, the keys
 ;   ramskip   the test skipped (S): the banks a fault was found in, before the menu; the others stay as they were
 ;   ramdraw   the finished page from nothing (REDRAWV: the flashes, then the text again)
-	.if [RS_B4_128K<>1] .or [RS_B1_8K<>1] .or [BD_ZP<>3] .or [BD_B4<>14]
+	.if [RS_B4_128K<>1] .or [RS_B1_8K<>1] .or [RS_B2_8K<>1] .or [BD_ZP<>3] .or [BD_B4<>14]
 	.error "ramrow.asm: rows.txt's numbers or lines moved"
 	.endif
 
@@ -38,9 +38,15 @@ ramrow	lda #0			; its bad bits, and Y its result with none
 	bcs rr_m
 	tay
 	lda RAMTOP
-	cmp #$21
+	cmp rr_8k-3,x
 	bcs rr_b
-	iny			; (8K: bank 1's alone)
+	iny			; (OK 8K: half of bank 1, or of bank 2 ...
+	cpx #4
+	bne rr_b
+	lda MACHINE
+	beq rr_b
+	lda #$FF		; ... but no XL/XE had 24K: NO RAM, as on the dead test)
+	bne rr_m		; (always)
 rr_b	lda BADMASK-2,x
 	cpx #3
 	bne rr_m
@@ -75,28 +81,29 @@ rr_n	lda MTMP
 	sta BADMASK+2
 	beq rr_s
 rr_q
-	.ifdef ROM		; the dead test's plain OK (its mask 0; not this test's own OK, marked below; not 8K or NONE), and the RAM
-	ora DTMASK-1,x		; ends in that bank or at its start: it answered the dead test and doesn't now (a board, or one of an
-	bne rr_r		; 800's 8K boards, that lost contact as it warmed): all eight bits, BAD: NO RAM. The cartridge's alone:
-	cpx #6			; elsewhere an OK is this test's own, and half a bank a 24K or 40K machine's real size. BANK 4 is
-	bcs rr_r		; whole or none
+	.ifdef ROM
+	cpx #6			; (BANK 4 is whole or none)
+	bcs rr_r
+	cmp #RS_B2_8K		; the dead test's OK, and the RAM ends in that bank (OK 8K: or at its start alone): it answered
+				; the dead test and doesn't now (a board, or one of an 800's 8K boards, that lost contact as it
+	beq rr_h		; warmed): all eight bits, BAD: NO RAM. Not NONE. The cartridge's alone: elsewhere an OK is this
+	bcs rr_r		; test's own, and half of BANK 3 a 40K machine's real size
 	lda RAMTOP
 	cmp rr_end-1,x		; (ZERO PAGE, STACK: 0, never under it)
 	bcs rr_n
 	cmp rr_pg-3,x
 	bcc rr_r
-	lda #$FF
+	bcs rr_go		; (always)
+rr_h	lda RAMTOP		; (BANK 1's $00 is never the end)
+	cmp rr_pg-3,x
+	bne rr_r
+rr_go	lda #$FF
 	sta MTMP
 	bne rr_n		; (always)
 	.endif
 rr_r	cpy #RS_NONE		; no RAM here now: what it was stays, NONE, or the OK of a bank above the one where this test's
-	bne rr_g		; RAM ends (the sizing stops at the first gap), as the menu and the dead test's page have it
+	bne rr_n		; RAM ends (the sizing stops at the first gap), as the menu and the dead test's page have it
 	ldy DTRES,x
-	bcs rr_n		; (always)
-rr_g
-	.ifdef ROM
-	sta DTMASK-1,x		; (NONE by the dead test, which can't tell half a bank from a dead board, and good here: marked by
-	.endif			; what it was, so the test run again keeps it OK; a mask is read only of a BAD row, rr_k's own)
 	jmp rr_n
 rr_o	lda DTMASK-1,x		; BAD already: its bits stay
 	ldy MTMP
@@ -127,6 +134,7 @@ rr_s	tya
 	ldx #BD_B4
 rr_d	jmp bline
 rr_pg	.byte 0,$40,$80
+rr_8k	.byte $21,$61,0		; by bank: the RAM ends under it: half the bank (BANK 3's isn't said)
 	.ifdef ROM
 rr_end	.byte 0,0,$40,$80,$A0	; by row, from ZERO PAGE: where its bank ends (BANK 3's under the cartridge)
 	.endif

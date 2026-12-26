@@ -580,7 +580,9 @@ Lines that are not faults:
 
 - **`NONE`** is something this machine doesn't have: banks 2 and 3 on a 16K
   machine, bank 3 on a 32K one, the self-test in an OS that has none.
-- **`OK   8K`** is bank 1 on an 8K machine.
+- **`OK   8K`** is half a bank, the last RAM in the machine: bank 1 on an 8K
+  machine, bank 2 on a 24K 400/800. If yours should have more, the next 8K
+  board isn't answering: reseat it.
 - **`CAN'T TEST: PIA BAD`** (or `ANTIC BAD`) means the test needs a chip
   that is bad. The chip has its own red line. Fix it, and this line gets a
   result.
@@ -1323,6 +1325,7 @@ BANK 4     OK   64K
 ```
 
 - A good line is green, a bad one red; a line not tested has no colour.
+- `OK   8K`: half a bank, bank 1's on an 8K machine, bank 2's on a 24K one.
 - `NONE`: no RAM there (a 400/800's `BANK 4`, always). `BANK 4` is an
   XL/XE's RAM under the OS (`64K`) and a 130XE's extra banks (`128K`).
 - `CAN'T TEST`: on an XL/XE the RAM under the OS is switched in through

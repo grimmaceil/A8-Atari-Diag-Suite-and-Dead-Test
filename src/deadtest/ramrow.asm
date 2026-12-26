@@ -17,8 +17,9 @@
 ; bank that has the row's line, A RA_LINE and Y the line's index (row.asm).
 ;   S   the bad bits so far
 ;   Y   the row while the pages are written; the byte while they are read
-;   V   set: nothing answers at $2000-$3FFF (BANK 1 leaves it out: an 8K machine?); in
-;       bank 2's and 3's judges, bank 3
+;   V   set: nothing answers in the upper half, $2000-$3FFF or $6000-$7FFF (BANK 1, 2 leave
+;       it out: an 8K, a 24K machine?); in bank 2's and 3's judges, bank 3
+;   C   in bank 2's and 3's judges, clear: bank 2's lower half is good RAM, the upper empty
 ;   A, X free: the value; the byte, and S on its way through A
 	icl '../common/hw.asm'
 	icl '../../build/ridbanks.asm'
@@ -114,14 +115,14 @@ re_1	RLOOK
 	nop
 	dex
 	bne *-2
-	.if [:2-:1]=$40 .and :4=RQ_B1
-	READ 0,$20,:3
+	.if [:2-:1]=$40
+	READ :1,[:1+$20],:3
 	bvc *+10
 	ldx #11*$20/5		; (left out: as long as reading it)
 	dex
 	bne *-1
 	jmp re_2
-	READ $20,$40,:3
+	READ [:1+$20],:2,:3
 re_2
 	.else
 	READ :1,:2,:3
@@ -137,7 +138,7 @@ re_2
 ; went wrong. The page is read against pass 1's bytes, 256 of them, each bit 128 times 0
 ; and 128 times 1: a bus with nothing on it, steady or with any bits noisy, gets every
 ; bit wrong; RAM with an unsteady or a dead bit has seven right. Never a page in a
-; store. Uses A, X, Y and S; Z clear when it goes on.
+; store. Uses A, X, Y and S (C and V kept); Z clear when it goes on.
 .macro EMPTY
 	ldx #0
 	txs
@@ -220,7 +221,17 @@ c0_b1u	tsx
 	bit rr_v
 c0_b1l	READS 0,$20,0,RQ_B1,rr_2,LK+11*$20+7
 c1_b1	READS 0,$40,$FF,RQ_B1,n1_b1,PACE
-c0_b2	READS $40,$80,0,RQ_B2,rr_2,PACE
+	.if FIND
+c0_b2	READS $40,$80,0,RQ_B2,rr_2,PACE	; (half a bank 2 is no store)
+	.else
+c0_b2	READS $60,$80,0,RQ_B2,c0_b2u,PACE	; BANK 2 the same way
+c0_b2u	tsx
+	inx
+	bne c0_b2l
+	txs			; (X 0)
+	bit rr_v
+c0_b2l	READS $40,$60,0,RQ_B2,rr_2,LK+11*$20+7
+	.endif
 c1_b2	READS $40,$80,$FF,RQ_B2,n1_b2,PACE
 c0_b3	READS $80,$A0,0,RQ_B3,rr_2,PACE
 c1_b3	READS $80,$A0,$FF,RQ_B3,n1_b3,PACE
@@ -289,27 +300,36 @@ rr_s	dta PAGEBK,0,0,0,PAGEBK+1,0,0,0,PAGEBK+2,0,0,0,ROWB
 	.if FIND=0
 ; BANK 2 on an XL/XE: a bad PIA may have put the self-test's ROM or a 130XE's bank there:
 ; asked now, as nothing remembers it.
-n1_b2	tsx
+n1_b2	bvs *+5			; (half of it, good or not, isn't OK)
+	tsx
 	beq rj_m
 	MACH
 	bne rj_2
 	jmp rj_p
 ; All bits bad: not fitted, no fault, when nothing answers there nor above it and bank 1
-; is there (a 16K or 32K machine). Else NO RAM.
+; is there (a 16K or 32K machine). Else NO RAM. The upper half alone empty: the lower one's
+; bad bits, or good, by the same rule OK 8K (a 24K 400/800, or a 32K one with an 8K board dead:
+; nothing tells them apart); no XL/XE had 24K: NO RAM there (rj_x).
 rj_2	tsx
+	cpx #1			; (C clear: good)
+	bcc rj_e
 	inx
 	bne rj_m
+rj_e	clv
 	EMPTY $7F,rj_3
 	bne rj_h		; (always)
 n1_b3	tsx
 	inx
 	bne rj_m
 	bit rr_v
+	sec
 rj_3	EMPTY $9F,rj_4
 	bne rj_h		; (always)
 rj_m	jmp n1_zp
 rj_4	EMPTY $0F,rj_h
 	lda #RX_B2_NONE
+	bcs rj_y
+	lda #RX_B2_8K
 	bne rj_y		; (always)
 rj_h	lda #$FF
 rj_y	ldy #RQ_B2
@@ -319,7 +339,12 @@ rj_y	ldy #RQ_B2
 	bne *+5
 	jmp rr_f
 	jmp rr_x
-rj_p	P_PIAF rj_2,rj_c,rj_c
+rj_p	P_PIAF rj_x,rj_c,rj_c
+rj_x	tsx
+	bne *+6
+	clv			; (V is bank 3's in rj_y)
+	jmp rj_h
+	jmp rj_2
 rj_c	lda #RX_B2_CANT
 	jmp rr_x
 	.if RX_B2_NONE<>RX_B3_NONE

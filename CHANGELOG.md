@@ -32,8 +32,10 @@ name, and every screen shows it at the right of the title bar.
       next one follows.
     - **The RAM:** every bad bit is named, not only the lowest. Banks 2 and 3
       are tested with the PIA bad too. A 16K or 32K machine's missing banks
-      are `NONE`, an 8K machine's bank 1 is `OK   8K`. A bank that passes once
-      and fails once is `UNSTABLE`.
+      are `NONE`; half a bank is `OK   8K`, an 8K machine's bank 1 and a 24K
+      400/800's bank 2. (Up to v0.16.32 a 24K machine's bank 2 was `NONE`, and
+      a bad chip in it passed the dead test.) A bank that passes once and
+      fails once is `UNSTABLE`.
     - **The OS:** each chip by its name with RAM and without, or not there,
       unstable, a stuck bit, swapped, of the wrong set, or unknown. On an
       XL/XE a fault in one half says which, as a 1200XL has a chip for each.

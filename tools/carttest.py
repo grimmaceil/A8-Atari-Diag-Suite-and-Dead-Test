@@ -893,6 +893,10 @@ CHECKS = {
            ('8k', '8k-01-ram', '0x2000', CART_T, 'ALL RAM PASSED'), ('16k', '16k-01-ram', '0x4000', 40, ' 1|PASS'),
            ('32k', '32k-xl-xe', '0x8000', 40, ' 1|PASS'), ('mem8k', '8k-memtest', '0x2000', 150, 'PASSES 2'),     # (21 by then)
            ('mem16k', '16k-memtest', '0x4000', 65, 'PASSES 3'))},
+    # ... half of BANK 2, by a tape (no dead test before it): a 24K 800's own size; an XL/XE has none that size
+    'size-24k': ('diag-16k-01-ram.cas', BUS800 + ['--seed', '1', '--ram', '0x6000'],
+                 [(40, ' 1|PASS'), (40, ' 6|BANK 2     OK   8K'), (40, ' 7|BANK 3     NONE'), ('ev', 0, 40, 0xD01A, 0x34, 'max', 0)]),
+    'size-24k-xl': ('diag-16k-01-ram.cas', ['--xl', '--ram', '0x6000'], [(40, ' 1|FAULT: BANK 2'), (40, ' 6|BANK 2     BAD: NO RAM')]),
     # ... and RAM with bad bits is RAM: one bit on that bus, and seven of the eight, BAD (BANK 2)
     **{f'size-{k}': ('diag-16k-01-ram.cas', BUS800 + ['--seed', '1', '--ram', '0x8000'] + [x for b in bits for x in ('--stuck', f'2:{b}:{b % 2}')],
                      [(40, ' 1|FAULT: BANK 2'), (40, 'BANK 2     BAD: '), (40, '!NO RAM'), (40, 'BANK 3     NONE')])

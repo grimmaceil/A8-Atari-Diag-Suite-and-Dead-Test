@@ -1104,6 +1104,7 @@ B1 8K                 | OK   8K                       | bank d1 pass
 B1 OK                 | OK                            | bank d1 pass
 B1 NORAM              | BAD: NO RAM                   | bank d1 bad no_ram
 B1 UNSTABLE           | BAD: UNSTABLE                 | bank d1 bad unstable
+B2 8K                 | OK   8K                       | bank d2 pass
 B2 NONE               | NONE                          | bank d2 none
 B2 OK                 | OK                            | bank d2 pass
 B2 NORAM              | BAD: NO RAM                   | bank d2 bad no_ram
