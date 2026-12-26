@@ -207,7 +207,7 @@ ARGX = {'S14': ['--pot', '100']}
 
 # The machines. T_GO: the key in the 8 Mbit's pass hold (carttest.T_GO, its hand-over at
 # 17.35 s); T_HO: a chip out from just after it, before the suite's boot asks (deadtest.T_HO)
-T_GO, T_HO = 17.34, 17.44
+T_GO, T_HO = 7.0, 7.2         # (carttest.T_GO; the walks' --pick is off, so its key is the hand-over)
 NOPICK = ['--pick', 'START:999']                # (no START at sim.py's .car default, 1 s)
 GO8M = NOPICK + ['--kb', f'21:{T_GO}:0.1']
 BUS800 = ['--emptyread', 'noise', '--floatnoise']

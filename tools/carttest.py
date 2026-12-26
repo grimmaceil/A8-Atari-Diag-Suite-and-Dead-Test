@@ -71,7 +71,9 @@ KEYS4 = ['--kb', '21:20:0.2,21:25:0.2,21:30:0.2,21:35:0.2']
 # longer): the pass's hold 7.28-20.04 s on the 48K 400/800, 8.60-21.36 s
 # on XL3; T_GO is inside both, the hand-over at 17.35 s as before, so no
 # suite time moves (test 1's own passes do: T1X, T1XXL).
-T_GO = 17.34
+T_GO = 7.0      # (the one-page dead test: on the good round's page, up from 5.6 to 12.6 s here, 15 s with ANTIC's DMA; a press there
+#                 goes on within a frame. Without --pick the simulator's own START at 1 s, in the tests, goes on as the page is
+#                 judged: 5.56 s on the 400/800, 5.66 s on XL3 and XE3, measured, and this key comes too late to matter)
 GO8M_KEY = f'21:{T_GO}:0.1'
 GO8M = ['--kb', GO8M_KEY]
 BASIC = sysrom('4BEC4DE2')      # BASIC rev A
@@ -99,7 +101,7 @@ XEGS32K = 70                    # s: rom-xegs' and rom-xegs-bad's look (the line
 NOISE16K = 38                   # s: rom-600xl-noise's (from 29.0 s; 35.9 s before Task 5b)
 SLOT32K = 54                    # s: rom-rev4-slot's (from 44.8 s; 51.7 s before Task 5b)
 XEGS16K = 42                    # s: rom-xegs-16k's (from 31.1 s; 39.3 s before Task 5b)
-DIAGCART_T = 40                 # s: diagcart's (its summary is up from 37.4 s, first at
+DIAGCART_T = 28                 # s: diagcart's (its summary is up from 37.4 s, first at
                                 # the 38 s look: this one is the next, and not yet at
                                 # 36 s; the dead test's pass holds 15 s: 29.7 s with its
                                 # 6 s hold, 24.7 s with none)
@@ -1170,12 +1172,12 @@ CHECKS = {
     # 109.433 s (-memback-xl), P_PIAF's $00 in the latch
     # (+ T1XXL, test 1's 16 passes, the flow-first plan's Task 16)
     **{f'pb-safe-suite-again-a1-0-{m}': ('diag-cart-8mbit.car',
-                                         mach + ['--kb', f'{GO8M_KEY},BE:22:1,32:{48 + T1XXL}:0.3',
-                                                 '--con', f'START:{46 + T1XXL}', '--piaa1', '0',
-                                                 '--piaaat', f'{47 + T1XXL}', '--ctllog'],
-                                         [pb_safe(47 + T1XXL, 55 + T1XXL),
-                                          ctl_safe(47 + T1XXL, 55 + T1XXL),
-                                          bank_safe(0, 47 + T1XXL, 6, 55 + T1XXL)])
+                                         mach + ['--kb', f'{GO8M_KEY},BE:22:1,32:{52 + T1XXL}:0.3',       # (test 1's result from 56.0 s: 93 banks; 4 s later each)
+                                                 '--con', f'START:{50 + T1XXL}', '--piaa1', '0',
+                                                 '--piaaat', f'{51 + T1XXL}', '--ctllog'],
+                                         [pb_safe(51 + T1XXL, 59 + T1XXL),
+                                          ctl_safe(51 + T1XXL, 59 + T1XXL),
+                                          bank_safe(0, 51 + T1XXL, 6, 59 + T1XXL)])
        for m, mach in (('xl', XL3), ('xe', XE3))},
     'pb-safe-suite-memback-a1-0-xl': ('diag-cart-8mbit.car',
                                       XL3 + ['--kb', f'{GO8M_KEY},21:{80 + T1XXL}:0.3',   # (SPACE:
@@ -1233,16 +1235,17 @@ CHECKS = {
     # 1 fail, ITEMS 3. (A 400/800 twin would show nothing: its suite makes
     # no PORTB switch, and FX5's PIA BAD names it either way.)
     # t1-xl-30-none: its twin with no fault (a cover): both pages PASS
-    't1-xl-pia-a1h-30': ('diag-cart-8mbit.car', XL3 + ['--piaa1', '1', '--piaaat', '30'] + GO8M,
+    # (the one-page dead test: the hand-over at 5.66 s, not 17.35: the fault from 18.3 s, as far into the RAM test as it was)
+    't1-xl-pia-a1h-30': ('diag-cart-8mbit.car', XL3 + ['--piaa1', '1', '--piaaat', '18.3'] + GO8M,
                          [(120, 'OS         OK   REV 3\n'), (120, 'SELF-TEST  OK\n'),
                           (120, "BASIC      CAN'T TEST\n"), (120, ' 1|NOT ALL TESTED\n'),
                           (120, '!BANK 4     NONE'), (120, "BANK 4     CAN'T TEST"),
                           (60, ' 1|NOT ALL TESTED'), (120, '! 1|PASS'),
-                          (60, '!PIA BAD'), (33, 40, 'COLBK $1C'),
-                          ('ev', 32, 120, 0xD01A, 0x34, 'max', 0),
-                          ('ev', 32, 120, 0xD01A, 0xC8, 'max', 0),
+                          (60, '!PIA BAD'), (21, 29, 'COLBK $1C'),
+                          ('ev', 20.5, 120, 0xD01A, 0x34, 'max', 0),
+                          ('ev', 20.5, 120, 0xD01A, 0xC8, 'max', 0),
                           ('ev', 60, 120, 0xD01A, 0x1C, 'min', 1),
-                          ('ev', 32, 120, 0xD200, 81, 'max', 0)]),
+                          ('ev', 20.5, 120, 0xD200, 81, 'max', 0)]),
     't1-xl-30-none': ('diag-cart-8mbit.car', XL3 + GO8M,
                       [(120, ' 1|PASS\n'), (120, 'BANK 4     OK   64K')]),
     # t1-32k-xl-pia-a1h-8: its twin on the 32K tape (the whole-D3 review's
@@ -1320,53 +1323,21 @@ CHECKS = {
     'found-16k-pia-a0': ('diag-16k-01-ram.cas', ['--piaa0', '0'],
                          [(40, ' 1|PASS'), (40, '!BAD CHIPS'), (40, '!PIA BAD'),
                           ('ev', 12, 40, 0xD01A, 0x34, 'max', 0), ('ev', 5, 40, 0xD200, 81, 'min', 1)]),
-    # Task RM (Mike, 2026-12-23): the cartridge's RAM test reports the RAM alone, and the chips its
-    # probes find bad after it (chipchk) are named on their own lines of the menu. The summary with the RAM good
-    # is a good machine's (PASS, green, the charge). On the 48K 400/800, ho-*'s faults and
-    # times: the summary's green from 32.6 s (35.2 s with the key at 20 s), START at 38 s on to test 1,
-    # START at 66.4 s the menu. rm-pia: A1 at 0 from 30 s; rm-gtia: GTIA's collisions dead;
-    # rm-two: both; rm-pokey: POKEY out just before chipchk; rm-good: no fault. (What the end plays for
-    # them: deadtest.py's op-suite-menu-*)
-    **{f'rm-{c}': ('diag-cart-8mbit.car', a,
-                   [(at, 38, ' 1|PASS'), (at, 38, '!FAULT'),
-                    ('ev', at, 38, 0xD01A, 0x34, 'max', 0),
-                    ('ev', at, 38, 0xD01A, 0xC8, 'min', 1),
-                    (69, ' 0|MENU '), (69, f' 1|{verdict}\n'), (69, 'BANK 1     OK\n'), (69, 'BANK 2     OK\n')]
-                   + [(69, f'{x:<11}BAD: ') for x in part.split()] + [(68, 69, '!BAD: ')] * (not part)
-                   + [('ev', at, at + 1.5, 0xD200, 81, 'min', 1)] * (c != 'pokey'))
-       for c, part, verdict, at, a in (
-           ('good', '', 'NOT ALL TESTED', 32.5, ['--kb', GO8M_KEY, '--con', 'START:38,START:66.4']),
-           ('pia', 'PIA', 'FAULT: PIA', 32.5,
-            ['--piaa1', '0', '--piaaat', '30', '--kb', GO8M_KEY, '--con', 'START:38,START:66.4']),
-           ('gtia', 'GTIA', 'FAULT: GTIA', 35.1, ['--gtiadead', '--kb', '21:20:0.2', '--con', 'START:38,START:66.4']),
-           ('two', 'GTIA PIA', 'MANY FAULTS: CHECK THE POWER SUPPLY', 35.1,
-            ['--gtiadead', '--piaa1', '0', '--piaaat', '30', '--kb', '21:20:0.2', '--con', 'START:38,START:66.4']),
-           ('pokey', 'POKEY', 'FAULT: POKEY', 32.5, GO8M + ['--nopokeyat', '32.39', '--con', 'START:38,START:66.4']))},
-    # ... and with the RAM bad too (ho-ramgtia's: bank 2's D4 stuck from 19 s,
-    # GTIA dead; the summary's red 39.94 s): the summary the RAM's failures
-    # alone (FAULT: BANK 2, bank 2 D4's code alone), START at
-    # 66 s test 1, 73 s the menu: both lines red
-    'rm-ram': ('diag-cart-8mbit.car',
-               ['--gtiadead', '--stuck', '4000-8000:5:0', '--stuckat', '19',
-                '--kb', '21:20:0.2', '--con', 'START:66,START:73'],
-               [(66, ' 1|FAULT: BANK 2'), (35, 66, '!GTIA'),
-                notes(39.9, round(41.9 + notes_span(RMRAM), 2), RMRAM, quiet=True),
-                (76, 'BANK 2     BAD: BIT 4\n'), (76, 'GTIA       BAD: '), (76, ' 1|MANY FAULTS: CHECK THE POWER SUPPLY\n'),
-                ('ev', 39.9, 76, 0xD200, 81, 'max', 0)]),
+    # (Task RM's rm-good, -pia, -gtia, -two, -pokey and -ram walked the old dead test by the second. What they asked is asked from
+    # the suite's start now: the RAM test's page with a chip bad, op-suite-ram-pia-*; the chips its probes find after it,
+    # op-suite-dtres-cart-*; their lines and the verdict on the menu, op-suite-menu-*, and from the dead test on, op-join-*.)
     # ... and with no summary (the review's I1): every way to the menu probes
     # the chips (stage2.asm's no_os). GTIA dead, the chip that needs a text
     # screen: S in stage 1's march at 26 s (rm-skip) and, on XL3, in stage 2's
     # under-the-OS test (rm-skip-xl), test 1 next, START the menu; the RAM test again from the menu (0) and S in it
     # (rm-skip-again); the long memory test (9), stopped after its first
     # pass, and back (rm-skip-long). rm-skip-good: no fault
+    # (rm-skip, -xl and -good are deadtest.py's now: they start in the suite and press by what the screen says)
     **{f'rm-skip{c}': ('diag-cart-8mbit.car', m + ['--kb', kb, '--con', con],
                        [(t, ' 0|MENU ')] + ([(t, 'GTIA       BAD: '), (t, ' 1|FAULT: GTIA\n')] if c != '-good' else
                                             [(t, ' 1|NOT ALL TESTED\n'), (t - 1, t, '!BAD: ')]))
        for c, m, kb, con, t in (
-           ('', ['--gtiadead'], '21:20:0.2,3E:26:0.2', 'START:57', 62),
-           ('-xl', XL3 + ['--gtiadead'], '21:20:0.2,3E:36:0.2', 'START:77', 82),
-           ('-again', ['--gtiadead'], '21:20:0.2,32:70:0.2,3E:74:0.2', 'START:38,START:66.4', 80),
-           ('-good', [], GO8M_KEY + ',3E:24:0.2', 'START:57', 62))},
+           ('-again', ['--gtiadead'], '21:20:0.2,32:70:0.2,3E:74:0.2', 'START:38,START:66.4', 80),)},
     **{f'rm-skip-long{c}': ('diag-cart-8mbit.car',
                             m + ['--kb', key + ',30:70:0.2,21:90:0.2,21:112:0.2', '--con', 'START:38,START:66.4'],
                             [(90, 112, 'END AFTER PASS'), (106, 112, '#summary##'), (119.5, ' 0|MENU '), (119.5, want)])
@@ -1510,8 +1481,8 @@ CHECKS = {
                            [(t + 2, f' 1|FAULT: {name}\n'),
                             notes(t, round(t + 1 + sig_span(30, 'suite', i=3), 2),
                                   sig_notes(30, 'suite', i=3), quiet=True)])
-       for x, m, poke, k, st, t, name in (('', [], 'E123=00', 10, 30, 47.63, 'OS $E000'),
-                                    ('-xl', XL3, 'C123=00', 12, 36, 57.09, 'OS'))},
+       for x, m, poke, k, st, t, name in (('', [], 'E123=00', 10, 30, 57.77, 'OS $E000'),      # (the one-page dead test and test 1's
+                                    ('-xl', XL3, 'C123=00', 12, 36, 66.57, 'OS'))},                # 93 banks: the doom from 58.27 s, 67.07 s, measured)
     # (Task 9b: the doom from 48.13 s and 57.59 s, measured, 0.5 s after t as before: test 1's
     # self-check reads 50 banks now, not 91: RL's 35, -13 s, then the three-ways plan's Task 5,
     # its row sets, +3.4 s; the 16 passes' T1X, T1XXL in that)
