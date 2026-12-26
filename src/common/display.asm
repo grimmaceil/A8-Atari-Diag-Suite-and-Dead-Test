@@ -260,15 +260,7 @@ qs_ok	dex
 	rts
 qspats	.byte $55, $AA, $00, $FF
 
-; popcnt: X = number of set bits in A (ramtest.asm has it otherwise).
-popcnt	ldx #0
-pc_lp	cmp #0
-	beq pc_x
-	lsr
-	bcc pc_lp
-	inx
-	bcs pc_lp
-pc_x	rts
+	icl '../common/ramat.asm'	; (ramtest.asm has it otherwise)
 
 ; pagebank: A = page -> A = bank 1-4 (ramtest.asm has it otherwise).
 pagebank rol

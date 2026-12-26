@@ -1025,8 +1025,12 @@ stops the build if a file doesn't come back the same.
    tone, 1.4 s apart (`gs`: G6, ruling R83; `V16CODES` v0.16's 1.0 s):
    the RAM it loaded into is suspect.
 3. **The low RAM test**, $0000-$07FF, non-destructive.
-4. **The RAM size** (one probe per 4K; a block with a few dead bits still
-   counts as RAM, an empty bus doesn't), the machine (`MACH`, the OS ROM's
+4. **The RAM size** (`ramat.asm`, one look per 4K at 16 bytes, $A5 and
+   $5A in each: no RAM is all eight bits read wrong somewhere in them,
+   the dead test's rule for a bank; RAM with up to seven dead bits
+   counts, and is tested and BAD; an empty bus, steady or noise, doesn't.
+   The RAM under an XL/XE's OS and under the cartridge by the same
+   routine. Checks: `size-*`, `op-suite-ram-*-noise`, `ram8-noise`), the machine (`MACH`, the OS ROM's
    bytes) and the PIA (`piachk`), both before it: see [The machine, the
    PIA and the chips' results](#the-machine-the-pia-and-the-chips-results),
    the RAM under an XL/XE's OS
@@ -3662,7 +3666,7 @@ These came from the author's direction over the sessions:
 
 | Path | What |
 |---|---|
-| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `part1.asm` (an 8K tape's start part), `low.asm` (its block for low RAM: the next part's loader and the start test) and `lscreen.asm` (the screen's shadows before that loader), `dsum.asm` (a later part's or a disk piece's own sum), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also at a tape's or a disk's boot: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `inset.asm` and `insamp.asm` (a tape's or disk's start test of its inputs, and the sample of the held ones it shares with the cartridge's `inboot`: `INSTAT`, `INOK`), `p2entry.asm` (a later part's entry: the block in low RAM there and its own sum, else the bad load's code), `vars.asm`, `defs.asm`, `hw.asm`, `lib.asm` |
+| `src/common/` | shared: `boot.asm` (alive, checksum, low RAM, size probe), `part1.asm` (an 8K tape's start part), `low.asm` (its block for low RAM: the next part's loader and the start test) and `lscreen.asm` (the screen's shadows before that loader), `ramat.asm` (is there RAM at a page: the one rule), `dsum.asm` (a later part's or a disk piece's own sum), `display.asm` (screen prerequisites), `report.asm` (the reporter and keys), `screen.asm`, `ramtest.asm`, `pagetest.asm` (a program's own RAM, page by page), `xlram.asm` (RAM under the OS, 130XE banks; `osoff`, the OS out with port B checked as a live port: D3's FX9), `chipchk.asm` and `piachk.asm` (the cartridge's chip probes after its RAM test, in the chips' bank, test 2's since BB1: D3's FX5; `piachk` also at a tape's or a disk's boot: FX9; the cartridge's boot runs `P_PIAF` itself: the flow-first plan's Task 7), `inset.asm` and `insamp.asm` (a tape's or disk's start test of its inputs, and the sample of the held ones it shares with the cartridge's `inboot`: `INSTAT`, `INOK`), `p2entry.asm` (a later part's entry: the block in low RAM there and its own sum, else the bad load's code), `vars.asm`, `defs.asm`, `hw.asm`, `lib.asm` |
 | `src/tape1/` | the RAM test: stage 1 and stage 2 |
 | `src/tape2/` | the memory test (`diag-8k-memtest`, `diag-16k-memtest`, the cartridge's) |
 | `src/system/` | tests 1-7: `main.asm` builds a program from the tests `WANT_*` picks; one file per test (`t_rom`, or `t_rom8` where the board has no room, `t_kb`, `t_con`, `t_joy`, `t_pad`, `t_pok`, `t_gtia` and `t_gtia2`, its video modes page); `common.asm` the flow, the menu and the end of a tape; `tlist.asm` the order; `kbmap.asm` the keyboard map (`tools/gen_kbmap.py`) |

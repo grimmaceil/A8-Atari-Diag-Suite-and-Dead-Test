@@ -283,6 +283,9 @@ CHECKS = {
              [(150, '|OWN RAM $0800-$1BFF'), (150, 'ALL RAM PASSED'),
               (150, '|SPACE/START/]=GO ON OR WAIT 3 CODES'),
               (400, ' 2 KEYBOARD         PASS')]),
+    # ... on a real 800's empty bus, noise that one byte's look takes for RAM (carttest.py's size-*)
+    'ram8-noise': (real_disk, ['--emptyread', 'noise', '--floatnoise', '--seed', '1', '--ram', '0x2000', '--auto'],
+                   [(150, 'ALL RAM PASSED')]),
     # a stuck bit in RAM8's own RAM (the results page: a byte RAM8 doesn't
     # use; one in its code fails the image sum first, as on tape): its line
     # fails, D2, and the code is bank 1

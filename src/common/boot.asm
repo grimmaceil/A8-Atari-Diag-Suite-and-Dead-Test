@@ -427,45 +427,17 @@ ma_pia
 ma_nb
 	.endif
 
-; RAM size. One probe per 4K block from $2000 (the stage itself loaded below
-; $2000, and every machine has 8K). A block counts as RAM if $A5 and $5A
-; come back with 4 or fewer wrong bits in total. A floating bus reads back
-; the same byte for both, so it is wrong in exactly 8 bits; this way a block
-; with a few dead bits is still found and tested, not taken for missing.
+; RAM size. One look per 4K block from $2000 (the stage itself loaded below
+; $2000, and every machine has 8K), up to the first with no RAM (ramat.asm:
+; the rule, the dead test's; a block with bad bits is still counted, and tested).
 	lda #$20
-	sta RAMTOP
-	lda #0
-	sta PTR
-	tay
-pr_lp	lda RAMTOP
+pr_lp	sta RAMTOP
 	cmp #$C0		; $C000 up is ROM or I/O on every model
 	beq pr_done
-	sta PTR+1
-	lda (PTR),y
-	sta MTMP
-	lda #$A5
-	sta (PTR),y
-	lda (PTR),y
-	eor #$A5
-	jsr popcnt
-	stx CNT
-	lda #$5A
-	sta (PTR),y
-	lda (PTR),y
-	eor #$5A
-	jsr popcnt
-	txa
-	clc
-	adc CNT
-	tax
-	lda MTMP
-	sta (PTR),y
-	cpx #5
+	jsr ramat
 	bcs pr_done
 	lda RAMTOP
-	clc
-	adc #$10
-	sta RAMTOP
+	adc #$10		; (C clear)
 	bne pr_lp
 pr_done
 

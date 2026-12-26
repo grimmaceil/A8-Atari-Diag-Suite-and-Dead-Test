@@ -408,6 +408,8 @@ sf_x
 	sta FMASK
 	rts
 
+	icl '../common/ramat.asm'
+
 ; popcnt: X = number of set bits in A.
 popcnt	ldx #0
 pc_lp	cmp #0

@@ -3267,7 +3267,15 @@ CHECKS.update({
            ('b2-half', [], ['--ram', '0x6000'], 30, {'B2': 'NORAM', 'B4': 'NONE'}, {}),
            ('b3-half', [], ['--ram', '0x9000'], 30, {'B3': 'NORAM', 'B4': 'NONE'}, {}),
            # (the dead test's NONE handed over: a machine that never had them)
-           ('16k', [], ['--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}))},
+           ('16k', [], ['--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20, {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}),
+           # ... on the noise of an empty bus whose first byte reads back near enough as written (seed 1: carttest.py's
+           # size-*): a good machine, its size right
+           *((f'{k}-noise', [], BUS800 + ['--seed', '1', '--ram', top, '--dtres', '000000' + dt + '00' * 8 + 'FFFF'], 20 + 10 * (k == '32k'), r | {'B4': 'NONE'}, {})
+             for k, top, dt, r in (('8k', '0x2000', '011B1B', {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}),
+                                   ('16k', '0x4000', '001B1B', {'B2': 'NONE', 'B3': 'NONE'}), ('32k', '0x8000', '00001B', {'B3': 'NONE'}))),
+           # seven bits of BANK 2 stuck, one good: still RAM, and BAD by its bits, not NO RAM (the dead test's rule)
+           ('b2-7bits', [], [x for b in range(1, 8) for x in ('--stuck', f'2:{b}:{b % 2}')], 50, {'B2': 127, 'B4': 'NONE'},
+            {16: 'FIRST $4000  WROTE $00  READ $55', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}))},
     # what the dead test found stays, and what this test finds is added (DTRES by hand: bank 2 D4, bank 3 good)
     **{f'op-suite-ramkept-{k}': ('diag-cart-8mbit.car', ['--bss', '0x0340', '--peek', '0-1D'] + SUITE[:2] + ['--dtres', dt] + opt,
                                  [('fn', 30, functools.partial(op_suite_ramkept, dt, want)), (30, f' 1|{v}')])

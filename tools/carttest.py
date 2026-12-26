@@ -879,6 +879,19 @@ CHECKS = {
     **{f'part-alone-{n}': (f'diag-8k-{n}.cas', [], [('out', 'code: L1 E | L1 E', 20)])
        for n in ('01-ram-part2', '01-ram-part3', '02-rom-part2', '03-input-part2', '04-ports-part2',
                  '06-video-part2', 'memtest-part2')},
+    # the RAM's size (boot.asm; ramat.asm's rule) on a real 800's empty bus, noise. Seed 1: the first empty
+    # block's three bytes (what is there, $A5's, $5A's) have 4 of the 16 bits wrong or fewer: one byte's look
+    # took it for RAM, and a good machine got a fault. The seed computed from the noise (random.Random(11 + 7919 N));
+    # 9 for the 8K RAM tape: its program sizes the RAM again after its start part, by the second three bytes
+    **{f'size-{k}': (f'diag-{f}.cas', BUS800 + ['--seed', '9' if k == '8k' else '1', '--ram', top], [(t, w), (t, '!FAULT'), (t, '!fail'), ('ev', 0, t, 0xD01A, 0x34, 'max', 0)])
+       for k, f, top, t, w in (
+           ('8k', '8k-01-ram', '0x2000', CART_T, 'ALL RAM PASSED'), ('16k', '16k-01-ram', '0x4000', 40, ' 1|PASS'),
+           ('32k', '32k-xl-xe', '0x8000', 40, ' 1|PASS'), ('mem8k', '8k-memtest', '0x2000', 150, 'PASSES 1'),
+           ('mem16k', '16k-memtest', '0x4000', 28, 'PASSES 1'))},      # (28: its first pass; the second calls a good 16K machine bad, B9)
+    # ... and RAM with bad bits is RAM: one bit on that bus, and seven of the eight, BAD (BANK 2)
+    **{f'size-{k}': ('diag-16k-01-ram.cas', BUS800 + ['--seed', '1', '--ram', '0x8000'] + [x for b in bits for x in ('--stuck', f'2:{b}:{b % 2}')],
+                     [(40, ' 1|FAULT: BANK 2'), (40, 'BANK 2     BAD: '), (40, '!NO RAM'), (40, 'BANK 3     NONE')])
+       for k, bits in (('1bit', (5,)), ('7bits', range(1, 8)))},
     # a fault wins: FAULT: BANK 2, red, and no white ending (only the
     # warning's nine clicks)
     'ram16k-fault': ('diag-16k-01-ram.cas', ['--basic', '@BASIC', '--stuck', '2:5:0'],

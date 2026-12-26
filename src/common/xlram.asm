@@ -174,35 +174,6 @@ of_no	lda #3
 	sec
 of_x	rts
 
-; ramat: C clear if page A holds RAM, by the same rule as stage 1's size
-; probe: $A5 and $5A come back with 4 or fewer wrong bits in total (a ROM or
-; an empty bus gets 8). Restores the byte.
-ramat	sta PTR+1
-	lda #0
-	sta PTR
-	tay
-	lda (PTR),y
-	sta MTMP
-	lda #$A5
-	sta (PTR),y
-	lda (PTR),y
-	eor #$A5
-	jsr popcnt
-	stx CNT
-	lda #$5A
-	sta (PTR),y
-	lda (PTR),y
-	eor #$5A
-	jsr popcnt
-	txa
-	clc
-	adc CNT
-	tax
-	lda MTMP
-	sta (PTR),y
-	cpx #5
-	rts
-
 ; ---------------------------------------------------------------------------
 ; xebanks: 130XE extended RAM. With PORTB bit 4 = 0 the CPU sees extended
 ; bank (bits 2-3) at $4000-$7FFF instead of main RAM. Bit 5 (ANTIC access)

@@ -37,6 +37,8 @@ ucrun	lda RAMTOP
 	ldx #0
 uc_cp	lda ucsrc,x
 	sta UCAT,x
+	lda ramat,x		; (the look, behind it: shorter, what follows it is copied too, to under $0800)
+	sta UCAT+uc_len,x
 	inx
 	cpx #uc_len
 	bne uc_cp
@@ -76,28 +78,14 @@ uc_x	rts
 ; only the look, 1: the test too. Returns X = 1 if there is RAM (UCERR =
 ; its bad bits), 0 if not.
 ucsrc	sta CARTOFF		; the cartridge off
+	stx UCPAT
+	lda #$A0
+	jsr UCAT+uc_len		; ramat: RAM at all?
+	bcc *+5
+	jmp UCAT+uc_none-ucsrc
 	ldy #0
 	sty UCERR
-	sty PTR
-	lda #$A0
-	sta PTR+1
-	ldy #16
-	lda #$A5		; RAM at all? $A5 and $5A in 16 of its bytes: an empty bus, steady or noise (a 40K
-uc_l	sta UCPAT		; 800's), gets every bit wrong somewhere in them; RAM, even with bad bits, doesn't
-	sta (PTR),y
-	eor (PTR),y
-	ora UCERR
-	sta UCERR
-	lda UCPAT
-	eor #$FF
-	bpl uc_l		; ($5A)
-	dey
-	bne uc_l
-	inc UCERR
-	bne uc_ram
-	jmp UCAT+uc_none-ucsrc
-uc_ram	sty UCERR		; (Y 0 again)
-	txa			; only the look: there is RAM
+	lda UCPAT		; only the look: there is RAM
 	bne uc_go
 	jmp UCAT+uc_yes-ucsrc
 uc_go	tya			; (0: the first pattern)
