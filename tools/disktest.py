@@ -295,7 +295,10 @@ CHECKS = {
     # summary goes back: the start-up again without the RAM test (line 0
     # SKIPPED), the menu
     'mem': (real_disk, ['--xl', '--auto', '--walk', '9', '--kb', '21:150:0.25'],
-            [(140, 'PASSES '), (400, ' 0 RAM              SKIPPED')]),
+            [(140, 'PASSES 2'), (140, '!B9 D'), (400, ' 0 RAM              SKIPPED')]),
+    # ... with 16K, no room for its copy B: the image's sum compared at every pass (carttest.py's mem-600xl), nothing red
+    **{f'mem-16k{x}': (real_disk, m + ['--ram', '0x4000', '--auto', '--walk', '9'],
+                       [(110, 'PASSES 3'), (110, '!B9 D')]) for x, m in (('', []), ('-xl', ['--xl']))},
     # ... ruling FW-2: the long test's own BSS page (the page above its image: disk-mem's
     # BSS label) with a bit stuck from 75 s (after RAM16's RAM test: --stuckat; the screen
     # may be in that RAM, so the walk is by keys at their times, not --auto's reading:

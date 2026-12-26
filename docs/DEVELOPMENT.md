@@ -1092,7 +1092,9 @@ stack). What a missing clock means is the caller's:
   (test 7 is Mike's to try): its bands on a good machine are on his D3
   list.
 - `src/tape2`: the refresh check's frames (`rwait`; the count `RWCNT` is
-  `CLKVC`'s byte, set again after) and the sweep's (`swframe`), counted
+  `CLKVC`'s byte, set again after; its masks out of its code again at the
+  end, as the image must sum as it did in pass 1: `mem-600xl*`) and the
+  sweep's (`swframe`), counted
   as `vsync`; the sweep's wait for the blank (`sw_vb`), a two-byte count
   round the bare poll (the match a few cycles later at most: still in the
   blank). The ROM map's `dmaon`: counted as `vsync` (VCOUNT stuck from 4

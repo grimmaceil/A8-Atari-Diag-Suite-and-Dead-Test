@@ -783,6 +783,9 @@ rw_n	dex
 	bne rw_f
 	dey
 	bne rw_s
+	dey			; ($FF) the masks out of the code again: the image as
+	sty rw_cm+1		; it loaded, so its sum stays pass 1's (owntest, B9:
+	sty rw_sm+1		; every pass, where there is no room for copy B)
 	lda SCRON		; the screen back ($22; 0 if it was off)
 	sta DMACTL
 	lda VCOUNT		; (the frames counted here: the clock's look from now)

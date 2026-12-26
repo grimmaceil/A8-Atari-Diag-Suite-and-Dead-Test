@@ -827,9 +827,13 @@ CHECKS = {
                           '%04X-%04X:1:1' % (cmembss0(), cmembss0() + 0x100), '--stuckat', '55'],
                          [('ev', 84, 100, 0xD01A, 0x34, 'min', 1), ('ev', 84, 100, 0xD200, 144, 'min', 1),
                           ('ev', 84, 100, 0xD201, 0xA8, 'min', 3), (100, '!PASSES 1')]),
-    # the long test on a 16K 600XL (no RAM under the OS): it runs (item 3)
-    'mem-600xl': ('diag-16k-memtest.cas', ['--xl', '--ram', '0x4000'],
-                  [(60, 'PASSES 1'), (60, '!B4 ')]),
+    # the long test on a 16K 600XL (no RAM under the OS): it runs (item 3), and pass after pass with nothing red. With
+    # 16K there is no room for copy B, so every pass sums the image and compares it with pass 1's sum (B9): red
+    # from pass 2 while rwait left its masks in it. The tape, its disk and the cartridge's; a 16K 800: size-mem16k; the
+    # boot disk's: disktest.py's mem-16k*
+    **{f'mem-600xl{x}': (f, ['--xl', '--ram', '0x4000'] + a, [(t, 'PASSES 3'), *((t, f'!B{b} D') for b in (4, 9)), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
+       for x, f, a, t0, t in (('', 'diag-16k-memtest.cas', [], 0, 65), ('-disk', 'diag-16k-memtest.atr', [], 0, 65),
+                              ('-cart', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 115))},
 
     # the RAM test with a cartridge over RAM (a 48K 800, BASIC in): the
     # warning (nine white clicks) before the test, bank 3 CART IN WAY, the
@@ -886,8 +890,8 @@ CHECKS = {
     **{f'size-{k}': (f'diag-{f}.cas', BUS800 + ['--seed', '9' if k == '8k' else '1', '--ram', top], [(t, w), (t, '!FAULT'), (t, '!fail'), ('ev', 0, t, 0xD01A, 0x34, 'max', 0)])
        for k, f, top, t, w in (
            ('8k', '8k-01-ram', '0x2000', CART_T, 'ALL RAM PASSED'), ('16k', '16k-01-ram', '0x4000', 40, ' 1|PASS'),
-           ('32k', '32k-xl-xe', '0x8000', 40, ' 1|PASS'), ('mem8k', '8k-memtest', '0x2000', 150, 'PASSES 1'),
-           ('mem16k', '16k-memtest', '0x4000', 28, 'PASSES 1'))},      # (28: its first pass; the second calls a good 16K machine bad, B9)
+           ('32k', '32k-xl-xe', '0x8000', 40, ' 1|PASS'), ('mem8k', '8k-memtest', '0x2000', 150, 'PASSES 2'),     # (21 by then)
+           ('mem16k', '16k-memtest', '0x4000', 65, 'PASSES 3'))},
     # ... and RAM with bad bits is RAM: one bit on that bus, and seven of the eight, BAD (BANK 2)
     **{f'size-{k}': ('diag-16k-01-ram.cas', BUS800 + ['--seed', '1', '--ram', '0x8000'] + [x for b in bits for x in ('--stuck', f'2:{b}:{b % 2}')],
                      [(40, ' 1|FAULT: BANK 2'), (40, 'BANK 2     BAD: '), (40, '!NO RAM'), (40, 'BANK 3     NONE')])
@@ -999,7 +1003,7 @@ CHECKS = {
                      [(16, 20, ' 1|PASS\n'), (16, 20, 'COLBK $C8'), (20, 24, 'BASIC      NONE'),
                       (62, 66, 'BANK 3     BAD: BIT 4'), (70, 'OS         OK   REV 2\n'),
                       (70, "CRC32 OS        CAN'T TEST\n"), (70, ' 1|NOT ALL TESTED\n'),
-                      (69, 74, '! 1|PASS\n'), (73, 78, ' 1|FAULT: BANK 3\n'),
+                      (69, 72, 'TAPE       OK\n'), (69, 74, '! 1|PASS\n'), (73, 78, ' 1|FAULT: BANK 3\n'),
                       (73, 78, "BASIC      CAN'T TEST")]),
     # $E000 of rev A, $F000 of rev B, the later: each named, as the cartridge's dead test does
     't1-32k-mixed': ('diag-32k-xl-xe.cas', ['--romchip', 'E000=@C1B3BB02', '--con', 'START:26'],
