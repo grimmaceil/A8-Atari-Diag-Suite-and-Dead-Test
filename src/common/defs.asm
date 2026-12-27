@@ -59,15 +59,16 @@ C_GFLASH = C_GREEN+4
 ; image sees the flags (NOTICE), not only the part with the table.
 	icl '../../build/signals.asm'
 
-; ROWCOL: each text row's background, 0-23, then a 0 for what is below them (ANTIC has one colour
-; for all text: COLPF2). scr_on clears it, board.asm writes it. In low RAM, the OS's printer
-; buffer (PRNBUF), which nothing here uses.
-ROWCOL	= $03C4
+; ROWCOL: each text row's background, 0-23 (ANTIC has one colour for all text: COLPF2). Around them 0s:
+; $0380-$03BF, 64 bytes, is all that PAINT can read, whatever VCOUNT says (PAL's 0-155, a stuck one's 0-255),
+; so a CPU stopped outside the rows, or a VCOUNT stuck there, leaves the text's background black.
+; scr_on clears the 64, board.asm writes the 24, nothing else has a byte there: the OS's IOCBs 4 to 7 (no CIO here).
+ROWCOL	= $0384
 ; PAINT: one scan line on, and COLPF2 is that line's row's. Every wait runs it (delay, vsync,
 ; waitrel), so the CPU does what a display list interrupt would, with no NMI to trust. After WSYNC
 ; the CPU goes on at cycle 105 and VCOUNT steps at 111: the read is at 112, the write at 13 of the
 ; new line (its first character at 24), also on a row's first line, which leaves the CPU about
-; 10 cycles more. Uses A; Y = VCOUNT/4, C its bit 1. Above the rows it reads other bytes: blank lines.
+; 10 cycles more. Uses A; Y = VCOUNT/4, C its bit 1. Outside the rows it reads 0.
 ; NOROWS (the long memory test, which has no line of the board): the scan line alone.
 .macro PAINT
 	sta WSYNC

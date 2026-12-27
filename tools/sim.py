@@ -3588,6 +3588,7 @@ def _main():
     # its log in $0500-$06FF.
     sio = set(range(0x300, 0x30C)) | set(range(0x3FD, 0x480)) | {0x22F, 0x230, 0x231,
           0x2C5, 0x2C6, 0x2C8, 0x2F3, 0x2F4, 0x4D, 0x222, 0x223} | set(range(0x500, 0x700))
+    sio |= set(range(0x380, 0x3C0)) | {0x3C4, 0x3C5}    # the board's: ROWCOL and what PAINT reads around it; BSCR, BSENT
     if xex is not None:                  # the loader's RUNAD/INITAD; the mover's COLDST
         sio |= {0x2E0, 0x2E1, 0x2E2, 0x2E3, 0x244}
     if lowblock:                         # an 8K tape in parts: its block in low RAM, the

@@ -16,8 +16,8 @@
 	.if [RC_WORK<>C_WORK] .or [RC_TEXT<>C_TEXTBG]
 	.error "board: rows.txt's WORK and TEXT are not the suite's (hw.asm, defs.asm)"
 	.endif
-BSCR	= ROWCOL+25		; the screen shown (BS_*)
-BSENT	= ROWCOL+26		; its entry in bs_tab
+BSCR	= $03C4			; the screen shown (BS_*); after vars.asm's DLANY, away from what PAINT reads (defs.asm)
+BSENT	= BSCR+1		; its entry in bs_tab
 BSLEN	= 11			; (an entry: its number, five texts)
 BK_WORK	= 2			; the keys' places in it, from the title's
 BK_DONE	= 6

@@ -381,6 +381,7 @@ def board(t):
     [screens], not the dead test's: that is rows.asm's) and ARB, its font's first arrow; it gets
     the equates and only what those screens show.
       BD_<row> its line; BS_<screen> its number, a test's its digit on the menu, the menu's 9;
+      BL_ROW, BL_COL, BL_LEN where the menu's PICK has the long memory test, its 9= on;
       RC_* the colours. The results, RS_* (RS_CANT to RS_BAD-1 the two CAN'T TESTs), are build/results.asm's,
       which vars.asm includes: every image of the suite has them, with the board or without.
       bs_tab  the screens here: BS_*, then the texts' addresses: title, row 22 and 23 while a line
@@ -412,6 +413,8 @@ def board(t):
     def when(who, body):
         return ['\t.if ' + ' .or '.join(f'[.def IN_{k}]' for k in num if k in who)] + body + ['\t.endif']
     out += [f"BD_{r['sym']}\t= {r['line']}" for r in rows] + [f'BS_{k}\t= {n}' for k, n in num.items()]
+    pick, row = t['lines']['PICK'], 22 + t['screens']['MENU']['done'].index('PICK')
+    out += [f'BL_ROW\t= {row}', f"BL_COL\t= {pick.index('9=')}", f"BL_LEN\t= {len(pick) - pick.index('9=')}"]
     out += [f'RC_{k}\t= {v}' for k, v in t['colours'].items()]
     out += ['BDF_800\t= $80', 'BDF_XL\t= $40', 'BDF_KEY\t= $20', 'BDLEN\t= 6', 'bs_tab']
     for k, n in num.items():

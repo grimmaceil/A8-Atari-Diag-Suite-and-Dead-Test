@@ -331,10 +331,10 @@ mhl	sta INV
 	lda MSEL
 	cmp #8
 	bne mh_t
-	lda #23
-	ldx #19
+	lda #BL_ROW		; (mkrows.py, from PICK)
+	ldx #BL_COL
 	jsr at
-	ldy #14
+	ldy #BL_LEN-1
 mh_9	lda (CUR),y
 	and #$7F
 	ora INV

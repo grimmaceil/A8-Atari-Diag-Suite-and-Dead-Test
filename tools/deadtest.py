@@ -3027,9 +3027,9 @@ def op_suite_page(machine, screens, events, out):
 
 
 def op_suite_rowcol(labs, screens, events, out):
-    """The write log (sim.py --ramlog 03C4-03E0): after the start only screen.asm's scr_on, board.asm
-    and the tests that put a byte's old value back (low RAM's march) write ROWCOL's 25 bytes and the
-    two after; and scr_on did. labs: {bank: its .lab}."""
+    """The write log (sim.py --ramlog 0380-03BF): after the start only screen.asm's scr_on, board.asm
+    and the tests that put a byte's old value back (low RAM's march) write the 64 bytes
+    PAINT can read; and scr_on did. labs: {bank: its .lab}."""
     miss, cleared = [], False
     for m in re.finditer(r'(?m)^ram write: (-?\d+) ([0-9A-F]{4}) (\d+)$', out):
         bank, pc = int(m[1]), int(m[2], 16)
@@ -3041,8 +3041,8 @@ def op_suite_rowcol(labs, screens, events, out):
 
 
 # (label: its store's offset. scr_on's clear; low RAM's march, boot.asm, and its putting the byte back;
-# board.asm's three: bpage's clear, the verdict's, a line's)
-ROWCOL_OK = {'SO_RC': 0, 'LR_PAT': 3, 'LR_OK': 6, 'BPAGE': 5, 'BP_T': 0, 'BL_O': 1}
+# board.asm's one, bline's and bverd's)
+ROWCOL_OK = {'SO_RC': 0, 'LR_PAT': 3, 'LR_OK': 6, 'BL_O': 1}
 
 
 CARTLABS = {0: ('cart8m-ram.lab', 'cart8m-ram.s2.lab'), 1: ('cart8m-sysa.lab',), 2: ('cart8m-sysb.lab',),
@@ -3052,12 +3052,12 @@ CHECKS.update({
     'op-suite-rows': (None, [], [('fn', 0, op_suite_rows)]),
     'op-suite-tones': (None, [], [('fn', 0, op_suite_tones)]),
     'op-suite-colours': (None, [], [('fn', 0, op_suite_colours)]),
-    **{f'op-suite-work{x}': ('diag-cart-8mbit.car', m + SUITE + ['--auto', '--ramlog', '03C4-03E0', '--kb', '2B:145,2B:155'],     # (Y: --auto can't read page 2's question)
+    **{f'op-suite-work{x}': ('diag-cart-8mbit.car', m + SUITE + ['--auto', '--ramlog', '0380-03BF', '--kb', '2B:145,2B:155'],     # (Y: --auto can't read page 2's question)
                              [('fn', 170, functools.partial(op_suite_work, 1, '^ 1.PASS')),
                               ('fn', 170, functools.partial(op_suite_page, 'XL/XE' if x else '400/800')),
                               ('fn', 170, functools.partial(op_suite_rowcol, CARTLABS))])
        for x, m in (('', []), ('-xl', XL3))},
-    **{f'op-suite-work-{k}': (f, m + ['--auto', '--ramlog', '03C4-03E0'],
+    **{f'op-suite-work-{k}': (f, m + ['--auto', '--ramlog', '0380-03BF'],
                               [('fn', t, functools.partial(op_suite_work, 0, last)),
                                ('fn', t, functools.partial(op_suite_rowcol, {-1: labs}))])
        for k, f, m, t, last, labs in (('16k', 'diag-16k-01-ram.cas', [], 60, '^23.T/SELECT', ('diag-16k-01-ram.lab', 'diag-16k-01-ram.s2.lab')),
@@ -3251,7 +3251,7 @@ def op_suite_ram(machine, res, own, screens, events, out):
     miss += [f'finished: the border {", ".join(f"${v:02X}" for v in sorted(after))}, not ${want:02X}'] * (after - {want, want + 4} != set() or want not in after)
     rows = {r['line']: op_colour(r['results'][str(res[r['sym']])][0]) for r in mkrows.shown(machine, 'RAM')}
     rows[1] = op_colour({'PASS': 0, 'NOT ALL TESTED': mkrows.NONE}.get(full[1], mkrows.BAD))
-    m = re.search(r'(?m)^BSS \$03C4 \+00:((?: \w\w)+)', out)
+    m = re.search(r'(?m)^BSS \$0384 \+00:((?: \w\w)+)', out)
     got = list(bytes.fromhex(m[1])) if m else []
     if got != [rows.get(i, 0) for i in range(24)] + [0]:
         miss.append(f'the rows\' colours {bytes(got).hex(" ")}, not {bytes(rows.get(i, 0) for i in range(24)).hex(" ")}')
@@ -3276,7 +3276,7 @@ def op_suite_ramkept(given, want, screens, events, out):
 
 RAMOK = dict.fromkeys(('ZP', 'STACK', 'B1', 'B2', 'B3'), 'OK')
 RAMNEW = '000000' + 'FF' * 8 + '000000FFFF'       # (DTRES: ZERO PAGE, STACK and the chips good, no other row run)
-RAMPEEK = ['--bss', '0x03C4', '--peek', '0-18']
+RAMPEEK = ['--bss', '0x0384', '--peek', '0-18']
 CHECKS.update({
     **{f'op-suite-ram-{k}': ('diag-cart-8mbit.car', m + SUITE + RAMPEEK + opt,
                              [('fn', t, functools.partial(op_suite_ram, 'XL/XE' if m else '400/800', {**RAMOK, **res}, own))])
@@ -3450,7 +3450,7 @@ def op_suite_rom(machine, res, own, given, last, screens, events, out):
     cols[17] = op_colour(mkrows.BAD if want[17].endswith('BAD') else mkrows.CANT if ' OF ' in want[17] else 0)
     for n in (12, 13, 14, 18, 19):
         cols[n] = op_colour(mkrows.CANT) if own.get(n, '').endswith(("CAN'T TEST", 'NONE')) else 0
-    miss += [f"line {n}'s colour: ${low[0x84 + n]:02X}, not ${c:02X}" for n, c in enumerate(cols) if low[0x84 + n] != c]
+    miss += [f"line {n}'s colour: ${low[0x44 + n]:02X}, not ${c:02X}" for n, c in enumerate(cols) if low[0x44 + n] != c]
     t0, t1 = early[0][0] if early else 0, early[-1][0] if early else 0
     border = {v for ln, r, v in events if r == 0xD01A and t0 * LPS <= ln < t1 * LPS}
     miss += [f'the border at work: {sorted(hex(x) for x in border)}'] * bool(border - {0x84})
@@ -3778,15 +3778,18 @@ def op_suite_press(screens, events, out):
     return miss
 
 
-def op_suite_pause(screens, events, out):
-    """No text colour but black for more than a frame and a half from test 2's page on (the menu's rows change theirs all the time),
-    but while the CPU is held: what COLPF2 had then stays till it goes on, the core's own."""
+def op_suite_pause(noclk, screens, events, out):
+    """Tests 2 and 3 have no row with a colour: from the first key to the last nothing but black is ever written to COLPF2, so a stop
+    of the CPU at any line of the frame holds black. At the end (--bss 0x0380 --peek 0-56C) all that PAINT can read, 64 bytes, is
+    0, and NOCLK is noclk."""
     on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
-    t0, halts = (on + [0] * 5)[4], on[4:24:2]
-    w = [(ln / LPS, v) for ln, r, v in events if r == 0xD018 and ln > t0 * LPS]
-    w = [x for i, x in enumerate(w) if not i or x[1] != w[i - 1][1]]
-    return [f'{t:.2f} s: the text ${v:02X} for {u - t:.2f} s' for (t, v), (u, _) in zip(w, w[1:]) if v and u - t > .025 and not any(t <= h + .002 and u < h + .33 for h in halts)][:8] or \
-        ['test 2 never came'] * (not t0)
+    if len(on) < 29:
+        return [f'{len(on)} of 29 steps']
+    low = bytes.fromhex(re.search(r'(?m)^BSS \$0380 \+00:(.*)', out)[1])
+    bad = [f'{ln / LPS:.3f} s: the text ${v:02X}' for ln, r, v in events
+           if r == 0xD018 and v and (on[4] <= ln / LPS < on[24] or on[27] <= ln / LPS < on[28])]
+    return bad[:8] + [f'{len(bad)} writes not black'] * bool(bad) + [f'${0x380 + i:04X}: ${v:02X}' for i, v in enumerate(low[:64]) if v][:8] + \
+        [f'NOCLK {low[-1]}, not {noclk}'] * (low[-1] != noclk)
 
 
 def op_suite_menus(machine, runs, last, own, screens, events, out):
@@ -3931,12 +3934,13 @@ CHECKS.update({f'rm-skip{c}': ('diag-cart-8mbit.car', m + SUITE + ['--on', f'~RA
 CHECKS.update({'op-suite-menu-rows': (None, [], [('fn', 0, op_suite_menurows)]),
                'op-suite-menu-keys': (None, [], [('fn', 0, op_suite_menukeys)]),
                # the CPU held 0.3 s and more at each [Atari] key in test 2 (the MiSTer core's pause: right Alt is both), ten times, each at
-               # another place in the frame: the frame clock isn't called missing, and no row's colour stays past its frame, there or in test 3
-               'op-suite-pause': ('diag-cart-8mbit.car', SUITE + ['--peek', 'EC-EC', '--dtres', dtres(**GOODDT['800'])] + sum((['--on', *w] for w in (
+               # another place in the frame; and the same keys with VCOUNT stuck at 116, below the rows, from test 2 on
+               **{f'op-suite-pause{k}': ('diag-cart-8mbit.car', SUITE + v + ['--bss', '0x0380', '--peek', '0-56C', '--dtres', dtres(**GOODDT['800'])] + sum((['--on', *w] for w in (
                    ('RAM TEST  &&=GO ON@1', 'KB:21'), ('~CARTRIDGE  BANK 1', 'KB:3E'), ('TEST 1&&=GO ON@1', 'KB:21'), ('~|MENU @1', 'KB:1E'),
                    *[w for i in range(10) for w in (('~PRESS EVERY@.7', f'KB:27,HALT:{.3 + i * .0017:.4f}'), ('~PRESS EVERY@.7', f'KB:{0x15 + i:02X}'))],
                    ('~PRESS EVERY@1', 'CON:START'), ('~=MENU@2', 'KB:21'), ('~|MENU @2', 'CON:START'), ('~ONE DEAD@1', 'CON:SELECT'), ('~ONE DEAD@1', '-'))), [])
-                   + ['--onend', '0.5'], [('out', 'BSS $0800 +EC: 00', 150), ('fn', 150, op_suite_pause)]),
+                   + ['--onend', '0.5'], [('fn', 150, functools.partial(op_suite_pause, n))])
+                  for k, v, n in (('', [], 0), ('-vc', ['--vcountstuck', '116', '--vcountat', '34'], 1))},
                'op-suite-press': (None, [], [('fn', 0, op_suite_press)]),
                'op-suite-menu-items': (None, [], [('fn', 0, op_suite_menuitems)]), **op_suite_menu_checks()})
 

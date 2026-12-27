@@ -784,8 +784,10 @@ verdicts and the colours. The pictures are in
   keys lines, at work or done; `bverd` line 1, `bfault` (X = the line) the same with `FAULT:` and that line's
   name. `src/common/boardproof.asm` is it alone with
   `screen.asm`, a file a screen (`build/rowproof/suite-*`), for the checks.
-- **The colours** (`defs.asm`'s `ROWCOL` and `PAINT`): `ROWCOL`, 24 bytes at $03C4 (and a 0 after
-  them), has each line's COLPF2; `scr_on` clears it. `PAINT` waits a line and gives COLPF2 the
+- **The colours** (`defs.asm`'s `ROWCOL` and `PAINT`): `ROWCOL`, 24 bytes at $0384, has each line's COLPF2.
+  $0380-$03BF (the OS's IOCBs 4 to 7; no CIO here) is all that `PAINT` can read, VCOUNT/4 being 0 to 63: `scr_on` clears the 64 and no
+  other byte is kept there (`BSCR` and `BSENT` are $03C4 and $03C5), so outside the rows the text's background is black, with the CPU
+  stopped there or VCOUNT stuck there too. `PAINT` waits a line and gives COLPF2 the
   row's colour, inside the left margin; every wait runs it (`delay`, `vsync`, `waitrel`, the pews, the typing), so there
   is no interrupt to trust. While the CPU is busy with the RAM or a ROM, finished lines may have
   no colour yet; a result on show always has. The looks at the inputs (2 to 3 lines) are made below the
@@ -1089,8 +1091,9 @@ stack).
 (Twice: on the MiSTer right Alt is the Atari key, KBCODE $27, and the core's `halt_request` too, so Main stops the CPU while it is
 down and ANTIC goes on. A stop at line 200 that ended at line 50 had 200 of the 256 tries spent and 174 to go: `NOCLK`, for good.
 From then `vsync` painted nothing, and every key's click, in `delay`, left COLPF2 at whatever line it ended on, in the blank a byte
-that is no row's: the whole screen in it till the next key, once in the letters' own brightness (Mike, v0.16.33, tests 2 and 3).
-`op-suite-pause`: `sim.py --on`'s `HALT:SECS`.)
+that was no row's: the whole screen in it till the next key, once in the letters' own brightness (Mike, v0.16.33, tests 2 and 3).
+Those bytes are 0 now, `ROWCOL` above, so a stop holds black in those tests; on the board it holds the colour of the row it came in.
+`op-suite-pause`, `sim.py --on`'s `HALT:SECS`; `op-suite-pause-vc`, VCOUNT stuck below the rows.)
 
 What a missing clock means is the caller's:
 

@@ -27,8 +27,8 @@ so_clr	sta (CUR),y
 	dex
 	bne so_clr
 	.ifndef NOROWS
-	ldx #24			; and no row has a colour (defs.asm)
-so_rc	sta ROWCOL,x
+	ldx #63			; and no row has a colour, nor what PAINT reads around them (defs.asm)
+so_rc	sta ROWCOL-4,x
 	dex
 	bpl so_rc
 	.endif
