@@ -1572,12 +1572,12 @@ s_hburn	dta d'MEMTEST',$FF
 s_hsum	dta d'SUMMARY',$FF
 s_legend dta d'BANK BIT  FIRST  FAILED/PASSES',$FF
 				; (the three-ways plan)
-s_stop	dta d'SPACE/START/',AR_RT,d': END AFTER PASS',$FF
+s_stop	dta d'SPACE/START/',AR_RT,d'=END AFTER PASS',$FF
 	.ifdef NOXL
 s_use16	dta d'XL/XE: USE DIAG-16K-MEMTEST',$FF
 	.endif
 				; (over s_stop, all of it: its three ways make it
-s_stopping dta d'ENDING AFTER PASS            ',$FF	; 29 columns; it left AFTER PASS
+s_stopping dta d'ENDING AFTER PASS           ',$FF	; 28 columns; it left AFTER PASS
 s_now	dta d'NOW: ',$FF
 s_low	dta d'LOW RAM',$FF
 	.ifdef BOUNCE
@@ -1624,11 +1624,12 @@ BMAP	ins '../../build/bounce.bmap'
 
 	.ifdef OWNFONT
 ; The screen's font (screen.asm's scr_on), the suite's own (tools/mkfont.py:
-; characters 0-63, all this program shows): 1K-aligned for CHBASE, in the
+; characters 0-63 and the keys' arrows, AR_UP on, all this program shows): 1K-aligned for CHBASE, in the
 ; image, so it needs no RAM of its own and moves with the copy (the copies
 ; are whole 1K blocks apart: BOFF, BOFFXL). After the bitmap: not moved.
 	.align $400,0		; (the fill written: it is in the image)
 MFONT	ins '../../build/dtfont.bin'
+	ins '../../build/sfont.bin',+$2E0,$20
 	.endif
 
 ; Pad to a whole page; the last two bytes hold the image sum (mkcas.py).

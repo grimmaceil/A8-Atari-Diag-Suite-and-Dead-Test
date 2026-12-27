@@ -68,7 +68,7 @@ the screen off (it has nothing to go on to). One table for all of them:
 | the tones again (the beep code or the pass tune); in the dead test the code and then the spoken lines, from the start | T | SELECT | down |
 | full-screen flashes on and off (easier to see when the picture is garbled); in the dead test the same as the tones, whose beeps flash the border | F | OPTION | up |
 | re-test, at an end with nothing to go on to (the last screen of a tape without a menu, the RAM tapes' result, the memory test's summary) | R | START | right |
-| menu down / up | (a number key runs its line) | SELECT / OPTION | down / up |
+| menu down / up (on the cartridge's, 9 is the stop between 7 and 0) | (a number key runs its line) | SELECT / OPTION | down / up |
 | skip (the RAM test, test 1's count of the cartridge's banks, test 5's open-input check; test 3) | S (X in test 3) | SELECT | left |
 
 Fire acts on no prompt: it is still tested (test 4), and looked at as
@@ -311,7 +311,8 @@ dead test and on the tests' own screens, each with its result.
    1 the ROM test, 2 to 7 the rest. The chosen test's first line is inverse.
 4. **The keys.** SPACE, START or a stick's right runs the chosen test; SELECT or down
    and OPTION or up move it; 0 to 7 run a test at once; 9 is the long memory test
-   (16K or more). After a test the next one is chosen, so START again and
+   (16K or more), and moving gets there too, between 7 and 0 (`9=LONG RAM TEST` is
+   then inverse): so it can be run with no keyboard. After a test the next one is chosen, so START again and
    again runs them all.
 
 A test run again replaces its own result and no other; left with X, it keeps the one
@@ -2033,7 +2034,7 @@ the refresh check.
    page by page), bit, the first pass it failed in, and failed/passes.
    Here bit D2 of bank 2 has failed in all three passes: a solid fault.
 4. SPACE, START or a stick's right ends the test after the pass in
-   progress (`SPACE/START/→: END AFTER PASS`): the line then says
+   progress (`SPACE/START/→=END AFTER PASS`): the line then says
    `ENDING AFTER PASS`.
 
 The border shows the state so far: green no errors, red solid errors only,

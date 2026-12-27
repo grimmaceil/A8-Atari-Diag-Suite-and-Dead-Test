@@ -5,7 +5,8 @@
 ;          long memory test (KEEP): the menu, every result kept (with a picture)
 ;   final  past the last test: the menu, and the end's sound with it (msound)
 ;   menu   SPACE, START, right run the chosen line, the inverse one (MSEL); SELECT, down the next, OPTION,
-;          up the one before; 0-7 that test at once, 9 the long memory test. It waits as long as it takes
+;          up the one before; 0-7 that test at once, 9 the long memory test: MOVE's stop between 7 and 0 (MSEL
+;          8, its words on row 23), as with POKEY out there is no 9. It waits as long as it takes
 MPART	= BSS+$E3		; the bad parts, a bit each (bd_menu's), for MANY FAULTS
 MFLT	= BSS+$E4		; the first bad row's line, 0 none
 MNOT	= BSS+$E5		; nonzero: something not tested
@@ -120,7 +121,7 @@ mn_p	lsr
 	ldy #1
 	bcs mn_mv
 	lsr
-	ldy #7			; (one up, of eight)
+	ldy #$FF
 	bcs mn_mv
 	and #$10>>3		; another key: a digit?
 	beq mn_lp
@@ -138,23 +139,42 @@ mn_dg	cpx #9
 	lda RAMTOP		; (the long memory test copies itself to RAM: 16K or more)
 	cmp #$40
 	bcc mn_lp
-	jsr waitrel
+mn_9	jsr waitrel
 	jmp xmem
 	.else
 	beq mn_lp
 	.endif
 mn_t	stx MSEL
-mn_go	jmp mgo
+mn_go
+	.ifdef LONGT
+	lda MSEL
+	cmp #8
+	beq mn_9
+	.endif
+	jmp mgo
 mn_mv	tya
 	pha
 	lda #0
 	jsr mhl
+	ldx #7			; the last stop: 7, or 8
+	.ifdef LONGT
+	lda #$3F
+	cmp RAMTOP
+	bcs mn_m
+	inx
+mn_m
+	.endif
 	pla
 	clc
 	adc MSEL
-	and #7
 	sta MSEL
-	lda #$80
+	cpx MSEL
+	bcs mn_mx
+	asl			; past it: the first; $FF, up from the first (C set): the last
+	bcs mn_ml
+	ldx #0
+mn_ml	stx MSEL
+mn_mx	lda #$80
 	jsr mhl
 	jsr waitrel
 	jmp mn_lp
@@ -304,8 +324,26 @@ md_bv	stx MVER
 	jsr bverd
 md_h	lda #$80
 
-; mhl: A = $80: the chosen test's first line's name, and its key, inverse; 0: as they were.
+; mhl: A = $80: the chosen test's first line's name, and its key, inverse; 0: as they were. MSEL 8: the
+; long memory test's words, where the page has them (rows.txt's PICK).
 mhl	sta INV
+	.ifdef LONGT
+	lda MSEL
+	cmp #8
+	bne mh_t
+	lda #23
+	ldx #19
+	jsr at
+	ldy #14
+mh_9	lda (CUR),y
+	and #$7F
+	ora INV
+	sta (CUR),y
+	dey
+	bpl mh_9
+	bmi mh_x		; (always)
+mh_t
+	.endif
 	ldx #256-BDLEN
 mh_l	jsr bnext
 	lda bd_tab,x
@@ -315,7 +353,7 @@ mh_l	jsr bnext
 	cmp MSEL
 	bne mh_l
 	jsr bname
-	lda #0
+mh_x	lda #0
 	sta INV
 	rts
 

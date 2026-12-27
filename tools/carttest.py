@@ -1617,7 +1617,7 @@ CHECKS = {
                             (88, '!BAD CHIPS'), (88, '!PIA BAD'),
                             ('ev', 1, 88, 0xD01A, 0x34, 'max', 0),
                             ('ev', 1, 88, 0xD200, 121, 'max', 0),
-                            (81, 88, 'SPACE/START/]: END AFTER PASS'), (81, 88, f'#{f}#')] + end)
+                            (81, 88, 'SPACE/START/]=END AFTER PASS'), (81, 88, f'#{f}#')] + end)
        for c, m, f, end in (
            ('xl', XL3, 'xl/xe', [(70, 80, '21|RAM PASSED  BANK 4 NOT CHECKED'), (88, '!ALL PASSED'), (78, 80, 'COLBK $1C'),
                                  ('ev', 72, 80, 0xD200, 81, 'max', 0), ('ev', 72, 80, 0xD200, 60, 'min', 1)]),
@@ -1648,7 +1648,7 @@ CHECKS = {
     **{f'mem-{c}-retest': ('diag-16k-memtest.cas',
                            m + ['--stuck', 'B000-B100:5:0', '--kb', f'21:20:0.25,28:{r}:3',
                                 '--bss', hex(membss(c == 'xl')), '--peek', '40-CD'],
-                           [(t0, t0 + 6, 'B3 D4  FIRST 1'), (t1 - 1.5, t1, 'SPACE/START/]: END AFTER PASS'),
+                           [(t0, t0 + 6, 'B3 D4  FIRST 1'), (t1 - 1.5, t1, 'SPACE/START/]=END AFTER PASS'),
                             ('fn', t1, _rcleared)])
        for c, m, r, t0, t1 in (('xl', XL3, 49.5, 44, 60), ('800', [], 42, 36, 52.5))},
     # The flow-first plan's Task 19: the tapes and disks read a key only once

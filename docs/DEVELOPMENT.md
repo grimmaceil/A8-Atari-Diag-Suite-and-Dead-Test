@@ -585,7 +585,7 @@ the OS used to set, the suite sets itself:
   once, after the RAM test, to the 1K block next to the screen block
   (`screen.asm`'s `fontpg`: above it for $0C00, else below it, so in the
   same 16K bank, whose RAM the screen block's march passed). The long
-  memory test (`OWNFONT`, the cartridge's only) has it in its image,
+  memory test (`OWNFONT`, the cartridge's only) has it in its image, the arrows at $40 (`AR_UP`) as in bank 0,
   1K-aligned (`MFONT`, after the bitmap): it moves with the copy, so it
   needs no RAM of its own and is tested with the image. `scr_on` sets
   CHBASE by these (`SFONTIN`, `SFONTRAM`, `OWNFONT`; tapes and disks keep
@@ -917,7 +917,9 @@ about 3,200 bytes for its texts alone; they have 411 and 847 free).
   leaves what the end plays in `BADMASK`: the RAM banks in +8, test 1's items in +1.
 - **The verdict:** `FAULT: CARTRIDGE`, `MANY FAULTS`, `FAULT:` and the first bad line's name, `NOT ALL TESTED`, `PASS`.
 - **The keys** (`mn_lp`): `rows.txt`'s, one way of each kind. The chosen test is `MSEL`; `mhl` draws its
-  first line's name and its number inverse. 9 does nothing under 16K, and its words aren't shown there; the tape has none.
+  first line's name and its number inverse. MOVE goes round 0 to 7 and then the long memory test (`MSEL` 8, its words on row 23
+  inverse: with POKEY out no 9 can be typed); `final` comes in with the same 8 and leaves the loop 0. 9 does nothing under 16K, its
+  words aren't shown and MOVE goes round 0 to 7; the tape has none.
 - **The end** (`final`, past test 7, or test 7 run alone) is the same page with `msound`: the charge twice, the notice, or
   the doom and the codes. Once, its border staying, as the page is up to read; with no picture, again and again. A press ends it and is the menu's
   (`RPMENU` in `report.asm`). ZERO PAGE, 0, is chosen: START there runs the RAM test again.
@@ -927,7 +929,8 @@ about 3,200 bytes for its texts alone; they have 411 and 847 free).
   and the next look, after a whole note, threw the tap away: START right after test 1's skip did nothing (`op-suite-press`).
   The other programs' results still have the old `arm`.
 - **Checks:** `op-suite-menu-rows` (each row's every result, the needs, one part and several, on both machines, by the menu's code
-  alone), `-keys` (every digit, key, console key and stick, and with no picture), `-items` (what `tend` leaves for each test's every item),
+  alone), `-keys` (every digit, key, console key and stick, MOVE's whole round each way, and with no picture), `-long-{800,xl}`
+  (POKEY out: to the long test, ended and left by a stick's right, every glyph the suite's own), `-items` (what `tend` leaves for each test's every item),
   `-{good,new,pia,three}-{800,xl}` and one machine each of `notall`, `os`, `own`, `banks`, `antic`, `basic`, `gtia` and `items` (whole runs: the page at every look
   against `mkrows.page()`, the end's sound once and no other menu's), `-skip-800` (START a quarter of a second after a skipped test 1's page comes), `-kept-*` (after a test, a skip, the RAM test and the long memory test), `-tape`.
 

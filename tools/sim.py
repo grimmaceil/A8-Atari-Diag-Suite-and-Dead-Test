@@ -945,7 +945,7 @@ class Atari:
         return False
 
     def check_font(self, codes):
-        """--font: each character shown (internal codes, inverse bit off)
+        """--font: each character shown (internal codes, inverse bit off, and whether a / is before it)
         whose glyph, as ANTIC reads it at CHBASE, isn't the suite's font's,
         a font: line (once a code). Not for the OS ROM's font (CHBASE $C0
         and up with the OS in): a tape's or disk's, or the cartridge's before
@@ -953,9 +953,9 @@ class Atari:
         chb = self.regs.get(0xD409, 0xE0) & 0xFC
         if self.ownfont is None or chb >= 0xC0 and not self.os_out():
             return
-        if not self.caron:              # (the cartridge off: its long memory test, whose
-            codes = {c for c in codes if c < 64}   # font is 0-63 and whose sweep inverts rows)
-        for c in sorted(codes - self.fontbad):
+        # (the cartridge off: its long memory test, whose sweep inverts rows, so any code shows: 0-63,
+        # and a key's arrow, the code after a /)
+        for c in sorted({c for c, arrow in codes if self.caron or c < 64 or arrow} - self.fontbad):
             g = bytes(self.peek((chb << 8) + c * 8 + r) for r in range(8))
             if g != self.ownfont[c * 8:c * 8 + 8]:
                 self.fontbad.add(c)
@@ -1903,9 +1903,9 @@ class Atari:
             else:
                 dl += 1
             row = ''
-            for c in [self.peek(addr + i) for i in range(40)]:
+            for i, c in enumerate(cells := [self.peek(addr + i) for i in range(40)]):
                 if op & 0x0F == 2:              # (--font: text lines only, not bitmaps)
-                    codes.add(c & 0x7F)
+                    codes.add((c & 0x7F, i > 0 and cells[i - 1] == 0x0F))
                 ch = c & 0x7F
                 ch = chr(ch + 32) if ch < 64 else '^v[]'[ch - 0x5C] if 0x5C <= ch < 0x60 else '~'
                 row += '?' if unreadable else ch.lower() if c & 0x80 and ch.isalpha() else (
@@ -2109,8 +2109,8 @@ def _screen_rewritten(self, f0):
             rows.append('')
             continue
         row = ''
-        for c in [self.peek(addr + i) for i in range(40)]:
-            codes.add(c & 0x7F)
+        for i, c in enumerate(cells := [self.peek(addr + i) for i in range(40)]):
+            codes.add((c & 0x7F, i > 0 and cells[i - 1] == 0x0F))
             ch = c & 0x7F
             ch = chr(ch + 32) if ch < 64 else '^v[]'[ch - 0x5C] if 0x5C <= ch < 0x60 else '~'
             row += '?' if unreadable else ch.lower() if c & 0x80 and ch.isalpha() else (

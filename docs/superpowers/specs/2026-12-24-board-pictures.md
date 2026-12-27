@@ -209,7 +209,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |PADDLES                                5|
 20 |SOUND                                  6|
 21 |PICTURE                                7|
-22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
 23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
 ```
 
@@ -238,7 +238,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |PADDLES    OK                          5|
 20 |SOUND      OK                          6|
 21 |PICTURE    OK                          7|
-22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
 23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
 ```
 
@@ -267,7 +267,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |PADDLES    CAN'T TEST: PIA BAD         5|
 20 |SOUND      OK                          6|
 21 |PICTURE    OK                          7|
-22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
 23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
 ```
 
@@ -296,7 +296,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |PADDLES    CAN'T TEST: POKEY BAD       5|
 20 |SOUND      CAN'T TEST: POKEY BAD       6|
 21 |PICTURE    OK                          7|
-22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
 23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
 ```
 
@@ -325,7 +325,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |PADDLES    OK                          5|
 20 |SOUND      OK                          6|
 21 |PICTURE    OK                          7|
-22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
 23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
 ```
 
@@ -354,7 +354,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |PADDLES    OK                          5|
 20 |SOUND      OK                          6|
 21 |PICTURE    OK                          7|
-22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
 23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
 ```
 
@@ -383,7 +383,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |PADDLES    OK                          5|
 20 |SOUND      OK                          6|
 21 |PICTURE    OK                          7|
-22 |SPACE/START/>=RUN  SELECT OPTION=MOVE   |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
 23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
 ```
 

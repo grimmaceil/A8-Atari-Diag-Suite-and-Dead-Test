@@ -71,12 +71,17 @@ name, and every screen shows it at the right of the title bar.
       the menu with its sound, once. With no picture a press at the end runs
       everything again. The boot disk and the 16k system tape keep their menu
       and results page, with a line `BAD CHIPS` for the chips.
+      On the cartridge SELECT, OPTION and the stick reach the long memory
+      test too, between 7 and 0, so it can be run with no keyboard.
     - **Test 1's page** has the OS, BASIC, the cartridge or tape and their
       checksums. Its count of the cartridge's banks covers every bank in use,
       the words and the long memory test's too: about 21 seconds (it was 10).
       S, SELECT or left skips it; hold SELECT or left until the bank ends.
     - **Fixed:** a press made as a result's page came up could be lost; the
-      long memory test could say `ALL PASSED` over RAM it couldn't test.
+      long memory test could say `ALL PASSED` over RAM it couldn't test; its
+      keys' arrows were wrong characters on the cartridge; the menu's `MOVE`
+      didn't show the stick's directions; the text's background could take
+      other colours, and keep one, after the CPU was stopped a moment.
     - Tests 2 to 7, the 8K and 16K tapes and the boot disk keep their old
       screens for now, but for the RAM test's page where 16K or more runs it.
       The 8K dead test on its own (`diag-deadtest`) is unchanged.

@@ -107,10 +107,14 @@ KD_RUN	= 4		; the menu's run, test 3's go on or skip: SPACE, X
 ; cartridge's system banks show (tomenu) have them at internal $5C-$5F (the
 ; keyboard test's -, =, +, * keys: up, down, left, right). (Bank 0's font
 ; in ROM has them at SFONTX, $40-$43: tape1's ARB.)
+	.ifdef OWNFONT		; (the cartridge's long memory test: its image's font has them
+AR_UP	= $40			; right after its 64 characters, as bank 0's: tape2's MFONT)
+	.else
 AR_UP	= $5C
-AR_DN	= $5D
-AR_LT	= $5E
-AR_RT	= $5F
+	.endif
+AR_DN	= AR_UP+1
+AR_LT	= AR_UP+2
+AR_RT	= AR_UP+3
 
 ; Tone table (report.asm): frequency, flash color, length, the pause after.
 T_ALONG	= 0		; group A: long, red

@@ -3628,11 +3628,11 @@ def op_suite_menukeys(screens, events, out):
     """Every key, console key and stick direction the menu has, from its loop and in the end's sound: a digit its test at once,
     9 the long memory test (under 16K nothing, and not on the page), SPACE, START and right the chosen line, SELECT and down
     the next, OPTION and up the one before, round the ends; any other key nothing; no input left: the chosen line, or at the
-    first the end's sound again. Then the start, from the RAM test."""
+    first the end's sound again. MOVE's whole round, 9 in it. Then the start, from the RAM test."""
     miss = []
     kbbk, sysc = (int(m[1]) for m in re.finditer(r'-d:(?:KBBK|SYSCBK)=(\d+)', head_of(BUILD / 'cart8m-menu.lab', 4096)))
     bank = {0: (0, None), 1: (1, 1), 2: (kbbk, 2), **{n: (2, n) for n in (3, 4, 5, 6)}, 7: (sysc, 7), 9: (1, 8)}
-    names = {0: 'ZERO PAGE0', 1: 'OS1', 2: 'KEYBOARD2', 3: 'CONSOLE3', 4: 'JOYSTICKS4', 5: 'PADDLES5', 6: 'SOUND6', 7: 'PICTURE7'}
+    names = {0: 'ZERO PAGE0', 1: 'OS1', 2: 'KEYBOARD2', 3: 'CONSOLE3', 4: 'JOYSTICKS4', 5: 'PADDLES5', 6: 'SOUND6', 7: 'PICTURE7', 8: '9=LONG RAM TEST'}
     code = {0: 0x32, 1: 0x1F, 2: 0x1E, 3: 0x1A, 4: 0x18, 5: 0x1D, 6: 0x1B, 7: 0x33, 9: 0x30}
     down = lambda bit: ('JOY', bit)
     run = [('KB', 0x21), ('CON', 1), down(8)]
@@ -3643,7 +3643,7 @@ def op_suite_menukeys(screens, events, out):
             r = MenuRun('XL/XE')
             r.go('FINAL' if sound else 'MENU')
             if sound:
-                sel = sel and {4: 1, 2: 7, 3: 0}[sel]
+                sel = sel and {4: 1, 2: 8, 3: 0}[sel]
                 want = bank[0] if want and (kind, v) in run else want
             r.hw.presses = [(r.hw.line + 5000, r.hw.line + 8000, kind, v)] if kind != 'JOY' else []
             if kind == 'JOY':
@@ -3656,18 +3656,36 @@ def op_suite_menukeys(screens, events, out):
                 miss.append(f'sound {sound} {kind} ${v:02X}: {got}, not {want}')
             elif sel is not None and r.chosen() != names[sel]:
                 miss.append(f'sound {sound} {kind} ${v:02X}: {r.chosen()!r} chosen, not {names[sel]!r}')
-    for n, kw, want in ((9, dict(RAMTOP=0x20), None), (0, dict(MSEL=0), 'up'), (0, dict(MSEL=7), 'down')):
-        r = MenuRun('XL/XE')
-        r.put(**kw)
-        r.go('MENU')
-        r.hw.presses = [(r.hw.line + 500, r.hw.line + 2000, 'KB', 0x30) if n == 9 else (r.hw.line + 500, r.hw.line + 2000, 'CON', 4 if want == 'up' else 2)]
+    def tap(r, kind, v):
+        r.hw.presses = [(r.hw.line + 500, r.hw.line + 2000, kind, v)]
         t, got = r.hw.line + 6000, None
         while r.hw.line < t and not got:
             got = r.go()
-        if n == 9:
-            miss += [f'9 with 8K: {got}'] * bool(got) + ['9 on the page with 8K'] * ('9=' in r.page()[23])
-        else:
-            miss += [f'{want}, round the end: {r.chosen()!r}'] * (r.chosen() != names[7 if want == 'up' else 0])
+        return got
+    r = MenuRun('XL/XE')
+    r.put(RAMTOP=0x20)
+    r.go('MENU')
+    got = tap(r, 'KB', 0x30)
+    miss += [f'9 with 8K: {got}'] * bool(got) + ['9 on the page with 8K'] * ('9=' in r.page()[23])
+    # all round by each of MOVE's ways, the keyboard out too: 9 between 7 and 0 (8K: none), its words as they were once left; it runs
+    for ramtop, inok in ((0xC0, 7), (0x40, 6), (0x20, 6)):
+        for (kind, v), step in ((('CON', 2), 1), (down(2), 1), (('CON', 4), -1), (down(1), -1)):
+            r, n = MenuRun('XL/XE'), 9 - (ramtop < 0x40)
+            r.put(RAMTOP=ramtop, INOK=inok)
+            r.go('MENU')
+            row = r.page()[23]
+            got = [(tap(r, kind, v), r.chosen())[1] for _ in range(n + 1)]
+            want = [names[(3 + step * i) % n] for i in range(1, n + 2)]
+            miss += [f'{ramtop:02X}00, {kind} ${v:02X} round: {got}, not {want}'] * (got != want)
+            plain = ''.join(chr((c & 127) + 32) for c in r.hw.ram[0x3398:0x33C0]).rstrip()
+            miss += [f'row 23 after it: {plain!r}, not {row!r}'] * (plain != row)
+    for run1 in run:
+        r = MenuRun('XL/XE')
+        r.go('MENU')
+        for _ in range(4):
+            tap(r, 'CON', 4)
+        got = tap(r, *run1)
+        miss += [f'the long test by {run1}: {got}, not {bank[9]}'] * (got != bank[9])
     for sel, want in ((3, bank[3]), (0, True)):
         r = MenuRun('XL/XE')
         r.put(MSEL=sel, INOK=0)
@@ -3786,7 +3804,7 @@ def op_suite_menus(machine, runs, last, own, screens, events, out):
         up = t if up is None else up
         at[up] = t
         if t - up >= .5:
-            p = [re.sub('(START/)[]~]=', r'\1>=', rows.get(n, '')) for n in range(24)]
+            p = [re.sub('(START/)[]~]=', r'\1>=', rows.get(n, '')).replace('SELECT/v', 'SELECT/V') for n in range(24)]
             sel = ''.join(c for r in p for c in r if c.islower() or c == '#').replace('#', ' ').upper()
             p = [r.replace('#', ' ').upper().rstrip() for r in p]
             if not seen or seen[-1][1:] != (p, sel, up):
@@ -3797,7 +3815,7 @@ def op_suite_menus(machine, runs, last, own, screens, events, out):
             miss.append(f'the menu {i + 1} never came')
             break
         t, p, got, _ = seen[i]
-        want = [own.get(n, w.rstrip()) for n, w in enumerate(mkrows.page(machine, res, 'MENU'))]
+        want = [own.get(n, w.rstrip()).replace('SELECT/v', 'SELECT/V') for n, w in enumerate(mkrows.page(machine, res, 'MENU'))]
         miss += [f'menu {i + 1}, {t} s, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, want)) if g != w]
         miss += [f'menu {i + 1}, {t} s: {got!r} chosen, not {sel!r}'] * (got != sel)
     miss += [f'a menu more: {t} s, {p[1]!r}' for t, p, *_ in seen[len(runs):][:1]]
@@ -3835,6 +3853,15 @@ def op_suite_menu_checks():
     for x, machine, m in (('800', '400/800', []), ('xl', 'XL/XE', XL3 + ['--basic', '@BASIC'])):
         xl = x == 'xl'
         good = {**(OPX if xl else OP8), **({'XOS': 'K2', 'BASIC': 'OK'} if xl else {})}
+        # POKEY out: MOVE to the long test (OPTION; up), START or right runs it, right ends it after its pass and leaves its summary, no
+        # letter or arrow of it another font's (the 400/800: a bad bit's summary)
+        walk = [('RAM TEST  &&=GO ON@1', 'CON:START'), ('~CARTRIDGE  BANK 1', 'CON:SELECT'), ('TEST 1&&=GO ON@1', 'CON:START'),
+                *[('~|MENU @1', 'JOY:UP' if xl else 'CON:OPTION')] * 3, ('~|MENU @1', 'JOY:RIGHT' if xl else 'CON:START'),
+                ('~=END AFTER PASS@3', 'JOY:RIGHT'), ('~ENDING AFTER PASS', '-'), ('~#summary#@2', 'JOY:RIGHT'), ('~|MENU @1', '-')]
+        out[f'op-suite-menu-long-{x}'] = (
+            'diag-cart-8mbit.car', m + SUITE + SFONT + ['--dtres', dtres(**{n: v for n, v in {**GOODDT[x], 'POKEY': 'GONE'}.items() if n != 'BASIC'}), '--nopokey']
+            + ([] if xl else ['--stuck', '9000-9100:5:0']) + sum((['--on', *w] for w in walk), []) + ['--onend', '0.5'],
+            [('out', f'on {len(walk) - 1}:', 300), ('out', '!font:', 300)])
         nopia = {k: v for k, v in OPNOPIA.items() if xl or k in CHOICE}
         three = {**good, 'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50, **nopia, **OPNOPOKEY, 'OWN': 'CANT'} | ({'BASIC': 'CANT2'} if xl else {})
         cant = {'PIA': 'GONE'} | ({'SELF': 'CANT'} if xl else {})

@@ -502,9 +502,10 @@ def _dark(t0, t1, events):
 
 
 def _line(sc):
-    """The menu's chosen line on a screen: its inverse number, or the board's inverse name's key at the right."""
+    """The menu's chosen line on a screen: its inverse number, or the board's inverse name's key at the right;
+    the board's long memory test, inverse on row 23: 8, the stop after 7."""
     m = re.search(r'^[ \d]\d\|(?:#(\d)#|[a-z].*(\d)$)', sc, re.M)
-    return int(m[1] or m[2]) if m else None
+    return int(m[1] or m[2]) if m else 8 if '9=long' in sc else None
 
 
 def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, out):
