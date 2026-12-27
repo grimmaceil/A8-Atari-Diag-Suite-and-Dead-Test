@@ -590,6 +590,13 @@ Lines that are not faults:
 - **A named replacement OS** (Omnimon XL, QMEG-OS and others) is `OK` with
   its name.
 
+A RAM line shows every bad bit, up to seven; all eight bad reads `NO RAM`. The
+voice names up to three bits, or four when they are 0 to 3 or 4 to 7 (a RAM
+chip four bits wide); with any others it says the bank is bad, and the bits are on
+the page. Every bank has its own line, so faults in bank 1 and in others show
+together. With bank 1, zero page or the stack bad nothing past the dead test
+runs: fix that first.
+
 RAM that shows up at two addresses at once can read as two bad bits, `BITS 6
 7`: look for an address line first, not for two chips. The 8K at
 $A000-$BFFF is under the cartridge; the RAM test after this one tests it.
@@ -2047,7 +2054,8 @@ alone.
 ![Memory test summary](img/memtest-02-summary.png)
 
 1. The passes done, the time and the result.
-2. The log.
+2. The log: a line for each bad bit, 12 shown, then `+n MORE` for the rest (the
+   test keeps up to 72: eight bits in each of nine banks).
 3. What to do (`FIX SOLID FIRST`, or `ALL PASSED`), then the keys: R, START or right
    starts the memory test again (the cartridge's and the boot disk's:
    SPACE, START or right back to the menu); T, SELECT or down plays the
@@ -2463,9 +2471,12 @@ it (48K shown). The dead test (0.15), on the same cartridge: in that 800
 with its first RAM board out, and in a real 800XL. In 0.16 its naming of the
 OS chips and of ANTIC, GTIA, POKEY and the PIA with no RAM has run in that
 800, and the console speaker in the 800 and the 800XL. Since then the dead
-test, the RAM test's page, test 1's page and the menu have been made anew,
-and so far those have run in the simulator only. So have the three ways of
-every prompt with the 8k tapes in parts, test 1's skip and its repeated
+test, the RAM test's page, test 1's page and the menu have been made anew:
+they passed on a MiSTer, set as a 400/800 and as an XL/XE (v0.16.33,
+2026-12-27), and have not run on a real machine yet. The changes of v0.16.34
+(the arrows of the long memory test and the menu, the menu's way to the long
+test without a keyboard, the text's colours after the MiSTer core's pause)
+have so far run in the simulator only. So have the 8k tapes in parts, test 1's skip and its repeated
 reads, the serial log, the check of the chips after the RAM test (its GTIA
 check rests on emulators alone: a good machine showing `GTIA BAD` there
 would be the check's fault, not the chip's), the PIA checked first on the

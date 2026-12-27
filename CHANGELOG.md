@@ -9,7 +9,20 @@ name, and every screen shows it at the right of the title bar.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
-  - **One page, one round** (after v0.16.30, not yet deployed). The dead
+  - **v0.16.34** (2026-12-27), after Mike's test of v0.16.33 on the MiSTer,
+    where the new pages passed on a 400/800 and an XL/XE setting. Not yet
+    tested by him.
+    - The long memory test's keys show their arrow (it was a wrong character
+      on the cartridge).
+    - The menu's `MOVE` shows the stick's down and up.
+    - `MOVE` (SELECT, OPTION, the stick) reaches `9=LONG RAM TEST`, between 7
+      and 0, so it can be run with no keyboard, POKEY out for one (the
+      cartridge, 16K or more).
+    - The text's background no longer takes other colours, and keeps one,
+      after the MiSTer core's pause key (right Alt, its Atari key) stopped the
+      CPU a moment. While the key is held on a page with coloured lines, the
+      background can still take one line's colour until it is let go.
+  - **One page, one round** (v0.16.31 to v0.16.33, 2026-12-25 and 26). The dead
     test, the RAM test, test 1 and the menu were made anew, so that every
     part has one line, in the same place on each of them.
     - **The page.** Green is good, red is a fault, grey is `NONE` (this
@@ -31,7 +44,8 @@ name, and every screen shows it at the right of the title bar.
     - **With no RAM** each line is tested, shown in its place, spoken, and the
       next one follows. (Up to v0.16.32 a 400/800 with no good bank and the
       PIA out kept going back to bank 1: its empty bus passed for a stick.)
-    - **The RAM:** every bad bit is named, not only the lowest. Banks 2 and 3
+    - **The RAM:** every bad bit is shown, not only the lowest; the voice names
+      up to three, or four when they are 0 to 3 or 4 to 7. Banks 2 and 3
       are tested with the PIA bad too. A 16K or 32K machine's missing banks
       are `NONE`; half a bank is `OK   8K`, an 8K machine's bank 1 and a 24K
       400/800's bank 2. (Up to v0.16.32 a 24K machine's bank 2 was `NONE`, and
@@ -71,17 +85,12 @@ name, and every screen shows it at the right of the title bar.
       the menu with its sound, once. With no picture a press at the end runs
       everything again. The boot disk and the 16k system tape keep their menu
       and results page, with a line `BAD CHIPS` for the chips.
-      On the cartridge SELECT, OPTION and the stick reach the long memory
-      test too, between 7 and 0, so it can be run with no keyboard.
     - **Test 1's page** has the OS, BASIC, the cartridge or tape and their
       checksums. Its count of the cartridge's banks covers every bank in use,
       the words and the long memory test's too: about 21 seconds (it was 10).
       S, SELECT or left skips it; hold SELECT or left until the bank ends.
     - **Fixed:** a press made as a result's page came up could be lost; the
-      long memory test could say `ALL PASSED` over RAM it couldn't test; its
-      keys' arrows were wrong characters on the cartridge; the menu's `MOVE`
-      didn't show the stick's directions; the text's background could take
-      other colours, and keep one, after the CPU was stopped a moment.
+      long memory test could say `ALL PASSED` over RAM it couldn't test.
     - Tests 2 to 7, the 8K and 16K tapes and the boot disk keep their old
       screens for now, but for the RAM test's page where 16K or more runs it.
       The 8K dead test on its own (`diag-deadtest`) is unchanged.

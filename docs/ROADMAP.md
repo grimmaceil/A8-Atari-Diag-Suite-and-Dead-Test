@@ -1,7 +1,7 @@
 # Roadmap
 
 Where the project stands, what is next, and what comes later. Updated
-2026-12-23. The decision log for the work in progress is the SDD ledger in
+2026-12-27. The decision log for the work in progress is the SDD ledger in
 `.superpowers/sdd/` (on disk, not in git).
 
 ## Released
@@ -22,7 +22,30 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   (128K, no longer made). Every other `-v0.16` file there matched that build. (Since
   2026-12-23 every build before v0.16.27 is in `_diag/old/`.)
 
-## Now (2026-12-23): the three ways, deployed as v0.16.29
+## Now (2026-12-27): one board on every screen
+
+Mike's rules of 2026-12-24 (`docs/superpowers/specs/2026-12-23-one-flow-one-page.md`):
+every part has one line, the same on every screen; green is a pass, red a
+fault; a bad chip is named on the dead test and the menu only. The pictures
+are `docs/superpowers/specs/2026-12-24-board-pictures.md`.
+
+- **Done:** the dead test, the menu, the RAM test and test 1 (v0.16.31 to
+  v0.16.33). Mike tested v0.16.33 on the MiSTer on 2026-12-27, set as a
+  400/800 and as an XL/XE: all of it passed.
+- **v0.16.34** (2026-12-27) has what he found: the long memory test's arrow,
+  the menu's arrows for MOVE, MOVE reaching `9=LONG RAM TEST` (with POKEY out
+  it couldn't be run), and the text's colours after the MiSTer core's pause
+  key. Mike hasn't tested it yet.
+- **Next, in this order:** tests 2 to 6 on the board; test 7; then the tapes
+  and the disks. These still have their old screens.
+- **For the tapes and disks:** the 32K tape shows garbage from about 11.6 to
+  16 s while it loads; a tape or disk stops at the first gap in the RAM and
+  says PASS (48K with the 8K at $6000 dead).
+- **After that:** the fault core's part 2, the 6-bit audio study, the co-sim's
+  final review and merge. The older lists below were written before the board:
+  check each item against it first.
+
+## Earlier: the three ways, deployed as v0.16.29 (2026-12-21)
 
 Mike, 2026-12-19: "Every prompt will need 3 options." Every function of
 every prompt, in the dead test, the suite and the menu, in every format,
@@ -31,10 +54,9 @@ answers to one keyboard key, one console key and one stick direction
 `docs/superpowers/specs/2026-12-19-three-ways-design.md`, plan
 `docs/superpowers/plans/2026-12-19-three-ways.md`.
 
-- **On `_diag`:** v0.16.29 (deployed 2026-12-21; on Mike's MaxFlash
+- **v0.16.29** (on Mike's MaxFlash
   since 2026-12-23): all of the plan, reviewed, one bench pass for all of
-  it (4,087 checks, 0 failed), 0 known gaps. v0.16.27 and v0.16.28 are
-  beside it; every older build is in `_diag/old/`. It carries: the
+  it (4,087 checks, 0 failed), 0 known gaps. It carries: the
   bench balanced by each suite's last time (0); the flow-first plan's
   Task 19 review fixes (1); the
   checks, one per prompt, function and way, each chip out alone and in
@@ -50,21 +72,7 @@ answers to one keyboard key, one console key and one stick direction
   as held; fire named when held, costing no other key; POKEY out with no
   way left going on by itself; the long memory tests checking their own
   page).
-- **Next:** Mike's hardware test of v0.16.29, with the fault core's part
-  1, by his test list (`.superpowers/results/three-ways/mike-test-list.md`,
-  on the share as `TEST-LIST-v0.16.29.md`): per format, per prompt, the
-  three ways and the exceptions, the fault core's steps, what only
-  hardware can prove. Then his calls on its rulings (section 6) and
-  wording (section 7), and fixes for what he reports.
-- **For Mike to rule:** the hint rows' wording; fire acts on no prompt;
-  either stick answers, each dropped alone when held; SPACE as the go-on
-  key; the skip on S, SELECT and left; the 8 s drop; the suite's fixed rows (FR-4); POKEY
-  out with no way left going on by itself (FR-3); the plain show's PIA
-  probe; the standalone's re-based pin; the costs: the 8K tapes' longer
-  loads (75 to 85 s more each), the boot disk's test 1 result about 3 s
-  later, test 1's self-check about 3 s longer, and an XL/XE RESET during
-  the boot disk or an 8K tape cold-starts.
-- **Then:** three parked minors (N1: with the keyboard and both sticks
+- **Left open then:** three parked minors (N1: with the keyboard and both sticks
   out, a fast finish of test 3 drops the console keys early; N2: a
   chattering console key dropped unnamed; N5: row 13 up to 44 columns
   with seven inputs held); the fault core's part 2; the 6-bit audio
@@ -73,7 +81,7 @@ answers to one keyboard key, one console key and one stick direction
   Mike's listen to the words' gate and his look at the wording); the
   flow-first plan's Tasks 20-22, with the 2026-12-15 audit's fix task
   (its items A1-A4 and A6, all still open) before Task 22; the co-sim's
-  final review and merge. Before any push: the audit's scrub (A5).
+  final review and merge.
 - **Side work:** the MiSTer fault core's part 1 (the inputs, GTIA and
   ANTIC not there, the chip-out pairs) is built and reviewed, and is on
   the MiSTer's SD card under a dated name, `Atari800_Faults_20261219.rbf`;
@@ -98,17 +106,17 @@ answers to one keyboard key, one console key and one stick direction
   - Task W, room for D2-D3's words: the words stored with holds (run lengths): done, v0.16.8. The same samples on the same scan lines; the 33 words take 22 banks in place of 28, so 8 banks were free (120-127) where 2 were;
   - the gate (it quiets the faint flicker between a vowel's pulses: Kokoro's 36 words 22 banks in place of 24): built and off; Mike took the plain words with the voice (2026-12-13). Gone since the flow-first plan's Task 12: its pin does the same at level 7, for the console speaker;
   - D2, POKEY's fault named by part (`POKEY      BAD: RANDOM, TIMER 1`; "pokey timer four bad"): done, v0.16.9. Its three words and POKEY's plain bank took three banks: five are free (123-127);
-  - D4, row 22 with bank 1 bad: built, for the next deploy. The keys row says `NO GO (BANK 1) SELECT=TONES OPTION=FLASH` (the design's `BANK 1 BAD: NO GO ON  SELECT=TONES` had no room for `OPTION=FLASH`); `NO RAM` only with no RAM anywhere. A 16K machine with bank 1 bad says it too;
+  - D4, row 22 with bank 1 bad: done. The keys row says `NO GO (BANK 1) SELECT=TONES OPTION=FLASH` (the design's `BANK 1 BAD: NO GO ON  SELECT=TONES` had no room for `OPTION=FLASH`); `NO RAM` only with no RAM anywhere. A 16K machine with bank 1 bad says it too;
   - D3, ANTIC's, GTIA's and the PIA's faults named by part (after D4: its words and speech nodes wait on room).
-  - BB1, room for the voice, D3's words and Task 12 (the bank-budget study, `.superpowers/sdd/2026-12-12-specific-diagnoses/bank-budget-findings.md`): built, for the next deploy. Three relocations, nothing anyone sees or hears changes: the "hello" into the dead test's speech bank, the suite's chip probes into test 2's bank, the plain banks seven into six. Six banks are free (122-127), three more than before; the dead test starts at bank 4 now (was 5).
-  - BB2, six more banks (the same study): built, for the next deploy. The first steps of the seven ROM turns, each in a bank of its own until now, share one bank (the turn's number picks them); nothing anyone sees or hears changes. Twelve banks are free (116-127). Test 1's self-check now covers the plain screens' banks too, still 90 banks in the same time.
-  - HW, a natural voice: the words remade with Kokoro-82M's af_heart (Mike: espeak "sounds like 1970's texas instruments. Do better!"), through the words' own filter, plain; "zero page" from its phonemes (Mike: "pay + d + zh works!"). Built, for the next deploy: `tools/mkvoice.py` makes the 44 recordings (D3's 8 among them, not spoken yet) byte for byte; the 36 words take 24 banks as before, twelve still free (116-127).
+  - BB1, room for the voice, D3's words and Task 12 (the bank-budget study, `.superpowers/sdd/2026-12-12-specific-diagnoses/bank-budget-findings.md`): done. Three relocations, nothing anyone sees or hears changes: the "hello" into the dead test's speech bank, the suite's chip probes into test 2's bank, the plain banks seven into six. Six banks are free (122-127), three more than before; the dead test starts at bank 4 now (was 5).
+  - BB2, six more banks (the same study): done. The first steps of the seven ROM turns, each in a bank of its own until now, share one bank (the turn's number picks them); nothing anyone sees or hears changes. Twelve banks are free (116-127). Test 1's self-check now covers the plain screens' banks too, still 90 banks in the same time.
+  - HW, a natural voice: the words remade with Kokoro-82M's af_heart (Mike: espeak "sounds like 1970's texas instruments. Do better!"), through the words' own filter, plain; "zero page" from its phonemes (Mike: "pay + d + zh works!"). Done: `tools/mkvoice.py` makes the 44 recordings (D3's 8 among them, not spoken yet) byte for byte; the 36 words take 24 banks as before, twelve still free (116-127).
 
-  Then the flow-first plan's Tasks 8-22. Task 8, the bad-PIA round, is built for the next deploy:
+  Then the flow-first plan's Tasks 8-22. Task 8, the bad-PIA round, is built:
   with the PIA bad the dead test's round reads nothing of it (bank 1 on its own, banks 2 and 3
   `NOT CHECKED (PIA)`, no sticks), a key goes on with bank 1 proved (the hand-over's PIA gate is
   gone), and its two banks take 123 and 124 (three free: 125-127). Task 9, the lines after a
-  bad-PIA round, is built for the next deploy: every OS part and chip named with the PIA bad too,
+  bad-PIA round, is built: every OS part and chip named with the PIA bad too,
   the PIA last (its code and "P I A bad"), the lines' screens and keys reading nothing of a bad
   PIA, and a key going on from a line with bank 1 proved; no bank taken (the room came from the
   lines' screens: no RAM rows there now), the known gaps 12 -> 1 (Task 11's).
@@ -287,7 +295,7 @@ The wording question is answered (ruling R38; Mike: 'say "skipped"'): a skipped 
 - **The docs:** version 0.16 in the guide and the README, "New in 0.16", the CHANGELOG entry, the sources list's phase 0 rows.
 - **Not in this wave:** the simulator's PIA start state (ruling R36: the first step of the tree's phase 1), and every deferred minor the triage gives a later plan (`final-review-D.md`'s table: 77 items, each with its plan).
 
-**What `_diag` holds now:**
+**What `_diag` held then:**
 - The 8 Mbit cartridge (`.car` and `.bin`), the boot disk, the 16k system tape and the 32k+ tape are the fix wave's build (built and deployed 2026-11-28 19:51).
 - The disk set and the other tapes are Task 5b's (b018445): nothing since changed them.
 - To rebuild the checkpoint: `git checkout good-2026-11-28`, then `python tools/build.py`.
@@ -306,7 +314,7 @@ The wording question is answered (ruling R38; Mike: 'say "skipped"'): a skipped 
 
 **The deferred minors:** all 100 (the ledger's `minor (deferred)` lines and `.superpowers/sdd/final-review-triage.md`) are triaged in `final-review-D.md`: 5 fixed in the fix wave, 18 need nothing, 77 go to a later plan of the gap roadmap (`docs/superpowers/plans/2026-11-29-gap-roadmap.md`), named there.
 
-## Next: Mike's MiSTer fault run (2026-11-30)
+## Earlier: Mike's MiSTer fault run (2026-11-30)
 
 Mike ran the fault core (Part B build) with the v0.16 cartridge, by its test script, and answered the 17 questions. The findings were reproduced in the simulator on both machines. The reports are on disk, not in git, in `.superpowers/sdd/2026-11-30-mister-findings/`: `REPORT.md` (with its "Revision 2" section), `mike-answers.md`, `xl-mode.md` and `matrix-xl.md` (every fault-core option, 225 runs). The design is `docs/superpowers/specs/2026-11-30-signals-and-mister-fixes-design.md`, **Revision 2**: Mike's answers recorded, the fixes FX1-FX13, the part colours. Mike: "yes 1-4 your picks, yes when findings land start building."
 

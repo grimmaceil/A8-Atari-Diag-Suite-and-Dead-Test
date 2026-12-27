@@ -4,6 +4,9 @@ What each screen looks like, by "Mike's rules after v0.16.30" in `2026-12-23-one
 the same on every screen. `op-page-text` (`tools/deadtest.py`) reads these pictures in this order and compares them with
 what `src/deadtest/rows.txt` makes, so a line, a word or a key that changes in the table changes here too.
 
+Built, as of v0.16.34: pictures 1 to 25, the dead test, the menu, the RAM test and test 1. Pictures 26 to 37, tests 2 to 7, are
+what comes next: those tests still have their old screens.
+
 `>` and `<` are the arrows, `^` and `v` up and down, `$xxxxxxxx` a CRC32, `V0.16.xx` the version. On a test's screen, what stands on a line that the
 table leaves blank is the test's own drawing (in brackets where it stays as it is). A name with no result hasn't run yet.
 A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST, black else.

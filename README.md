@@ -126,11 +126,14 @@ real 48K 800: every test, straight from power-on; its dead test (0.15)
 in that 800 (with its first RAM board out too) and in a real 800XL. In 0.16
 the dead test's naming of the OS chips, ANTIC, GTIA, POKEY and the PIA with
 no RAM has run in that 800, and the console speaker in the 800 and the
-800XL. The dead test's new page and spoken lines, the new pages of the RAM
-test, test 1 and the menu, the three ways of every prompt, the 8k tapes in
-parts and the serial log have so far run in the simulator only. Not tried
-yet: a physical disk drive, and the cassettes on a real machine. Reports
-from other machines are welcome.
+800XL. The dead test's new page and spoken lines and the new pages of the
+RAM test, test 1 and the menu passed on a MiSTer, set as a 400/800 and as an
+XL/XE (v0.16.33, 2026-12-27); they have not run on a real machine yet. The
+changes of v0.16.34 (the long memory test's arrows, the menu's arrows and its
+way to the long test without a keyboard, the text's colours after the MiSTer
+core's pause), the 8k tapes in parts and the serial log have so far run in
+the simulator only. Not tried yet: a physical disk drive, and the cassettes on
+a real machine. Reports from other machines are welcome.
 
 ## New in 0.16 (in work, not yet released)
 
@@ -159,7 +162,7 @@ longer made.
   starts once the machine is warm is caught. It goes on when you press SPACE,
   START or a stick's right, whatever else is bad, but not with bank 1 of the
   RAM bad.
-- **It says what is wrong with each part:** which bits of a RAM bank, an OS
+- **It says what is wrong with each part:** every bad bit of a RAM bank, an OS
   chip not there, unstable or in the wrong socket, which half of a 1200XL's
   OS, POKEY's timer 4, the PIA's register select. A bad PIA no longer hides
   the rest: banks 2 and 3 and an OS that reads right get their result.
@@ -171,7 +174,8 @@ longer made.
   verdict and the words say so.
 - **The menu is the results page** (the cartridge and the 32k+ tape): line 8
   and the separate results page are gone from it. The number at the right of
-  a line runs its test.
+  a line runs its test. On the cartridge SELECT, OPTION and the stick reach the
+  long memory test too, so it can be run with no keyboard.
 - **Going on with an OS chip missing:** from the dead test the cartridge
   starts its tests with no routine from the OS ROM, in its own font.
 - **A chip that lets go after the dead test** is caught too: the suite

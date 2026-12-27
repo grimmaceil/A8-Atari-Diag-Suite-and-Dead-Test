@@ -1,4 +1,9 @@
-# One flow, one page (2026-12-23): a plan, nothing built
+# One flow, one page (2026-12-23)
+
+**Where it stands (2026-12-27):** the dead test, the menu, the RAM test and test 1 are built on the board. Mike tested them
+as v0.16.33 on the MiSTer, set as a 400/800 and as an XL/XE, and they passed. v0.16.34 has the fixes for what he found: the long RAM
+test's arrow, the menu's arrows for MOVE, MOVE reaching `9=LONG RAM TEST`, the text's colours after the MiSTer core's pause
+key. Next: tests 2 to 6, then test 7, then the tapes and disks.
 
 Mike, 2026-12-23: "Replan the flow and be logical. The idea is the most clear diagnostic info, not a confusing
 inconsistent maze." "Run what you can with the faults that are detected in a smart order." "Every damn page looks
@@ -47,7 +52,7 @@ test and menu".
 4. **RAM is spoken in the fault round,** pass or fail, like every other row.
 5. **Test 1 reads the ROMs whatever the PIA does.** A match is OK. The PIA only switches an XL/XE's ROMs in and out; it has
    nothing to do with a CRC32, nor with a 400/800's ROMs at all.
-6. **His next cartridge** has the dead test, the menu, the RAM test and test 1 on this board. No patches to the old screens.
+6. **His next cartridge** has the dead test, the menu, the RAM test and test 1 on this board (v0.16.31 to v0.16.33). No patches to the old screens.
 
 7. **Red is for faults only,** on every screen: "Red is also a bad color to use for ram test and should only be used for
    faults". A test at work (its border, its bars) never uses red or anything near it.
@@ -147,11 +152,3 @@ So: when a case doesn't fit, change the table or take a path out. Never add a ro
    old words. The guide's dead test chapter becomes the table, the page and the codes.
 5. Checks: each row's part bad alone, on a 400/800 and an XL/XE, with RAM and without: the page and the words follow the
    table. Then Mike's machines.
-
-## The tree on 2026-12-23, evening
-
-- `rom-id` at fe1e394 (v0.16.29, deployed) with **uncommitted work of task AT1** (`src/deadtest`, `tools/deadtest.py`,
-  docs). Another session was working there. Don't discard it: ask Mike whether it is finished or dropped, as this plan
-  replaces most of what AT1 and AT2 patch.
-- Worktree `atari-diag-ramresults`, branch `ram-results`: task RM (bad chips off the RAM test). It fits this plan.
-- Nothing is pushed: no push until Mike has tested and says so.
