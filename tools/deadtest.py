@@ -3760,6 +3760,17 @@ def op_suite_press(screens, events, out):
     return miss
 
 
+def op_suite_pause(screens, events, out):
+    """No text colour but black for more than a frame and a half from test 2's page on (the menu's rows change theirs all the time),
+    but while the CPU is held: what COLPF2 had then stays till it goes on, the core's own."""
+    on = [float(t) for t in re.findall(r'^on \d+: ([\d.]+) s', out, re.M)]
+    t0, halts = (on + [0] * 5)[4], on[4:24:2]
+    w = [(ln / LPS, v) for ln, r, v in events if r == 0xD018 and ln > t0 * LPS]
+    w = [x for i, x in enumerate(w) if not i or x[1] != w[i - 1][1]]
+    return [f'{t:.2f} s: the text ${v:02X} for {u - t:.2f} s' for (t, v), (u, _) in zip(w, w[1:]) if v and u - t > .025 and not any(t <= h + .002 and u < h + .33 for h in halts)][:8] or \
+        ['test 2 never came'] * (not t0)
+
+
 def op_suite_menus(machine, runs, last, own, screens, events, out):
     """The menu each time it shows, half a second after it came: runs in order, [(results, the chosen name's letters)], letter for
     letter but own's, {line: text}; all but the end's quiet, the border black. last: None, or the end's: its border, and the notes (POKEY out: the speaker's) from the last menu's start on, once
@@ -3892,6 +3903,13 @@ CHECKS.update({f'rm-skip{c}': ('diag-cart-8mbit.car', m + SUITE + ['--on', f'~RA
                for c, m, at in (('', ['--gtiadead'], 6), ('-xl', XL3 + ['--gtiadead'], 16), ('-good', [], 4))})
 CHECKS.update({'op-suite-menu-rows': (None, [], [('fn', 0, op_suite_menurows)]),
                'op-suite-menu-keys': (None, [], [('fn', 0, op_suite_menukeys)]),
+               # the CPU held 0.3 s and more at each [Atari] key in test 2 (the MiSTer core's pause: right Alt is both), ten times, each at
+               # another place in the frame: the frame clock isn't called missing, and no row's colour stays past its frame, there or in test 3
+               'op-suite-pause': ('diag-cart-8mbit.car', SUITE + ['--peek', 'EC-EC', '--dtres', dtres(**GOODDT['800'])] + sum((['--on', *w] for w in (
+                   ('RAM TEST  &&=GO ON@1', 'KB:21'), ('~CARTRIDGE  BANK 1', 'KB:3E'), ('TEST 1&&=GO ON@1', 'KB:21'), ('~|MENU @1', 'KB:1E'),
+                   *[w for i in range(10) for w in (('~PRESS EVERY@.7', f'KB:27,HALT:{.3 + i * .0017:.4f}'), ('~PRESS EVERY@.7', f'KB:{0x15 + i:02X}'))],
+                   ('~PRESS EVERY@1', 'CON:START'), ('~=MENU@2', 'KB:21'), ('~|MENU @2', 'CON:START'), ('~ONE DEAD@1', 'CON:SELECT'), ('~ONE DEAD@1', '-'))), [])
+                   + ['--onend', '0.5'], [('out', 'BSS $0800 +EC: 00', 150), ('fn', 150, op_suite_pause)]),
                'op-suite-press': (None, [], [('fn', 0, op_suite_press)]),
                'op-suite-menu-items': (None, [], [('fn', 0, op_suite_menuitems)]), **op_suite_menu_checks()})
 

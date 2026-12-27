@@ -1078,10 +1078,18 @@ waits for the picture's end, VCOUNT 112, giving the board's rows their colour
 on the way (`PAINT`), and out of the last frame's end first. Before D3's FX3 it had no count, so with ANTIC's VCOUNT
 stuck (0 or 200 on the MiSTer's fault core) a key after the dead test's
 `ANTIC BAD` went on to a suite that sat in it for good, blind. Now each
-side is counted, 256 tries, then on, with `NOCLK`
+side is counted, 256 tries (to the picture's end twice 256, below), then on, with `NOCLK`
 (`vars.asm`, BSS+$EC, among the system tests' bytes; cleared with the BSS
 page at the suite's entry) set to 1. It uses A and Y (X kept on the
-stack). What a missing clock means is the caller's:
+stack).
+
+(Twice: on the MiSTer right Alt is the Atari key, KBCODE $27, and the core's `halt_request` too, so Main stops the CPU while it is
+down and ANTIC goes on. A stop at line 200 that ended at line 50 had 200 of the 256 tries spent and 174 to go: `NOCLK`, for good.
+From then `vsync` painted nothing, and every key's click, in `delay`, left COLPF2 at whatever line it ended on, in the blank a byte
+that is no row's: the whole screen in it till the next key, once in the letters' own brightness (Mike, v0.16.33, tests 2 and 3).
+`op-suite-pause`: `sim.py --on`'s `HALT:SECS`.)
+
+What a missing clock means is the caller's:
 
 - (Up to v0.16.26 on the tapes and disks; the cartridge's since Task 18,
   everyone's since the flow-first plan's Task 19: see the last bullet.)

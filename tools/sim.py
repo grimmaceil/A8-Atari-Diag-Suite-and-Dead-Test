@@ -301,8 +301,10 @@ The other chips' faults (the dead test's chip checks):
                            asked, a press into words), and SECS more if
                            given. ACTIONS: KB:CODE, CON:KEY or JOY:DIR as
                            --kb, --con and --joy name them, each [:HOLD]
-                           (0.5 s), several with commas (together), or -
-                           (none: a place the walk passes). Each prints
+                           (0.5 s), several with commas (together), HALT:SECS
+                           (the CPU held that long, ANTIC going on: the MiSTer
+                           core's pause while right Alt, its Atari key, is down),
+                           or - (none: a place the walk passes). Each prints
                            'on N: SECS s COND' and the screen then and 1 s
                            later ('--- screen at' as --snap's, to 1 ms).
                            Ruling T2-2 of the three-ways plan (tools/
@@ -2646,7 +2648,7 @@ def _main():
     ap.add_argument('--on', action='append', nargs=2, default=[], metavar=('COND', 'ACTIONS'),
                     help="a press when the screen says so: COND [~][!]TEXT[@SECS] (TEXT on the screen, "
                     "!: not; quiet for a second, ~: not asked; SECS more), ACTIONS KB:CODE, CON:KEY, "
-                    "JOY:DIR each [:HOLD], with commas, or -; given again: in turn")
+                    "JOY:DIR each [:HOLD], HALT:SECS, with commas, or -; given again: in turn")
     ap.add_argument('--pot', type=int, default=228, metavar='VAL',
                     help='POT0-7 read VAL, a paddle in every port (228: nothing plugged in)')
     ap.add_argument('--onend', type=float, default=None, metavar='SECS',
@@ -3297,6 +3299,7 @@ def _main():
     lowsnap = None
     insert_at = to_line(a.insert[0]) if a.insert else None
     frame = 0
+    halted = 0                             # --on's HALT: the CPU held to this line
     p1_s = p1_cur = None                   # the lowest S while test 1's readers were in page 1
     auto = Auto(hw, [d for d in a.deny.split(',') if d], a.skip, a.menuwalk,
                 [0x32 if c == '0' else 0x35 if c == '8' else 0x30 if c == '9' else WALK[int(c) - 1]
@@ -3367,7 +3370,7 @@ def _main():
             print(f'cpustop: ${mpu.pc:04X}'
                   + (f' (bank {hw.carbank})' if cpustop[0] is not None else '')
                   + f' at {hw.line / LINES_PER_MS / 1000:.2f} s')
-        if stopped:                        # (--cpustop: nothing runs, time goes on)
+        if stopped or hw.line < halted:    # (--cpustop, HALT: nothing runs, time goes on)
             mpu.processorCycles += 114 * hw.turbo     # (a scan line a turn)
         else:
             mpu.step()
@@ -3416,7 +3419,9 @@ def _main():
                 for act in (x for x in acts.split(',') if x != '-'):
                     kind, val, *h = act.split(':')
                     kind, val = kind.upper(), val.upper()
-                    if kind == 'KB':
+                    if kind == 'HALT':
+                        halted = hw.line + to_line(val)
+                    elif kind == 'KB':
                         hw.press(hw.line, *((val, None) if val in ('SHIFT', 'CONTROL', 'BREAK')
                                             else ('KB', int(val, 16))), float(h[0]) if h else 0.5)
                     elif kind == 'CON':

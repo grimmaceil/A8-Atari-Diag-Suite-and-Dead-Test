@@ -201,7 +201,9 @@ tnextv	ldx TIDX
 ; vsync: wait for the end of the picture, VCOUNT 112, once a frame, and give the rows their colour on
 ; the way (PAINT). Out of the last frame's end first, then to this one's; what follows has the 38
 ; lines (PAL: 88) to there and the 32 above row 0 before a row can miss its colour. Each side
-; counted, 256 tries (510 lines, below's 256: a PAL frame is 312, its picture's end at 224), then on,
+; counted, 256 tries (510 lines; below's 256 twice: a PAL frame is 312, its picture's end at 224, and the
+; MiSTer core stops the CPU, not ANTIC, while right Alt, its Atari key, is down: up to 223 lines spent, then
+; 224 more; once was too few, and NOCLK is for good: no row painted but by a wait that ends anywhere), then on,
 ; with NOCLK set: the frame clock is missing (ANTIC's
 ; VCOUNT stuck, or never reaching 112). From then every frame is one the
 ; CPU counts (vs_cpu, about 30,900 cycles: an NTSC frame is 29,868, 262
@@ -227,6 +229,8 @@ vs_1	lda VCOUNT
 	bne vs_1
 	beq vs_nc
 vs_t	jsr below		; to this one's
+	bcs vs_x
+	jsr below
 	bcs vs_x
 vs_nc	lda #1			; a side ran out: no frame clock
 	sta NOCLK
