@@ -22,7 +22,7 @@ git, only these numbers and names), so the build never needs the dumps:
                             (tools/mkrows.py makes the page's lines of them)
 
 SYSROMS: the ROM dumps, each named '... - CRC XXXXXXXX.rom' by its bytes'
-CRC32 (default //nas/share/ATARI800/_sysroms, Mike's _sysroms).
+CRC32 (default the share's _sysroms: share.py).
 The XEGS's game has no dump of its own: it is the first 8K of the XEGS's
 32K chip (XEGS32: the game, BASIC, the OS, in that order; --check says so).
 
@@ -39,13 +39,14 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mkdtext   # noqa: E402
+from share import SHARE   # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LIST = Path(os.environ.get('ATARI_ROMLIST') or ROOT / 'src' / 'common' / 'roms.txt')
 # (ATARI_ROMLIST: a shorter list, for bench work only (the ROM-loop task):
 # its tables are written over the committed ones; run again without it to
 # put the whole list's back, byte for byte, before any commit or deploy)
-SYSROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'
+SYSROMS = Path(SHARE) / '_sysroms'
 OUT = {
     'romtab': ROOT / 'src' / 'common' / 'romtab.asm',
     't1tab': ROOT / 'src' / 'system' / 't1tab.asm',

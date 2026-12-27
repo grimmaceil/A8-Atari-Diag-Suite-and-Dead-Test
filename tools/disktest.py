@@ -24,15 +24,16 @@ build.py does, so nothing else may build then); then the checks run, each
 its own simulator.
 """
 import functools
-import os
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from share import SHARE
+
 ROOT = Path(__file__).resolve().parent.parent
-ROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'  # (ATARI_SHARE: a copy of the share)
+ROMS = Path(SHARE) / '_sysroms'
 
 
 def sysrom(crc):

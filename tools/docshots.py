@@ -4,7 +4,8 @@ save screens as PNGs (docs/img), plus color swatches and their RGB values.
 
 The pictures use the MiSTer Atari800 core's NTSC palette (ntsc.act) and the
 font from a real OS ROM, so the colors are the ones the core shows. ROMs and
-palette are not in the repo: point --sysroms and --palette at your own.
+palette are not in the repo: share.py says where they are, or --sysroms and
+--palette do.
 
     python tools/docshots.py [--sysroms DIR] [--palette FILE] [--only NAME]
 """
@@ -15,11 +16,12 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from share import SHARE
+
 ROOT = Path(__file__).resolve().parent.parent
 IMG = ROOT / 'docs' / 'img'      # the guide's pictures, with callouts
 RAW = IMG / 'raw'                # the screens as captured
 CAS = ROOT / 'build'            # (plain names; cassettes/ has the version in them)
-SHARE = Path('//nas/share/ATARI800')
 
 OS800 = '0E86D61D'               # the ROMs by the CRC32 their names end with:
 OSXL = '1F9CD270'                # 400/800 OS rev B NTSC, XL/XE OS rev 2,
@@ -230,8 +232,8 @@ def fastbuilds():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--sysroms', type=Path, default=SHARE / '_sysroms')
-    ap.add_argument('--palette', type=Path, default=SHARE / 'ntsc.act')
+    ap.add_argument('--sysroms', type=Path, default=Path(SHARE) / '_sysroms')
+    ap.add_argument('--palette', type=Path, default=Path(SHARE) / 'ntsc.act')
     ap.add_argument('--only', action='append')
     ap.add_argument('--annotate', action='store_true', help='only redraw the callouts')
     ap.add_argument('--nofast', action='store_true', help='use the FAST builds already in build/')

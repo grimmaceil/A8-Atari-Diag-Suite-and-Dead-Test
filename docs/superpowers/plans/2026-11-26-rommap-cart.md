@@ -17,7 +17,7 @@
 - Reads are made with ANTIC DMA off (DMACTL = 0), as the dead test's read banks make them.
 - Only 400/800 machines use the ROM-board model; XL/XE and every existing simulator option behave exactly as before (--swapchips, --nochip, --romchip and the --rom* faults stay as they are).
 - Commit locally, never push. Release files in carts/ cassettes/ disks/ disk-set/ are restored (`git checkout -- carts cassettes disks disk-set`) and never committed.
-- Builds deploy to //TRUENAS/Media/games/ATARI800/_diag (build.py does it); use --nodeploy while iterating.
+- Builds deploy to //nas/share/ATARI800/_diag (build.py does it); use --nodeploy while iterating.
 
 ## Review Focus
 

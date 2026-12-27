@@ -15,7 +15,6 @@ time ('!text': never seen by then). Event checks count the writes of a value
 to a register (the simulator's --events log) between two times.
 """
 import functools
-import os
 import re
 import subprocess
 import sys
@@ -28,7 +27,8 @@ TOOLS = ROOT / 'tools'
 sys.path.insert(0, str(TOOLS))
 import simpool
 import suitepool   # noqa: E402
-ROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'  # (ATARI_SHARE: a copy of the share, on a bench machine)
+from share import SHARE   # noqa: E402
+ROMS = Path(SHARE) / '_sysroms'
 
 
 def sysrom(crc):

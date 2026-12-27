@@ -50,8 +50,9 @@ import threading
 import time
 from pathlib import Path
 
+from share import SHARE
+
 ROOT = Path(__file__).resolve().parent.parent
-SHARE = os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')
 HOSTSFILE = ROOT / '.superpowers' / 'bench-hosts.json'
 # the last bench run's build/suites/durations.json, kept beside the hosts file
 # (outside git, outside build/): bench.py brings it back after a run and puts it

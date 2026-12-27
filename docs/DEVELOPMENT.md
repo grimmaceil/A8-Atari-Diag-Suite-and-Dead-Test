@@ -116,10 +116,15 @@ pins the standalone's other bytes: its md5 with the title row's 30 bytes
 after ` DEAD TEST` set to $80 and the `.car` header's sum made again, as
 e4ed5e6 built it (its whole md5 changes with each number: D2).
 
-Only `--deploy` copies the release files to the share (`SHARE` in
-`tools/build.py`: the author's MiSTer `_diag` folder; change it for yours;
-the environment variable `ATARI_DEPLOY_DIR` names another folder, as
-`tools/buildtest.py`'s checks do). It raises the build number first (it
+Only `--deploy` copies the release files to the share's `_diag` folder.
+**The share** is one folder: `_sysroms/` (the ROM dumps), `ntsc.act` and
+`pal.act` (the palettes), `_diag/` (the deploys). `tools/share.py` is the one
+place that reads where it is: the environment variable `ATARI_SHARE`, or else
+`tools/share.local`, one line with its path, such as `//nas/share/ATARI800`
+(keep it out of git: list it in `.git/info/exclude`). A plain build needs
+neither; what does need the share fails with `NO ROM SHARE` and what to set.
+For a deploy the environment variable `ATARI_DEPLOY_DIR` names another folder, as
+`tools/buildtest.py`'s checks do. A deploy raises the build number first (it
 rewrites `build.py`'s `VERSION` line: commit that with the deploy and its
 `CHANGELOG.md` line), builds, copies, and then prints the dead test's known
 gaps (`KNOWN GAPS (n): name ...`, `deadtest.py`'s `KNOWN_GAPS`: a deploy
@@ -4662,9 +4667,8 @@ out of memory with every suite at once):
   drops; `bench.py --attach` follows it again), follows its log, and
   copies its `build/suites/` back. The hub runs the simulator under PyPy
   (`"python"` in the hosts file; about twice CPython's speed there, the
-  same output) with `ATARI_SHARE` naming its copy of the ROM share (the
-  variable `carttest.py`, `disktest.py`, `mkromid.py` and `sim.py`'s
-  `--palette` read in place of the share's network path).
+  same output) with `ATARI_SHARE` naming its copy of the ROM share (it wins
+  over `tools/share.local`, which goes along with `tools/`: `share.py`).
 - **Sizing the bench:** each machine's physical cores less one (one core left for
   the machine's own work: the hub's suites and ssh, the remotes' ssh; 2026-12-19:
   the fastest machine 15 of its 16, the hub 27 of 28, a virtual machine 19 of its 20).

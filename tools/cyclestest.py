@@ -234,6 +234,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / 'tools'
 sys.path.insert(0, str(TOOLS))
 import sim   # noqa: E402
+from share import SHARE   # noqa: E402
 from py65.devices.mpu6502 import MPU   # noqa: E402
 
 PC0 = 0x2000            # where an instruction runs (RAM)
@@ -550,7 +551,7 @@ def check_selects():
     return not bad, f'{len(bad)} of {len(want)} differ' if bad else ''
 
 
-ROMS = Path(os.environ.get('ATARI_SHARE', '//nas/share/ATARI800')) / '_sysroms'  # (as the suites)
+ROMS = Path(SHARE) / '_sysroms'  # (as the suites)
 OS800, OSXL = '0E86D61D', '1F9CD270'    # 400/800 OS rev B NTSC; XL/XE OS rev 2
 DIAG = ROOT / 'build' / 'diag-cart-8mbit.car'
 LINE, LINES = 114, 262                  # clocks in a scan line, scan lines in a frame (NTSC)

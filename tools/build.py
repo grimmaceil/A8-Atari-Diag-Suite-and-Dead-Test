@@ -47,6 +47,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
+from share import SHARE             # noqa: E402
 import mkrows                       # noqa: E402  (the one page's table: rows.txt)
 from mkcar import CODEMAX           # noqa: E402  (a dead bank's code: $A000-$BEFF)
 MADS = ROOT / 'tools' / 'bin' / ('mads.exe' if os.name == 'nt' else 'mads')   # MADS 2.1.9: the release's own binary for the system
@@ -55,8 +56,7 @@ CASSETTES = ROOT / 'cassettes'  # the release tapes (in git): what users load
 DISKS = ROOT / 'disks'          # the release disks (.atr, in git): the boot disk, the 16k memtest's, BASCRC's
 DISKSET = ROOT / 'disk-set'     # the disk set (.atr, in git): the 8k tapes as disks
 CARTS = ROOT / 'carts'          # the release cartridges (.bin, .car, .rom; in git)
-SHARE = Path('//nas/share/ATARI800/_diag')   # the tapes, in the MiSTer Atari800 core's folder
-DEPLOY = Path(os.environ.get('ATARI_DEPLOY_DIR') or SHARE)   # where a deploy copies (buildtest.py: scratch)
+DEPLOY = Path(os.environ.get('ATARI_DEPLOY_DIR') or f'{SHARE}/_diag')   # where a deploy copies: the share's _diag (buildtest.py: scratch)
 # The version: in every release file's name (diag-...-v0.16.1.cas) and at
 # the right of every screen's title bar, so a file and what it shows can be
 # matched. One digit before the point, one or two after (the release, v0.16),

@@ -128,7 +128,7 @@ v0.15's (3 s on a pass, 30 s on a chip fault, a RAM fault halts).
 
 A new list in the repo (one line per ROM, by CRC32: its class, its display
 name, its spoken words), read by the build tools, with the bytes taken from
-`//TRUENAS/Media/games/ATARI800/_sysroms` by the CRC32 in each file's name
+`//nas/share/ATARI800/_sysroms` by the CRC32 in each file's name
 (as `carttest.py` does). Every CRC32 below is in `_sysroms` and checked.
 
 **Atari production (PASS):**

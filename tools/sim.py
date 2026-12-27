@@ -719,6 +719,7 @@ import re
 import sys
 
 from py65.devices.mpu6502 import MPU
+from share import SHARE
 
 LINES_PER_MS = 15.7
 SER_BYTE = 1860                 # a byte at 9600 baud, POKEY cycles: 10 bits of 186
@@ -2684,7 +2685,7 @@ def _main():
                     help='LO-HI (hex): no RAM there; reads float, writes are lost')
     ap.add_argument('--dmabus', action='store_true',
                     help='400/800: $A000-$BFFF with nothing there reads $00 while DMACTL is on')
-    ap.add_argument('--palette', default=os.environ.get('ATARI_SHARE', '//nas/share/ATARI800') + '/ntsc.act',
+    ap.add_argument('--palette', default=SHARE + '/ntsc.act',
                     help='768-byte RGB palette for --shot (the MiSTer core palette)')
     ap.add_argument('--flaky', help='BANK:BIT:P[:FROM]  a bit (1-based) of RAM bank BANK '
                     '(1-3: 16K each from $0000) that reads wrong with chance P per read; from FROM '
