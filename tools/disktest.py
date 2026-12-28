@@ -252,8 +252,8 @@ CHECKS = {
     # disk-sector-spk-menu: a piece's own copy of the loader, the RAM
     # piece's (RAM16, DLFETCH: the longest, 14 bytes short of page 7's end
     # before it), going on by itself from its summary to the menu's piece
-    # (from 45.36 s, measured: 44.03 s before the three-ways plan's start
-    # test), whose first sector fails once, until SPACE at 48 s; then the
+    # (from 46.39 s, measured; the summary's last beeps end at 41.1 s),
+    # whose first sector fails once, until SPACE at 48 s; then the
     # menu's piece, which goes on to test 1's (its page by 60 s). The XL/XE only: the code is the boot's
     # (dl_in), which the stub's pair runs on both machines. v0.16: POKEY's
     # alone
@@ -261,7 +261,7 @@ CHECKS = {
                                [sectortone(0, 4.5), (6, 'COLBK $C8')])
        for x, m in (('', ['--ram', '0xC000']), ('-xl', ['--xl']))},
     'disk-sector-spk-menu': (real_disk, ['--xl', '--diskerr', '@MENU:1', '--kb', '21:48:0.25'],
-                             [sectortone(40, 48.5), (60, '#1#roms')]),
+                             [sectortone(42, 48.5), (60, '#1#roms')]),
     # 16K and up: the one-part RAM test, its summary goes on by itself (the
     # third code), to the menu's piece and the ROM test
     'ram16': (real_disk, ['--xl', '--key', '12'],
@@ -316,9 +316,9 @@ CHECKS = {
                     [(130, '!PASSES 1'), ('fn', 130, functools.partial(_ramhalt, 90))]),
     # ruling FW-1 on the boot disk (its pieces' waitrel calls wrdrop in low RAM, WRLOW, which
     # the boot sectors put there): START stuck from 80 s, at test 1's result (the CONSOLE
-    # piece's): the menu by 92 s, the console keys dropped and START named (INOK $0D)
+    # piece's): the menu by 93 s, the console keys dropped and START named (INOK $0D)
     'wr-stuck-start': (real_disk, ['--xl', '--con', 'START:80:999', '--bss', '0x0800', '--peek', 'D7-D7'],
-                       [(92, '|SPACE/START/]=RUN'), inok(96, 0x0D)]),
+                       [(94, '|SPACE/START/]=RUN'), inok(96, 0x0D)]),
     # Task RM (Mike, 2026-12-23: carttest.py's rm-*, found-*-final): the PIA
     # bad from power-on (A0 at 0) on an XL/XE: the RAM summary (from 19 s) the
     # RAM's alone, bank 4 NOT CHECKED, never red; the PIA on a line of its own, BAD CHIPS, on the
@@ -396,13 +396,13 @@ CHECKS = {
     # the cartridge's). S at 10 s (t1-skipram's: the flow-first plan's Task
     # 19), test 1 judged (its result from 21.1 s
     # since 0.16's Task 5b; the presses after it were set for Task 5's
-    # 26.9 s, which stays inside them); START at 29 the menu; 0 at 35 the RAM test again, bank 2
+    # 26.9 s, which stays inside them); START at 29 the menu (up at 35 s: the pieces are longer); 0 at 35 the RAM test again, bank 2
     # D4 (its summary by 59 s); START at 61 the menu; 1 at 71 test 1;
     # START at 85 the menu
     't1-rerun': (real_disk, ['--xl', '--osrom', OSXL, '--stuck', '2:5:0',
                              '--kb', 'BE:10:1,32:35:0.3,1F:71:0.3',
                              '--con', 'START:29,START:61,START:85'],
-                 [(16, 29, 'TEST 1 PASS'), (29, 35, ' 1 ROMS             PASS'),
+                 [(16, 29, 'TEST 1 PASS'), (29, 36, ' 1 ROMS             PASS'),
                   (61, 71, ' 0 RAM              fail 2'),
                   (83, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
                   (83, 'TEST 1 NOT JUDGED: RAM FAULT'), (72, 85, '!TEST 1 PASS'),
@@ -482,38 +482,33 @@ CHECKS = {
     'xe': (real_disk, ['--xe', '--xejunk', '--auto'],
            [(40, '11|BANK 4     OK   64K'), (40, '12|BANKS 5-8  OK   64K'), (40, ' 0|PASS'),      # (the machine: the old menu's row 22, left of its name)
             (64, ' 0 RAM              PASS'), (64, '|SPACE/START/]=RUN'), (64, '22|XL/XE 128K ')]),      # (the older menu: the machine and all its RAM, mtotal)
-    # a stuck bit in an extended bank (--stuck xN: bank N + 5): BANK 4's
-    # line is BAD with the bit (which bank: the menu's line 0), and main RAM's
-    # bank 2, whose addresses the extended banks share, still passes (bank
-    # 7's summary is up from 42.1 s, bank 6's from 40.6 s: the 44 s look;
-    # 41.5 s and 40.0 s, the 42 s look, before D3 Task 12's fix wave made
-    # the RAM piece's stage 2 a page longer, so the loader area it tests).
-    # xe-bank7: D2 stuck high in extended bank 2; then the menu's line 0
-    # (from 66.5 s: the 68 s look). xe-bank6: D7 stuck low in bank 1.
-    # xe-bank8: D0 stuck high in bank 3, the last (its summary from 42.1 s)
+    # a stuck bit in an extended bank (--stuck xN: bank N + 5): line 12, BANKS 5-8, is
+    # BAD with the bank and the bit, and main RAM's bank 2, whose addresses the extended banks
+    # share, still passes, as does bank 4 (the summary is up from 25 s, the menu's piece from 42 s
+    # with --auto: the 40 s look). xe-bank7: D2 stuck high in extended bank 2; then the menu's
+    # line 0. xe-bank6: D7 stuck low in bank 1. xe-bank8: D0 stuck high in bank 3, the last
     'xe-bank7': (real_disk, ['--xe', '--stuck', 'x2:3:1', '--auto'],
-                 [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 2'),
-                  (44, ' 0|FAULT: BANK 4'),
+                 [(40, ' 3|BANK 2     OK'), (40, '11|BANK 4     OK   64K'), (40, '12|BANKS 5-8  BAD: BANK 7 BIT 2'),
+                  (40, ' 0|FAULT: BANKS 5-8'),
                   (68, ' 0 RAM              fail 7')]),
     'xe-bank6': (real_disk, ['--xe', '--stuck', 'x1:8:0'],
-                 [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 7'),
-                  (44, ' 0|FAULT: BANK 4')]),
+                 [(40, ' 3|BANK 2     OK'), (40, '11|BANK 4     OK   64K'), (40, '12|BANKS 5-8  BAD: BANK 6 BIT 7'),
+                  (40, ' 0|FAULT: BANKS 5-8')]),
     # the first extended bank, bank 5, the one xebanks finds the extended
     # RAM by (it wrote $B0 there and wanted it back: a bit stuck opposite
     # to $B0 hid all four banks, ALL PASSED at 21 s). Both ways: xe-bank5,
-    # D7 stuck low ($B0 has it set; its summary from 40.6 s, the menu's
-    # line 0 from 65.0 s: the 66 s look); xe-bank5-hi, D2 stuck high ($B0
-    # has it clear; its summary from 42.1 s)
+    # D7 stuck low ($B0 has it set); xe-bank5-hi, D2 stuck high ($B0
+    # has it clear)
     'xe-bank5': (real_disk, ['--xe', '--stuck', 'x0:8:0', '--auto'],
-                 [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 7'),
-                  (44, ' 0|FAULT: BANK 4'),
+                 [(40, ' 3|BANK 2     OK'), (40, '11|BANK 4     OK   64K'), (40, '12|BANKS 5-8  BAD: BANK 5 BIT 7'),
+                  (40, ' 0|FAULT: BANKS 5-8'),
                   (66, ' 0 RAM              fail 5')]),
     'xe-bank5-hi': (real_disk, ['--xe', '--stuck', 'x0:3:1'],
-                    [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 2'),
-                     (44, ' 0|FAULT: BANK 4')]),
+                    [(40, ' 3|BANK 2     OK'), (40, '11|BANK 4     OK   64K'), (40, '12|BANKS 5-8  BAD: BANK 5 BIT 2'),
+                     (40, ' 0|FAULT: BANKS 5-8')]),
     'xe-bank8': (real_disk, ['--xe', '--stuck', 'x3:1:1'],
-                 [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 0'),
-                  (44, ' 0|FAULT: BANK 4')]),
+                 [(40, ' 3|BANK 2     OK'), (40, '11|BANK 4     OK   64K'), (40, '12|BANKS 5-8  BAD: BANK 8 BIT 0'),
+                  (40, ' 0|FAULT: BANKS 5-8')]),
     # The boot disk writes the PIA failsafe too (the flow-first plan's Task
     # 7; the PIA write table, .superpowers/sdd/2026-12-01-flow-first/
     # pia-write-table.md, 3.2): a select fault from power-on, the boot, the

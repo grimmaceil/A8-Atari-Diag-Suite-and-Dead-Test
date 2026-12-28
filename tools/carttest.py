@@ -785,8 +785,8 @@ def notes_span(want):
 RI3 = sig_items(20, [dict(n=3, d=d) for d in (4, 5, 6)]) if sig() else []
 RIC = sig_items(20, [dict(n=n, d=4) for n in (3, 5, 6, 7)]) if sig() else []
 RFB = sig_items(31, [dict(n=2), dict(n=3)]) if sig() else []
-RICAP = 71.4                    # (72.1 before the signals' Task 16b, which moved the RAM
-                                # test's code: its loops' page crossings)
+RICAP = 27.2                    # (71.4 while banks 5-8 were marched here one by one: they are filled and
+                                # read now, 1.4 s for the four)
 
 
 # name: (image in build/, simulator options ('@BASIC': the BASIC ROM),
@@ -856,9 +856,9 @@ CHECKS = {
     # 16K there is no room for copy B, so every pass sums the image and compares it with pass 1's sum (B9): red
     # from pass 2 while rwait left its masks in it. The tape, its disk and the cartridge's; a 16K 800: size-mem16k; the
     # boot disk's: disktest.py's mem-16k*
-    **{f'mem-600xl{x}': (f, ['--xl', '--ram', '0x4000', '--floatnoise', '--seed', '11'] + a, [(t, 'PASSES 3'), *((t, f'!B{b} D') for b in (4, 5, 9)), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
-       for x, f, a, t0, t in (('', 'diag-16k-memtest.cas', [], 0, 65), ('-disk', 'diag-16k-memtest.atr', [], 0, 65),
-                              ('-cart', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 115))},
+    **{f'mem-600xl{x}': (f, ['--xl', '--ram', '0x4000', '--floatnoise', '--seed', '11'] + a, [(t, f'PASSES {n}'), *((t, f'!B{b} D') for b in (4, 5, 9)), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
+       for x, f, a, t0, t, n in (('', 'diag-16k-memtest.cas', [], 0, 65, 3), ('-disk', 'diag-16k-memtest.atr', [], 0, 65, 3),
+                              ('-cart', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 115, 4))},      # (4 at 108 and 112 s; 3 is up at 93 and 97 s, between two looks)
 
     # the long test on a 48K 800 with an Axlon-type RAM card (sim.py's --axlon), whose bank a byte written to page $0F
     # switches: two passes and nothing red; a bit stuck in the card found, BANK 2's; the tape, the cartridge's (menu 9).
@@ -1529,9 +1529,8 @@ CHECKS = {
     # xl-mode.md:128, so each is its own --stuck xN). The first round plays
     # banks 3, 5, 6 and 7 and stops: no fifth item (bank 8's) by 2 s after
     # its last closer, where a fifth's first long would start 1.4 s after
-    # it (the round's pause is 3 s). The doom from 71.89 s (RICAP: the
-    # errors in five banks slow the RAM test), measured (72.61 s before
-    # the signals' Task 16b)
+    # it (the round's pause is 3 s). The doom from 27.27 s (RICAP), the
+    # second round's from 81.22 s, measured
     'rep-items-cap': ('diag-32k-xl-xe.cas', XE3 + ['--stuck', '3:5:0', '--stuck', 'x0:5:0',
                                                     '--stuck', 'x1:5:0', '--stuck', 'x2:5:0',
                                                     '--stuck', 'x3:5:0'],
@@ -1611,13 +1610,12 @@ CHECKS = {
     # code, the final's doom 13.6 s after START, measured)
     # rep-passbeep-xe: "that many passed" in fours too (row 4, G5): the
     # 130XE's eight banks, four, 0.6 s, four, 2 s after the charge (from
-    # 45.45 s; the beeps from 48.42 s, measured; 46.31 s and 49.27 s before
-    # the signals' Task 16b moved the RAM test's code, its loops' page
-    # crossings), the beeps' quiet as the file says. v0.16: eight straight
+    # 21.00 s, the beeps from 23.98 s, measured; 45.16 s while banks 5-8 were marched here one
+    # by one). RED once: four beeps, the new walk (xr.asm) didn't count its banks. The beeps' quiet as the file says. v0.16: eight straight
     'rep-passbeep-xe': ('diag-32k-xl-xe.cas', XE3,
-                        [notes(45.1, round(48.1 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
+                        [notes(20.9, round(23.9 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
                                sig_notes(3) + sig_notes(4, 'suite', n=8)),
-                         notes(47.6, round(48.1 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
+                         notes(23.4, round(23.9 + sig_span(3) + sig_span(4, 'suite', n=8), 2),
                                sig_notes(4, 'suite', n=8), quiet=True)]),
     # rep-badload: a tape that didn't load correctly (row 24: its image's
     # sum is wrong; D0 stuck at 1 in $4800-$48FF, the 32k+ tape's last
@@ -1661,22 +1659,20 @@ CHECKS = {
        for x, m in (('', []), ('-xl', XL3))},
     # the long memory test with the PIA bad from power-on (A0 at 0; its tape loads as the 32K tape
     # does): the machine named, no chip. Main RAM only (no port B to switch the OS or a 130XE's banks
-    # by), so both machines run it as a 48K 400/800: a key at 40 s, two passes, the summary from 72.4 s.
+    # by), so both machines run it as a 48K 400/800: a key at 40 s, two passes, the summary from 71.2 s.
     # That is all a 400/800's RAM: green, ALL PASSED, the charge. Not an XL/XE's: bank 4 NOT CHECKED,
     # yellow, the notice, never ALL PASSED. R at 80 s: the test again. mem-*-good: no fault (the summary
     # from 44.3 s on the XL/XE, its 64K and bank 4; 36.9 s on the 400/800; a key at 20 s: one pass)
     **{f'mem-{c}-pia-a0': ('diag-16k-memtest.cas',
                            m + ['--piaa0', '0', '--kb', '21:40:0.25,28:80:0.2'],
-                           # (no title line since 2026-12-28, so the machine isn't on this screen any more: f is unused until the
-                           # long test has its line for the machine and its RAM, design-every-bank.md's L1)
-                           [(70, 80, 'PASSES 2'), (70, 80, 'RESULT: NO ERRORS'),
+                           [(70, 80, 'PASSES 2'), (70, 80, f' 7|{f} '),      # (the machine: row 7's line) (70, 80, 'RESULT: NO ERRORS'),
                             (88, '!BAD CHIPS'), (88, '!PIA BAD'),
                             ('ev', 1, 88, 0xD01A, 0x34, 'max', 0),
                             ('ev', 1, 88, 0xD200, 121, 'max', 0),
                             (81, 88, 'SPACE/START/]=END AFTER PASS'), (81, 88, '#memtest\n')] + end)
        for c, m, f, end in (
-           ('xl', XL3, 'xl/xe', [(70, 80, '21|RAM PASSED  BANK 4 NOT CHECKED'), (88, '!ALL PASSED'), (78, 80, 'COLBK $1C'),
-                                 ('ev', 72, 80, 0xD200, 81, 'max', 0), ('ev', 72, 80, 0xD200, 60, 'min', 1)]),
+           ('xl', XL3, 'XL/XE', [(70, 80, '21|RAM PASSED  BANK 4 NOT CHECKED'), (88, '!ALL PASSED'), (78, 80, 'COLBK $1C'),
+                                 ('ev', 71, 80, 0xD200, 81, 'max', 0), ('ev', 71, 80, 0xD200, 60, 'min', 1)]),
            ('800', [], '400/800', [(70, 80, 'ALL PASSED'), ('ev', 72, 80, 0xD200, 81, 'min', 1)]))},
     **{f'mem-{c}-good': ('diag-16k-memtest.cas', m + ['--kb', '21:20:0.25'],
                          [(50, '#summary\n'), (50, 'ALL PASSED'), (50, '!PIA BAD'),

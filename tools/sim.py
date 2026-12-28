@@ -2668,7 +2668,7 @@ def _main():
     ap.add_argument('--palflag', action='store_true', help="GTIA's PAL register reads PAL, the frame NTSC's (a bad or a PAL GTIA)")
     ap.add_argument('--dtres', type=lambda h: bytes.fromhex(h).ljust(21, b'\0'), metavar='HEX',
                     help="a .car: the dead test's results for the suite (DTRES, $0340, a number a row in rows.txt's "
-                         "order; then the RAM rows' masks, 0 if not given, as it leaves them), put in RAM at power-on and over the dead test's own at the hand-over; none: "
+                         "order; then the RAM rows' masks, 0 if not given, and the MMU's and the extra banks' three not run, as it leaves them), put in RAM at power-on and over the dead test's own at the hand-over; none: "
                          'what is there')
     ap.add_argument('--vcounttop', type=int, default=None,
                     help='VCOUNT stops at this value (a bad ANTIC; the frame goes on)')
@@ -3417,6 +3417,7 @@ def _main():
     next_auto = 0
     if a.dtres:                            # (a run that starts in the suite: deadtest.py's SUITE)
         hw.ram[0x340:0x340 + len(a.dtres)] = a.dtres
+        hw.ram[0x35E:0x361], hw.ram[0x363:0x365] = b'\xFF' * 3, bytes(2)      # (page.asm's pg_on)
     while True:
         if auto and hw.line >= next_auto:
             next_auto = hw.line + 8000
@@ -3436,6 +3437,7 @@ def _main():
             notrun = f'{hw.ram[0x34E]:02X} {hw.ram[0x34F]:02X}'    # (DTRES 14 and 15, BANK 4's and BASIC's: the dead test's own)
             if a.dtres:
                 hw.ram[0x340:0x340 + len(a.dtres)] = a.dtres
+                hw.ram[0x35E:0x361], hw.ram[0x363:0x365] = b'\xFF' * 3, bytes(2)
             dead.append(dead_line())
             if a.piaaat == 'ho':           # --piaaat ho: the select fault from here on
                 hw.aline = max(hw.line, 1)
