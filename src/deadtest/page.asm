@@ -305,6 +305,18 @@ ke_no
 	COPY vd_unst,B+40*LINE_:1+11,13
 un_x
 .endm
+; The same for bank 1, a field of its line: the short form in its own columns.
+.macro UNSTABF
+	lda RES+ROW_B1
+	cmp #RS_NONE
+	bcs un_x
+	lda #RS_B1_UNSTABLE
+	sta RES+ROW_B1
+	lda #RC_BAD
+	sta COL+LINE_B1
+	COPY vd_unsf,B+40*LINE_B1+VDU_COL,VDU_LEN
+un_x
+.endm
 
 pg_go	tax
 	bne *+5
@@ -369,16 +381,15 @@ pn_1	sta B,x			; (X 0)
 	COPY pg_font,B+SB_FONT,256
 	COPY pg_font+$100,B+SB_FONT+$100,256
 	COPY pg_ram,B+SB_MK,36
-	COPY vd_test,B+40,40
-	COPY nb_1+40,B+80,40*[LINE_OD8-2]
+	COPY vd_test,B,40
+	COPY nb_1+40,B+40,40*[LINE_OD8-1]
 	COPY nb_a,B+40*LINE_ANTIC,120
-	COPY vd_go,B+40*22,40
 	MACH
 	beq pn_x
-	COPY nb_t8,B,40
+	COPY vd_go8,B+40*22,40	; (the machine at its right edge, by the OS's own bytes)
 	COPY nb_o8,B+40*LINE_OD8,120
 	jmp pn_y
-pn_x	COPY nb_tx,B,40
+pn_x	COPY vd_gox,B+40*22,40
 	COPY nb_ox,B+40*LINE_OD8,120
 pn_y	lda #<[B+SB_DL]
 	sta DLISTL
@@ -413,7 +424,7 @@ je_a	cpy RES+ROW_B2
 je_p	UNSTAB PIA
 je_q
 	.if STORE
-	UNSTAB B1
+	UNSTABF
 	.if STORE=2
 	lda RES+ROW_PIA
 	bne je_x
@@ -458,7 +469,7 @@ ju_b	ldy V_STOP
 ju_v	sty V_CODE		; (its code: the verdict's row, whatever is said first)
 	cpy #ROW_GOOD
 	beq ju_g
-	COPY nb_22+40,B+40*23,40	; a fault: row 23, the code's keys
+	COPY nb_228+40,B+40*23,40	; a fault: row 23, the code's keys
 ju_g	lda V_PART
 	sec
 	sbc #1
@@ -466,7 +477,7 @@ ju_g	lda V_PART
 	beq *+4
 	ldy #ROW_SUPPLY
 	lda pg_vc,y
-	sta COL+1
+	sta COL
 	sta COLBK
 	ldx #ROW_GOOD		; what follows the first look, in S while the keys and the serial console's
 	cpy #ROW_GOOD		; lines are at work: the good phrase, or a fault's code ($40: pg_say)
@@ -476,12 +487,12 @@ ju_w	txs
 	ldx pg_vl,y		; the verdict's text
 	lda pg_vh,y
 	tay
-	PUTLINE vd_test,vd_end,1
+	PUTLINE vd_test,vd_end,0,0,40
 	ldx V_STOP		; the keys': NO GO ON: <which> BAD
 	beq pg_ser
 	lda pg_no-1,x
 	tax
-	ldy #39
+	ldy #VDN_LEN-1		; (the machine and the version after it stay)
 	lda vd_no1,x
 	sta B+40*22,y
 	dex
@@ -493,9 +504,10 @@ ju_w	txs
 pg_ser	CONON
 	lda #$22
 	sta DMACTL
-	.rept ROW_POKEY+1
+	.rept LINE_POKEY+1
 	CONROW B+40*#,V_NOW
 	.endr
+	CONROW B+40*22,V_NOW	; (the machine and the version)
 	CONOFF
 
 ; The ways on, each once its chip answers, so an empty bus is no press: the keyboard with
@@ -701,7 +713,7 @@ pg_on	lda #0
 
 pg_cd	dta CD_PIA,CD_B1,CD_B1,CD_B1,CD_B2,CD_B3,CD_OS,CD_OS,CD_OS,CD_OS,CD_OS,CD_ANTIC,CD_GTIA,CD_POKEY
 pg_cm	dta CM_PIA,$FF,$FF,$FF,$FF,$FF,2,3,4,1,1,CM_ANTIC,CM_GTIA,CM_POKEY
-pg_no	dta 39,79,119		; (vd_no1's, vd_no2's, vd_no3's last characters)
+pg_no	dta VDN_LEN-1,VDN_LEN+39,VDN_LEN+79	; (the last characters of vd_no1's, vd_no2's, vd_no3's first VDN_LEN)
 pg_part	dta PART_PIA,PART_ZP,PART_STACK,PART_B1,PART_B2,PART_B3,PART_OD8,PART_OE0
 	dta PART_OF0,PART_XOS,PART_SELF,PART_ANTIC,PART_GTIA,PART_POKEY
 pg_only	dta PARTR_PIA,PARTR_ZP,PARTR_STACK,PARTR_B1,PARTR_B2,PARTR_B3,PARTR_OD8,PARTR_OE0

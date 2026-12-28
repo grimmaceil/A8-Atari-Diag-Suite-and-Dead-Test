@@ -85,9 +85,11 @@ nk_3
 nd_1	sed
 nd_2
 .endm
-; PUTLINE first, end, line: the 40 characters of a line of this bank, X and Y its address's
+; PUTLINE first, end, line, col, len: the characters of a line of this bank, X and Y its address's
 ; low byte and page, all of them between first and end, to the page's line: the STORE's, or
 ; with none given to all three places (two aren't a store: their banks' tests write over them).
+; col 0, len 40: the whole line. A field's line (rows.asm's RFCOL, RFLEN): len characters from column col alone, so
+; the line's other fields keep what their rows put there (a line is in one page: X + col too).
 ; By code in ROM for each page: a pointer or a copy in RAM may be the bad part. Uses A, X, Y.
 .macro PUTLINE
 	.rept [:2-1]/256-:1/256+1
@@ -98,24 +100,25 @@ nd_2
 	bne *+22
 	.endif
 	ldy #0
-	lda $100*.r+[:1&$FF00],x
+	lda $100*.r+[:1&$FF00]+:4,x
 	.ifdef STORE
-	sta B+40*:3,y
+	sta B+40*:3+:4,y
 	.else
-	sta $0400+40*:3,y
-	sta $4000+40*:3,y
-	sta $8000+40*:3,y
+	sta $0400+40*:3+:4,y
+	sta $4000+40*:3+:4,y
+	sta $8000+40*:3+:4,y
 	.endif
 	inx
 	iny
-	cpy #40
+	cpy #:5
 	.ifdef STORE
 	bne *-10
 	.else
 	bne *-16
 	.endif
-	.endr			; (copied: Y 40, which is no page of this bank)
+	.endr			; (copied: Y the count, which is no page of this bank)
 .endm
+
 ; TOPAGE a: on to the page's bank of the store there is (page.asm), A what to do there
 ; (PA_*), Y and S as they are; on when there is none.
 PA_NEW	= 0			; make the page

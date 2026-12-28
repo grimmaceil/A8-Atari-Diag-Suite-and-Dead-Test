@@ -1,5 +1,5 @@
 ; The RAM test's page, the board's (common/board.asm, rows.txt's RAM screen; docs/DEVELOPMENT.md, "The
-; RAM test's page"): one page from the first second to the result. Lines 3 to 7 and 14, each filled as its
+; RAM test's page"): one page from the first second to the result. Lines 2 to 4 and 11, each filled as its
 ; test ends; at the end the verdict, the first fault's detail and the keys. In the library (lib.asm, RAMBOARD),
 ; so both stages of a one-load image have it. Needs low RAM passed; with no display it draws to nowhere
 ; and still works out the results.
@@ -8,15 +8,14 @@
 ;   ramdone   every row, the verdict (RVERD), the detail, the keys
 ;   ramskip   the test skipped (S): the banks a fault was found in, before the menu; the others stay as they were
 ;   ramdraw   the finished page from nothing (REDRAWV: the flashes, then the text again)
-	.if [RS_B4_128K<>1] .or [RS_B1_8K<>1] .or [RS_B2_8K<>1] .or [BD_ZP<>3] .or [BD_B4<>14]
+	.if [RS_B4_128K<>1] .or [RS_B1_8K<>1] .or [RS_B2_8K<>1]
 	.error "ramrow.asm: rows.txt's numbers or lines moved"
 	.endif
 
 ramstart lda #BS_RAM
 	jsr bpage
-	.ifndef SKIPKEY		; (no skip here: the table's key for it off)
-	lda #22
-	jsr clrrow
+	.ifndef SKIPKEY		; (no skip here: the table's key for it off, the screen's name left)
+	PRINT 22, 0, s_rt22+16
 	.endif
 	ldx #1
 	jsr ramrow
@@ -127,12 +126,15 @@ rr_l	iny			; one: its own number; more: the mask says them
 	ldy #RS_RAM_ANY
 rr_s	tya
 	sta DTRES,x
-	inx			; the line: its place + 2, bank 4's 14 both
-	inx
-	cpx #16
-	bne rr_d
-	ldx #BD_B4
-rr_d	jmp bline
+	pha			; the row on the board (BD_*: the three of line 2 are its fields)
+	cpx #14
+	bne *+4
+	ldx #6
+	lda rr_bd-1,x
+	tax
+	pla
+	jmp bline
+rr_bd	.byte BD_ZP,BD_STACK,BD_B1,BD_B2,BD_B3,BD_B4	; by the place in DTRES, 1 to 5; 6 bank 4's
 rr_pg	.byte 0,$40,$80
 rr_8k	.byte $21,$61,0		; by bank: the RAM ends under it: half the bank (BANK 3's isn't said)
 	.ifdef ROM
@@ -194,12 +196,13 @@ rd_1	dex
 	bne rd_w		; (always)
 rd_2	cpx #RS_BAD
 	bne rd_3
-	ldx RBANK		; (its line: ramrow's sum)
-	cpx #BD_B4
-	beq rd_l
-	inx
-	inx
-rd_l	jsr bfault
+	ldx RBANK		; (its row on the board: ramrow's sum)
+	cpx #14
+	bne *+4
+	ldx #6
+	lda rr_bd-1,x
+	tax
+	jsr bfault
 	jmp rd_k
 rd_x	rts
 rd_3	lda #<bv_notall
@@ -211,9 +214,7 @@ rd_k	lda DISPOK
 	jsr bkeys
 	lda #21			; (HELD's)
 	jsr clrrow
-	.ifndef SKIPKEY		; a tape's end: nothing to go on to
-	lda #22
-	jsr clrrow
+	.ifndef SKIPKEY		; a tape's end: nothing to go on to (over GO's 19 columns: the name stays)
 	PRINT 22, 0, s_rt22
 	PRINT 20, 0, s_next
 	.endif
@@ -238,7 +239,7 @@ rd_f	inx			; (none: only an earlier test found it bad)
 	beq rd_f
 	icl '../common/detail.asm'
 	.ifndef SKIPKEY
-s_rt22	dta d'R/START/',ARB+3,d'=RETEST',$FF
+s_rt22	dta d'R/START/',ARB+3,d'=RETEST',d'               ',$FF	; (and 15 blanks alone, from +16: over SKIP)
 	.ifdef ONE16
 s_next	dta d'NEXT: DIAG-16K-02-SYSTEM',$FF
 	.else

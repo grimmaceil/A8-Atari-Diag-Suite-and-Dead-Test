@@ -26,6 +26,7 @@ so_clr	sta (CUR),y
 	inc CUR+1
 	dex
 	bne so_clr
+	sta HDT+1		; (no name: header's)
 	.ifndef NOROWS
 	ldx #63			; and no row has a colour, nor what PAINT reads around them (defs.asm)
 so_rc	sta ROWCOL-4,x
@@ -227,38 +228,37 @@ pow10hi	.byte >10000,>1000,>100,>10,>1
 	.endif
 
 
-; header: the inverse title bar on row 0: the title at A/Y, inverse spaces to
-; the end of the row, the machine there (mname). (Player 0 of chipchk's GTIA
-; probe is on this bar.)
-header	pha
-	tya
-	pha
-	lda #$80
-	sta INV
-	lda #0
+; header: the screen's name, the text at A/Y: no screen has a title line (Mike, 2026-12-28; rows.txt's
+; [screens]), so it stands at the right edge of row 22, the keys' row, and row 0 is the verdict's or
+; empty. HDT keeps it: clrrow writes it again whenever row 22 is blanked for new keys (scr_on forgets
+; it: the board's screens have theirs in their keys' texts).
+HDT	= $03C7			; (2; after board.asm's BSCR, BSENT, BFLD: vars.asm's note on $03C0-$03E7)
+header	sta HDT
+	sty HDT+1
+hd_n	lda HDT+1
+	beq hd_x
+	sta SPTR+1
+	lda HDT
+	sta SPTR
+	ldy #$FF		; its length
+hd_l	iny
+	lda (SPTR),y
+	cmp #$FF
+	bne hd_l
+	sty SPTR
+	lda #40
+	sec
+	sbc SPTR
 	tax
+	lda #22
 	jsr at
-	lda #0
-	jsr putc
-	pla
-	tay
-	pla
-	jsr puts
-hd_pad	lda #0			; the block is page aligned: CUR lo = column on row 0
-	jsr putc
-	lda CUR
-	cmp #40
-	bne hd_pad
-	jsr mname
-	lda #0
-	sta INV
-	rts
+	lda HDT
+	ldy HDT+1
+	jmp puts
+hd_x	rts
 
-; mname: the machine, at column 31 of row 0, on every page of the suite.
-mname	ldx #31
-	lda #0
-	jsr at
-	lda #<s_b8
+; mname: the machine, at the cursor (the menu's row 23).
+mname	lda #<s_b8
 	ldy #>s_b8
 	ldx MACHINE
 	beq mn_8
@@ -268,12 +268,16 @@ mn_8	jmp puts
 s_b8	dta d'400/800',$FF
 s_bx	dta d'XL/XE',$FF
 
-; clrrow: blank row A.
-clrrow	ldx #0
+; clrrow: blank row A; row 22 keeps the screen's name (header).
+clrrow	pha
+	ldx #0
 	jsr at
 	ldx #40
 	lda #0
 cr_lp	jsr putc
 	dex
 	bne cr_lp
+	pla
+	cmp #22
+	beq hd_n
 	rts

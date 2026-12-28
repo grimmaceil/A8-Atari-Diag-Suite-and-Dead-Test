@@ -73,25 +73,30 @@ r_lines				; the part's lines and their tables, rl_*
 ROWNAMES = 1			; (and the page's names: nb_*)
 	icl '../../build/rows.asm'
 
-; The page's display list, one for each machine (they differ in the title and
-; the OS rows' names): every row its name, this row's too, so ANTIC draws a
+; The page's display list, one for each machine (they differ in the OS rows' names and
+; in row 22, which names the machine): every row its name, this row's too, so ANTIC draws a
 ; whole page by itself, and the CPU turns it aside for this row alone (rs_f).
 ; dr*: the rest, from the row after this one. Text pointers are given where a
 ; block starts and at dr*. The 400/800's list is 64 bytes after the XL/XE's, both in
 ; one page (PAGEDL adds to the low byte alone).
-; RDL from, to, os: the list's rows from-to, a pointer at the first and at each
-; block's (the names' rows 1-7, the OS's 8-10, ANTIC's 11-13, 22-23; 14-21 are all an
-; XL/XE's row 10, blank), os the machine's rows 8-10.
+; RDL from, to, os, keys: the list's rows from-to, a pointer at the first and at each
+; block's (rows 0-4 the verdict's and the names', the OS's 5-7, ANTIC's 8-10, the keys' 22-23;
+; 11-21 are blank, two rows a pointer at nb_bl's 80 blanks: a pointer each is more than the
+; 64 bytes hold), os and keys the machine's rows 5-7 and 22-23.
 .macro RDL
 	.rept :2-:1+1
-	.if .r=0 .or [:1+.r=LINE_OD8] .or [:1+.r=LINE_ANTIC] .or [[:1+.r>LINE_POKEY] .and [:1+.r<23]]
-	dta $42
 	.if [:1+.r>LINE_POKEY] .and [:1+.r<22]
-	dta a(nb_ox+40*[LINE_SELF+1-LINE_OD8])
-	.elseif :1+.r>21
-	dta a(nb_22+40*[:1+.r-22])
+	.if [[:1+.r-LINE_POKEY]&1]=1
+	dta $42,a(nb_bl)
+	.else
+	dta $02
+	.endif
+	.elseif .r=0 .or [:1+.r=LINE_OD8] .or [:1+.r=LINE_ANTIC] .or [:1+.r=22]
+	dta $42
+	.if :1+.r>21
+	dta a(:4+40*[:1+.r-22])
 	.elseif :1+.r<LINE_OD8
-	dta a(nb_1+40*[:1+.r-1])
+	dta a(nb_1+40*[:1+.r])
 	.elseif :1+.r<LINE_ANTIC
 	dta a(:3+40*[:1+.r-LINE_OD8])
 	.else
@@ -105,14 +110,17 @@ ROWNAMES = 1			; (and the page's names: nb_*)
 	.if [*&$FF]>$80
 	.align $100
 	.endif
-dlx	dta $70,$70,$70,$42,a(nb_tx)
-	RDL 1,RLINE,nb_ox
-drx	RDL [RLINE+1],23,nb_ox
+dlx	dta $70,$70,$70,$42,a(nb_1)
+	RDL 1,RLINE,nb_ox,nb_22x
+drx	RDL [RLINE+1],23,nb_ox,nb_22x
 	dta $41,a(dlx)
+	.if *>dlx+$40
+	.error "row.asm: a list over 64 bytes"
+	.endif
 	:[dlx+$40-*] dta 0
-dl8	dta $70,$70,$70,$42,a(nb_t8)
-	RDL 1,RLINE,nb_o8
-dr8	RDL [RLINE+1],23,nb_o8
+dl8	dta $70,$70,$70,$42,a(nb_1)
+	RDL 1,RLINE,nb_o8,nb_228
+dr8	RDL [RLINE+1],23,nb_o8,nb_228
 	dta $41,a(dl8)
 	.if dl8<>dlx+$40
 	.error "row.asm: the two lists are not 64 bytes apart"
@@ -121,16 +129,16 @@ dr8	RDL [RLINE+1],23,nb_o8
 	.if [*&$FF]>$80
 	.align $100
 	.endif
-dvx	dta $70,$70,$70,$42,a(nb_tx)
-	RDL 1,RLINE-1,nb_ox
+dvx	dta $70,$70,$70,$42,a(nb_1)
+	RDL 1,RLINE-1,nb_ox,nb_22x
 	dta $42,a(rl_30)
-	RDL [RLINE+1],23,nb_ox
+	RDL [RLINE+1],23,nb_ox,nb_22x
 	dta $41,a(dvx)
 	:[dvx+$40-*] dta 0
-dv8	dta $70,$70,$70,$42,a(nb_t8)
-	RDL 1,RLINE-1,nb_o8
+dv8	dta $70,$70,$70,$42,a(nb_1)
+	RDL 1,RLINE-1,nb_o8,nb_228
 	dta $42,a(rl_30)
-	RDL [RLINE+1],23,nb_o8
+	RDL [RLINE+1],23,nb_o8,nb_228
 	dta $41,a(dv8)
 	.if [dv8<>dvx+$40] .or [RS_ANTIC_VCOUNT<>30]
 	.error "row.asm: the ANTIC row's own lists"
@@ -542,7 +550,20 @@ os_z
 	lda rl_r,x
 	sta :1+SB_RES+ST_RES+ROW
 	lda rl_c,x
-	sta :1+SB_COL+RLINE
+	.if RFLEN		; a field: the line is red with any of its fields bad, and green
+	cmp #RC_BAD		; with its last one's result if none is (black until then: pg_new)
+	beq sp_c
+	.if RFLAST
+	lda :1+SB_COL+RLINE
+	cmp #RC_BAD
+	beq sp_n
+	lda rl_c,x
+	.else
+	bne sp_n		; (always: a colour is never 0 here)
+	.endif
+	.endif
+sp_c	sta :1+SB_COL+RLINE
+sp_n
 	.if [ROW>=ROW_ZP] .and [ROW<=ROW_B3]
 	txa
 	.if PART
@@ -608,7 +629,7 @@ rl_s2	STPUT $8000
 rl_t	ldy rl_pg,x		; (X the index)
 	lda rl_lo,x
 	tax
-	PUTLINE r_lines,rl_end,RLINE
+	PUTLINE r_lines,rl_end,RLINE,RFCOL,RFLEN+40*[RFLEN=0]
 r_put
 	.if ROW=ROWN-1		; every test is over
 	TOPAGE PA_END		; (the store gone since: the next round)
@@ -665,15 +686,15 @@ rs_f	WAITVC 124
 	lda #$22
 	sta DMACTL
 	WAITVC 10
-	WAITROW 1		; the verdict's: with no store always a fault
+	WAITROW 0		; the verdict's: with no store always a fault
 	lda #RC_BAD
 	sta COLPF2
-	.if RLINE>2		; (row 2's own: the pointer goes in this row, and
-	WAITROW 2		; its colour comes with it)
+	.if RLINE>1		; (row 1's own: the pointer goes in this row, and
+	WAITROW 1		; its colour comes with it)
 	lda #RC_TEXT
 	sta COLPF2
 	.endif
-	.if RLINE>3
+	.if RLINE>2
 	WAITVC 9+4*RLINE	; (WAITROW alone gives up after 25 lines)
 	WAITROW [RLINE-1]	; (brackets: the macro multiplies the text it is given)
 	.endif

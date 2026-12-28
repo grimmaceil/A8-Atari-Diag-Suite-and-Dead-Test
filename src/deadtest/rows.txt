@@ -10,7 +10,7 @@
 [rows]
 # In the board's order; the dead test's first: the row's number (ROW_<SYM>,
 # 0-13) is its place here.
-# MACHINE 800, XL or both; LINE 0-23, a part on the same one on every
+# MACHINE 800, XL or both; LINE 1-21 (0 is the verdict's, 22 and 23 the keys'), a part on the same one on every
 # machine and every screen; SCREENS the dead test and the test that fill it (the
 # menu shows every line); WORDS words.txt's (the dead test's rows alone are said);
 # PART what counts as one part for "many faults"
@@ -25,40 +25,46 @@
 # test read with no RAM (a tape has no dead test: its test 1 reads them, with good RAM). A line two chips serve (fire is GTIA's, the paddles' buttons the
 # PIA's, the speaker GTIA's) is OK only with both halves tested: with one chip bad the other's
 # half still is, and reads BAD, or CAN'T TEST where it is good.
-# SYM     | MACHINE | LINE | NAME      | SCREENS  | WORDS     | PART  | RESULTS | NEEDS
-PIA       | both    | 2    | PIA       | DEAD     | pia       | PIA   | PIA       |
-ZP        | both    | 3    | ZERO PAGE | DEAD RAM | zero_page | RAM   | RAM       |
-STACK     | both    | 4    | STACK     | DEAD RAM | stack     | RAM   | RAM       |
-B1        | both    | 5    | BANK 1    | DEAD RAM | bank d1   | RAM   | RAM       |
-B2        | both    | 6    | BANK 2    | DEAD RAM | bank d2   | RAM   | RAM       | PIA XL
-B3        | both    | 7    | BANK 3    | DEAD RAM | bank d3   | RAM   | RAM       |
-OD8       | 800     | 8    | OS $D800  | DEAD T1  | os d      | OS -UNKNOWN WSET SWAP | @OD8 | RAM
-OE0       | 800     | 9    | OS $E000  | DEAD T1  | os e      | OS -UNKNOWN WSET SWAP | @OE0 | RAM
-OF0       | 800     | 10   | OS $F000  | DEAD T1  | os f      | OS -UNKNOWN WSET SWAP | @OF0 | RAM
-XOS       | XL      | 8    | OS        | DEAD T1  | os        | OS -UNKNOWN WSET SWAP | @XC0 | PIA, RAM
-SELF      | XL      | 9    | SELF-TEST | DEAD T1  | self_test |       | SELF      | PIA, RAM
-ANTIC     | both    | 11   | ANTIC     | DEAD     | antic     | ANTIC | ANTIC     |
-GTIA      | both    | 12   | GTIA      | DEAD     | gtia      | GTIA  | GTIA      | ANTIC
-POKEY     | both    | 13   | POKEY     | DEAD     | pokey     | POKEY | POKEY     |
-B4        | both    | 14   | BANK 4    | RAM      |           | RAM   | RAM       | PIA XL
-BASIC     | both    | 15   | BASIC     | T1       |           |       | BASIC     | PIA XL, RAM XL
-KEYBOARD  | both    | 16   | KEYBOARD  | T2       |           |       | KEYBOARD  | POKEY
-CONSOLE   | both    | 17   | CONSOLE   | T3       |           |       | CONSOLE   | GTIA
-JOYSTICKS | both    | 18   | JOYSTICKS | T4       |           |       | JOYSTICKS | PIA, GTIA
-PADDLES   | both    | 19   | PADDLES   | T5       |           |       | PADDLES   | POKEY, PIA
-SOUND     | both    | 20   | SOUND     | T6       |           |       | SOUND     | POKEY, GTIA
-PICTURE   | both    | 21   | PICTURE   | T7       |           |       | PICTURE   | ANTIC, GTIA
+# FIELD: a line three parts share (Mike, 2026-12-28: zero page, stack and bank 1 tested and said as three, shown on
+# one line): the part's short name there, its column, its result's width. Its result is the short form (OK, OK 8K,
+# NO RAM, UNSTBL, BAD and the bits as digits; more than fit: a + for the last: mkrows.py's ftext); the line is red
+# with any of them BAD, green with the last one's result and none BAD.
+# SYM     | MACHINE | LINE | FIELD       | NAME      | SCREENS  | WORDS     | PART  | RESULTS | NEEDS
+PIA       | both    | 1    |             | PIA       | DEAD     | pia       | PIA   | PIA       |
+ZP        | both    | 2    | ZP 0 6      | ZERO PAGE | DEAD RAM | zero_page | RAM   | RAM       |
+STACK     | both    | 2    | STACK 10 7  | STACK     | DEAD RAM | stack     | RAM   | RAM       |
+B1        | both    | 2    | BANK 1 24 7 | BANK 1    | DEAD RAM | bank d1   | RAM   | RAM       |
+B2        | both    | 3    |             | BANK 2    | DEAD RAM | bank d2   | RAM   | RAM       | PIA XL
+B3        | both    | 4    |             | BANK 3    | DEAD RAM | bank d3   | RAM   | RAM       |
+OD8       | 800     | 5    |             | OS $D800  | DEAD T1  | os d      | OS -UNKNOWN WSET SWAP | @OD8 | RAM
+OE0       | 800     | 6    |             | OS $E000  | DEAD T1  | os e      | OS -UNKNOWN WSET SWAP | @OE0 | RAM
+OF0       | 800     | 7    |             | OS $F000  | DEAD T1  | os f      | OS -UNKNOWN WSET SWAP | @OF0 | RAM
+XOS       | XL      | 5    |             | OS        | DEAD T1  | os        | OS -UNKNOWN WSET SWAP | @XC0 | PIA, RAM
+SELF      | XL      | 6    |             | SELF-TEST | DEAD T1  | self_test |       | SELF      | PIA, RAM
+ANTIC     | both    | 8    |             | ANTIC     | DEAD     | antic     | ANTIC | ANTIC     |
+GTIA      | both    | 9    |             | GTIA      | DEAD     | gtia      | GTIA  | GTIA      | ANTIC
+POKEY     | both    | 10   |             | POKEY     | DEAD     | pokey     | POKEY | POKEY     |
+B4        | both    | 11   |             | BANK 4    | RAM      |           | RAM   | RAM       | PIA XL
+BASIC     | both    | 14   |             | BASIC     | T1       |           |       | BASIC     | PIA XL, RAM XL
+KEYBOARD  | both    | 15   |             | KEYBOARD  | T2       |           |       | KEYBOARD  | POKEY
+CONSOLE   | both    | 16   |             | CONSOLE   | T3       |           |       | CONSOLE   | GTIA
+JOYSTICKS | both    | 17   |             | JOYSTICKS | T4       |           |       | JOYSTICKS | PIA, GTIA
+PADDLES   | both    | 18   |             | PADDLES   | T5       |           |       | PADDLES   | POKEY, PIA
+SOUND     | both    | 19   |             | SOUND     | T6       |           |       | SOUND     | POKEY, GTIA
+PICTURE   | both    | 20   |             | PICTURE   | T7       |           |       | PICTURE   | ANTIC, GTIA
 
 [screens]
 # KEY the menu's digit for a test, at the right edge (column 39) of its first line.
-# WORKING, DONE: the [lines] of row 1, 22 and 23 while a line of the screen has no
+# WORKING, DONE: the [lines] of row 0, 22 and 23 while a line of the screen has no
 # result (a test's own question or keys where none is named), and of 22 and 23 after.
 # A part's name after CAN'T TEST shows on the dead test and the menu alone.
 # The dead test's TONES is its fault's code again: only on a page with a fault (a good one
 # has no code, and its T and F do nothing: no row 23).
-# SYM | TITLE           | KEY | WORKING         | DONE
-DEAD  | DEAD TEST V{}   |     | TESTING GO      | GO TONES
-MENU  | MENU            |     | NOTALL RUN PICK | RUN PICK
+# NAME: no screen has a title line (Mike, 2026-12-28): its name stands at the right edge of row 22 (row 23 where 22 is
+# full). The dead test's is the machine and the version, the menu's the machine and its RAM.
+# SYM | NAME            | KEY | WORKING         | DONE
+DEAD  | {machine} V{}   |     | TESTING GO      | GO TONES
+MENU  | {machine} {size} |    | NOTALL RUN PICK | RUN PICK
 RAM   | RAM TEST        | 0   | TESTING SKIP    | GO TONES
 T1    | TEST 1: ROM     | 1   | TESTING SKIP    | GO TONES
 T2    | TEST 2: KEYBOARD | 2  | TESTING         | GO TONES
@@ -172,13 +178,13 @@ PICTURE | MODES | BAD: MODES
 PICTURE | MORE  | BAD: MORE THAN ONE
 
 [lines]
-# Row 1, the verdict, the first of these that is so: a test at work; the
+# Row 0, the verdict, the first of these that is so: a test at work; the
 # cartridge's own CRC32 wrong (test 1's find, on its screen and the menu: no line has
 # it, and nothing the cartridge says can be trusted); more than one part BAD; the first
 # bad row's name in {} (NORAM with no store, which can keep no name); a line, or test
 # 1's CRC32s, that CAN'T be tested, or on the menu a line that hasn't run; PASS. Rows 22
 # and 23, the keys, > and < the arrows, ^ and v up and down (NOGO for GO where bank 1 is bad, its zero page and
-# stack too: the suite can't run; {} which, always BANK 1 with no store).
+# stack too: the suite can't run; {} which, by its FIELD's name, always BANK 1 with no store).
 TESTING | TESTING
 CART    | FAULT: CARTRIDGE
 MANY    | MANY FAULTS: CHECK THE POWER SUPPLY
@@ -191,12 +197,12 @@ NOGO    | NO GO ON: {} BAD
 TONES   | T/SELECT/v=TONES  F/OPTION/^=FLASH
 SKIP    | S/SELECT/<=SKIP
 RUN     | SPACE/START/>=RUN SELECT/v OPTION/^=MOVE
-PICK    | 0-7=RUN THAT TEST  9=LONG RAM TEST
+PICK    | 0-7=TEST 9=LONG RAM
 
 [colours]
 # A row's background (COLPF2), one colour a result, each dark enough for the
 # letters' brightness, $0C: red a fault's alone, NONE's and CAN'T TEST's grey no
-# fault's. The verdict's is OK's or BAD's, grey for NOTALL; TEXT is the title's, the
+# fault's. The verdict's is OK's or BAD's, grey for NOTALL; TEXT is the
 # keys', a blank row's and a row's with no result yet. WORK is the border (COLBK)
 # while any test works or waits: one dark blue for all of them.
 OK      | $C8

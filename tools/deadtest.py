@@ -1128,9 +1128,9 @@ WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
 # expectation: no text and no line number is written here; what the pages look like is the
 # pictures', the one other place that says it.
 OPDOC = carttest.ROOT / 'docs' / 'superpowers' / 'specs' / '2026-12-24-board-pictures.md'
-OPROWS = {r[0]: int(r[2]) for r in mkrows.sections()['rows'] if 'DEAD' in r[4]}      # the dead test's rows: their lines
-OPRAM = tuple(r[0] for r in mkrows.sections()['rows'] if 'DEAD' in r[4] and r[7] == 'RAM')
-OPOS = tuple(r[0] for r in mkrows.sections()['rows'] if r[7][0] == '@')
+OPROWS = {r[0]: int(r[2]) for r in mkrows.sections()['rows'] if 'DEAD' in r[5]}      # the dead test's rows: their lines
+OPRAM = tuple(r[0] for r in mkrows.sections()['rows'] if 'DEAD' in r[5] and r[8] == 'RAM')
+OPOS = tuple(r[0] for r in mkrows.sections()['rows'] if r[8][0] == '@')
 # A good machine's whole board (OS rev B NTSC; rev 2, BASIC C); what a chip out keeps from being tested
 OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'BASIC': 'NONE', 'OWN': 'OK'}
 OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS': 'K1', 'BASIC': 'REVC', 'OWN': 'OK'}

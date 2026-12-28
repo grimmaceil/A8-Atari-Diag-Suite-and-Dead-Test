@@ -12,7 +12,7 @@ MFLT	= BSS+$E4		; the first bad row's line, 0 none
 MNOT	= BSS+$E5		; nonzero: something not tested
 MRES	= BSS+$E6		; a row's result
 MROW	= BSS+$E7		; its entry in bd_tab, and in bd_menu
-MLINE	= BSS+$E8		; its line
+MLINE	= BSS+$E8		; its row on the board (BD_*)
 MVER	= BSS+$E9		; the verdict's kind: RS_OK, RS_NONE (not all tested), RS_BAD
 
 trun
@@ -187,15 +187,33 @@ mdraw	jsr mclr
 	sta MNOT
 	lda #BS_MENU
 	jsr bpage
+	ldx #40-7-1-2-1		; row 23's right edge: the machine and all its RAM, 400/800 48K
+	lda MACHINE
+	beq *+4
+	ldx #40-5-1-2-1
+	lda RAMK
+	sta DVAL
+	cmp #100
+	bcc *+3
+	dex
+	lda #23
+	jsr at
+	sty DVAL+1		; (at: Y 0)
+	jsr mname
+	lda #0
+	jsr putc
+	jsr putdec
+	lda #$2B		; K
+	jsr putc
 	.ifdef LONGT
 	lda RAMTOP
 	cmp #$40
 	bcs md_t
 	.endif
-	lda #23			; no long memory test: its key's words blank
-	ldx #17
+	lda #BL_ROW		; no long memory test: its key's words blank
+	ldx #BL_COL
 	jsr at
-	ldx #18
+	ldx #BL_LEN
 md_9	lda #0
 	jsr putc
 	dex
@@ -204,7 +222,8 @@ md_t	ldx #256-BDLEN
 md_r	jsr bnext
 	bne md_w
 	jmp md_v
-md_w	sta MLINE
+md_w	lda bd_tab+6,x		; (BD_*: the line, and which of its fields)
+	sta MLINE
 	stx MROW
 	ldy bd_menu,x
 	lda DTRES+15,y		; (a RAM row's bad bits)

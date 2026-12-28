@@ -1,13 +1,16 @@
 ; The board (docs/DEVELOPMENT.md, "The board"): the one routine that draws every line of the
 ; suite's screens, from the table, build/board.asm. The includer sets IN_<screen> = 1 for each
 ; screen it has, and ARB; it has screen.asm, and low RAM has passed.
-;   bpage  A = the screen (BS_*): cleared, its title, the machine, TESTING, its lines' names, its
-;          keys while at work. Nothing without a display
+;   bpage  A = the screen (BS_*): cleared, TESTING, its lines' names, its keys while at work (the
+;          screen's name is at their right edge: no title line). Nothing without a display
 ;   bkeys  A = BK_WORK or BK_DONE: the keys, rows 22 and 23
-;   bline  X = the line (BD_*), A = its result (RS_*), a RAM row's bad bits in MTMP: name, text, colour
-;   bfault X = the line: line 1 says FAULT and its name
+;   bline  X = the row (BD_*: its line, and from bit 5 which of the line's fields), A = its result
+;          (RS_*), a RAM row's bad bits in MTMP: name, text, colour. A field's (ZP, STACK and BANK 1
+;          share line 2): its own columns alone, the line red with any field bad, green with the
+;          last one's result
+;   bfault X = the row: line 0 says FAULT and its name (the long one)
 ;   bverd  A/Y = the verdict (bv_*), X = a result of its colour (RS_OK, RS_NONE grey, RS_BAD):
-;          line 1. CUR is left after it: FAULT's name goes there (puts)
+;          line 0. CUR is left after it: FAULT's name goes there (puts)
 ; The colour is only noted, in ROWCOL: PAINT (defs.asm) shows it in every wait. What comes next may
 ; be a march with no wait in it, so bline and bverd leave the background black: a finished line then
 ; has no colour until the next wait, and no other line has its colour.
@@ -18,9 +21,10 @@
 	.endif
 BSCR	= $03C4			; the screen shown (BS_*); after vars.asm's DLANY, away from what PAINT reads (defs.asm)
 BSENT	= BSCR+1		; its entry in bs_tab
-BSLEN	= 11			; (an entry: its number, five texts)
-BK_WORK	= 2			; the keys' places in it, from the title's
-BK_DONE	= 6
+BFLD	= BSCR+2		; bline's row: bd_tab's field byte (0: a whole line)
+BSLEN	= 9			; (an entry: its number, four texts)
+BK_WORK	= 0			; the keys' places in it
+BK_DONE	= 4
 
 bpage	ldx DISPOK
 	beq bp_x
@@ -36,11 +40,8 @@ bp_f	lda bs_tab,x
 	tax
 	bcc bp_f		; (always)
 bp_t	stx BSENT
-	lda #0
-	jsr btext		; the title
-	jsr mname
 	.if .def bv_testing	; (the menu alone: no TESTING, its verdict comes at once)
-	PRINT 1, 0, bv_testing
+	PRINT 0, 0, bv_testing
 	.endif
 	lda #BK_WORK
 	jsr bkeys
@@ -64,7 +65,7 @@ bkeys	clc
 	lda #22
 	jsr btext
 	lda #23
-; btext: row A blanked, then bs_tab's text at X (from an entry's title); X to the next.
+; btext: row A blanked, then bs_tab's text at X (from an entry's first); X to the next.
 btext	stx DVAL+1
 	jsr brow
 	ldx DVAL+1
@@ -118,7 +119,8 @@ bname	lda bd_tab,x
 bm_n	lda bd_tab,x
 	.endif
 	and #$1F
-	ldx #0
+	ldy DVAL+1
+	ldx bd_tab+7,y		; (a field's column; 0)
 	jsr at
 	ldx DVAL+1
 bn_p	lda bd_tab+2,x
@@ -126,22 +128,50 @@ bn_p	lda bd_tab+2,x
 	jmp puts
 
 bline	sta DVAL
-	txa
-	jsr brow
+	stx RROW
 	ldx #256-BDLEN
 bl_f	jsr bnext
+	lda bd_tab+6,x
 	cmp RROW
 	bne bl_f
+	and #$1F
+	sta RROW		; (the line: the colour's place)
+	stx DVAL+1
+	lda bd_tab+8,x
+	sta BFLD
+	and #$7F
+	beq bl_w
+	lda bd_tab+7,x		; a field: its own columns blank, its name, a blank; CUR at its result
+	tax
+	lda RROW
+	jsr at
+	ldx DVAL+1
+	lda BFLD
+	and #$7F
+	tay
+	lda #0
+bl_k	jsr putc
+	dey
+	bne bl_k
 	jsr bname
+	lda #0
+	jsr putc
+	beq bl_a		; (always: INV is 0 on the board)
+bl_w	lda RROW
+	jsr brow
+	ldx DVAL+1
+	jsr bname
+	lda RROW
+	ldx #11
+	jsr at
+bl_a	ldx DVAL+1
+	ldy #0
 	lda bd_tab+4,x		; its results
 	sta PTR
 	lda bd_tab+5,x
 	sta PTR+1
-	lda RROW
-	ldx #11
-	jsr at
 	lda DVAL		; the last whose number isn't above it
-bl_r	iny			; (at: Y 0)
+bl_r	iny
 	iny
 	iny
 	cmp (PTR),y
@@ -164,23 +194,64 @@ bfault	txa
 	sta RROW
 	ldx #256-BDLEN
 bf_l	jsr bnext
+	lda bd_tab+6,x
 	cmp RROW
 	bne bf_l
-	beq bn_p		; (always)
+	lda bd_tab+8,x		; a field's name is its short one, and the part's own follows it: FAULT:
+	bne *+5			; names the part in full
+	jmp bn_p
+	lda bd_tab+2,x
+	sta SPTR
+	lda bd_tab+3,x
+	sta SPTR+1
+	ldy #$FF
+bf_s	iny
+	lda (SPTR),y
+	cmp #$FF
+	bne bf_s
+	tya
+	sec			; (past the $FF)
+	adc SPTR
+	ldy SPTR+1
+	bcc *+3
+	iny
+	jmp puts
 
 bverd	stx DVAL
 	sta SPTR
 	sty SPTR+1
-	lda #1
+	lda #0
+	sta BFLD
 	jsr brow
 bl_p	ldy #0
 bl_t	lda (SPTR),y
 	iny
-	cmp #$FD
+	cmp #$FC
 	bcs bl_e
 	jsr putc
 	jmp bl_t
-bl_e
+bl_e	cmp #$FC		; $FC, n: a field's bad bits, as digits alone, n at most: with more the
+	bne bl_d		; last is a +
+	lda (SPTR),y
+	tay
+	ldx #$10
+bl_g	lsr MTMP
+	bcc bl_h
+	dey
+	bne bl_i
+	lda MTMP		; (the last place, and more bits follow)
+	beq bl_i
+	lda #0
+	sta MTMP
+	lda #$0B		; (+)
+	dta $24			; (BIT zp: over the txa)
+bl_i	txa
+	jsr putc
+bl_h	inx
+	cpx #$18
+	bne bl_g
+	beq bl_c		; (always)
+bl_d
 	.ifdef IN_MENU		; $FD: the bad part's name, the menu's alone
 	bne bl_m
 	lda BSCR
@@ -210,8 +281,18 @@ bl_c	ldy RROW		; the colour, by the number's range
 	cmp #RS_BAD
 	bcc bl_o
 	ldx #RC_BAD
-bl_o	txa
+bl_o	lda BFLD		; a field: red stays, and green comes with the line's last
+	beq bl_s
+	cpx #RC_BAD
+	beq bl_s
+	asl
+	bcc bl_u
+	lda ROWCOL,y
+	cmp #RC_BAD
+	beq bl_u
+bl_s	txa
 	sta ROWCOL,y
+bl_u
 	lda #C_TEXTBG
 	sta COLPF2
 	rts
