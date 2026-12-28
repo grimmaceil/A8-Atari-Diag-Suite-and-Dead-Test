@@ -817,11 +817,12 @@ CHECKS = {
 
     # the picture off while a bank is in, the screen block in the window (xr.asm's xrun0, xlram.asm's xesel, the long test's
     # xpand), on a 256K Rambo, whose ANTIC follows the CPU: the 32k+ tape's RAM test (its block is always there), and the
-    # long test with its block fallen back to $7C00 (mem-xe-scr7c's fault), one pass
+    # long test with its block fallen back to $7C00 (mem-xe-scr7c's fault) through copy A's half, which has the block there
+    # and ends by 97 s (copy B's own block is outside the window: its banks, from 111 s, come in with the picture on)
     'x-dark-tape32': ('diag-32k-xl-xe.cas', ['--xl', '--xram', 'rambo256'],
                       [(40, 'BANKS 5-8  OK   64K\n13|EXP. RAM   OK   128K\n'), ('fn', 40, dark)]),
     'x-dark-mem': ('diag-16k-memtest.cas', ['--xl', '--xram', 'rambo256', '--stuck', '%04X-4000:1:1' % (membss0() + 0x100)],
-                   [(420, 'PASSES 1'), ('fn', 420, dark)]),
+                   [(100, ' 7|XL/XE 256K: 64K + 5-8 64K + EXP. 128K\n'), ('fn', 100, dark)]),
     # the long test on a 130XE whose screen fell back to $7C00 ($2A00-$3FFF
     # bad: from the page above TSTART, both of the screen's first candidates,
     # SCR1 $2C00 and $3C00; $2800 before the flow-first plan's Task 19 made

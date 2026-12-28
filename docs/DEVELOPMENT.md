@@ -1025,8 +1025,8 @@ a beep code for the expansion's and the MMU's faults.
   value and bits kept (`XBV`, `DT_XRAM`+15) and whether another was bad too (`XMORE`). `XNOFF`: no expansion on a
   board `BOARDID` reads as an Incognito in its 800 map. Line 13 shows `WRITE n OF N`, `READ n OF N` meanwhile. A
   screen block in the window (`SCRPG` $40-$7F: the 32k+ tape's always, any format's with the blocks below bad):
-  DMACTL 0 from `xrun0`, its walk too, to `xstep`'s end or S (`skip2`); the long test's `xpand` and xlram.asm's
-  `xesel`/`xemain` the same, bank by bank (carttest.py's `x-dark-tape32`, `x-dark-mem`: no write opens the window
+  DMACTL 0 from `xrun0`, its walk too, to `xstep`'s end or S (`skip2`); the long test's `xpand` (`xp_d`, its
+  walk's looks too) and xlram.asm's `xesel`/`xemain` the same, bank by bank, row 6 showing between two (carttest.py's `x-dark-tape32`, `x-dark-mem`: no write opens the window
   with DMACTL not 0, on a 256K Rambo, whose ANTIC follows the CPU). `xebanks` (xlram.asm) is the 8K RAM
   tape's part 3 and the long test's alone now; the 8K tape has line 12 from it and no line 13 (`XRONLY` in
   mkrows.py: the MMU's and the expansion's rows and texts only where `XR` is).

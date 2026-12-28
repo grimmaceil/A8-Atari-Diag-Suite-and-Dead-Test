@@ -356,7 +356,13 @@ xc_ok	iny
 	jmp xe_back
 
 ; xesel: CPU sees extended bank X at $4000-$7FFF. Keeps X.
-xesel	txa
+xesel	lda SCRPG		; (the screen block in the window, $40-$7F: the picture off first)
+	asl
+	bcs xl_r
+	bpl xl_r
+	lda #0
+	sta DMACTL
+xl_r	txa
 	asl
 	asl
 	sta MTMP
@@ -365,13 +371,7 @@ xesel	txa
 	ora #$20		; ANTIC: main RAM
 	ora MTMP
 	sta PORTB
-	lda SCRPG		; (the screen block in the window, $40-$7F: the picture off)
-	asl
-	bcs xl_r
-	bpl xl_r
-	lda #0
-	sta DMACTL
-xl_r	rts
+	rts
 xemain	lda PBSAVE
 	sta PORTB
 	lda SCRON		; (the picture again)

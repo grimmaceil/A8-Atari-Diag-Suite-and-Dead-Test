@@ -1641,7 +1641,11 @@ xpand	lda NXB			; (none at the start: no walk again, which would leave its 0 at 
 	lda #0
 	sta XRV
 	sta XNO
-xp_n	jsr XR_NEXT
+xp_n	jsr xp_d		; (the walk's own looks into the banks too)
+	jsr XR_NEXT
+	lda SCRON
+	sta DMACTL
+	lda XRV
 	bne *+3
 xp_r	rts
 	jsr xfour
@@ -1677,13 +1681,8 @@ xp_r	rts
 	asl
 	sta RNGE
 	jsr setfmask
-	lda SCRPG		; the screen block in the window (its last place, $7C00): the picture off while the
-	asl			; bank is in, as the short test's (xr.asm's xrun0)
-	bcs xp_v
-	bpl xp_v
-	lda #0
-	sta DMACTL
-xp_v	lda XRV
+	jsr xp_d
+	lda XRV
 	jsr XR_SEL
 	jsr march2
 	lda XRM
@@ -1708,6 +1707,15 @@ xp_k	txa
 	sta BADMASK+XRIDX
 	jmp xp_n
 xp_x	rts
+; xp_d: the screen block in the window (its last place, $7C00): the picture off while a bank is in, as the short
+; test's (xr.asm's xrun0); row 6 shows between two banks.
+xp_d	lda SCRPG
+	asl
+	bcs xp_q
+	bpl xp_q
+	lda #0
+	sta DMACTL
+xp_q	rts
 
 ; showsize: row 7: the machine, or the board that it is (BOARDID), all its RAM and what it is made of:
 ; 800 INCOGNITO 1072K: 48K + EXP. 1024K; XL/XE 128K: 64K + 5-8 64K. The main RAM (boot.asm's RAMK; a 400/800's
