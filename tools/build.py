@@ -312,7 +312,7 @@ def rowproof():
     for name, d in runs.items():
         mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / name, d)
     for k in screens:                      # (and the suite's printer over it: op-suite-text, op-suite-rows)
-        mads('common', 'boardproof.asm', BUILD / 'rowproof' / f'suite-{k}', {f'IN_{k}': 1})
+        mads('common', 'boardproof.asm', BUILD / 'rowproof' / f'suite-{k}', {f'IN_{k}': 1, 'XR': 1})
     print("the board's texts and tables (board.asm), bytes for each screen alone: " + ', '.join(
         f"{k} {(BUILD / 'rowproof' / f'board-{k}.bin').stat().st_size}" for k in screens))
 

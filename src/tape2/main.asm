@@ -1692,7 +1692,7 @@ xp_r	rts
 	sty XBV
 xp_m	cpy XRV
 	beq xp_k
-	inc XMORE
+	sty XMORE		; (not 0: its value)
 xp_k	txa
 	ora BADMASK+XRIDX
 	sta BADMASK+XRIDX

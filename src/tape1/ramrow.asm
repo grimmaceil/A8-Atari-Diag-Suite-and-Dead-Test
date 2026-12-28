@@ -162,7 +162,7 @@ RRN	= LDRIDX
 ; xrow: line 7 (X 30), an XL/XE's MMU, as xr.asm's mmu left it (none: a 400/800, or a format without the test);
 ; line 12 (31), BANKS 5-8, or 13 (32), EXP. RAM, from what xr.asm's walk and test left: X4 and NXB, the errors'
 ; tables, the expansion's first bad bank (XBV, its bits DT_XRAM+15). Atari's four are four or none: one to three is
-; the MMU line's BANK SWITCH, and with that, or a self-test that won't leave the window, neither line was tested.
+; the MMU line's BANK SWITCH, and with the MMU's line BAD neither line was tested: CAN'T TEST.
 xrow	cpx #31
 	bcs xw_e
 	ldy DT_MMU
@@ -172,12 +172,11 @@ xw_e	ldy #RS_CANT		; an XL/XE's PIA bad: no port B
 	lda PIABAD
 	and MACHINE
 	bne xw_0
-	iny			; (the MMU's)
+	iny			; the MMU's line BAD: its
 	lda DT_MMU
-	cmp #RS_MMU_SELFIN
-	bcc xw_g
-	cmp #RS_MMU_BASIN
-	bcc xw_0
+	bmi xw_g		; ($FF: none, a 400/800)
+	cmp #RS_BAD
+	bcs xw_0
 xw_g	ldy #RS_NONE
 	cpx #32
 	beq xw_x

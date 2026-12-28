@@ -203,13 +203,13 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |OS                                     1|
  6 |SELF-TEST                               |
- 7 |                                        |
+ 7 |MMU                                     |
  8 |ANTIC      OK                           |
  9 |GTIA       OK                           |
 10 |POKEY      OK                           |
 11 |BANK 4     OK   64K                     |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8                               |
+13 |EXP. RAM                                |
 14 |BASIC                                   |
 15 |KEYBOARD                               2|
 16 |CONSOLE                                3|
@@ -232,13 +232,13 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |OS         OK   REV 2                  1|
  6 |SELF-TEST  OK                           |
- 7 |                                        |
+ 7 |MMU        OK                           |
  8 |ANTIC      OK                           |
  9 |GTIA       OK                           |
 10 |POKEY      OK                           |
 11 |BANK 4     OK   64K                     |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   NONE                         |
 14 |BASIC      OK   REV C                   |
 15 |KEYBOARD   OK                          2|
 16 |CONSOLE    OK                          3|
@@ -261,13 +261,13 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |OS         OK   REV 2                  1|
  6 |SELF-TEST  CAN'T TEST: PIA BAD          |
- 7 |                                        |
+ 7 |MMU        CAN'T TEST: PIA BAD          |
  8 |ANTIC      OK                           |
  9 |GTIA       OK                           |
 10 |POKEY      OK                           |
 11 |BANK 4     CAN'T TEST: PIA BAD          |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  CAN'T TEST: PIA BAD          |
+13 |EXP. RAM   CAN'T TEST: PIA BAD          |
 14 |BASIC      CAN'T TEST: PIA BAD          |
 15 |KEYBOARD   OK                          2|
 16 |CONSOLE    OK                          3|
@@ -290,13 +290,13 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |OS         OK   REV 2                  1|
  6 |SELF-TEST  CAN'T TEST: PIA BAD          |
- 7 |                                        |
+ 7 |MMU        CAN'T TEST: PIA BAD          |
  8 |ANTIC      OK                           |
  9 |GTIA       OK                           |
 10 |POKEY      BAD: NOT THERE               |
 11 |BANK 4     CAN'T TEST: PIA BAD          |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  CAN'T TEST: PIA BAD          |
+13 |EXP. RAM   CAN'T TEST: PIA BAD          |
 14 |BASIC      CAN'T TEST: PIA BAD          |
 15 |KEYBOARD   CAN'T TEST: POKEY BAD       2|
 16 |CONSOLE    OK                          3|
@@ -324,8 +324,8 @@ green with the last one's result.
  9 |GTIA       OK                           |
 10 |POKEY      OK                           |
 11 |BANK 4     NONE                         |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   NONE                         |
 14 |BASIC      NONE                         |
 15 |KEYBOARD   OK                          2|
 16 |CONSOLE    OK                          3|
@@ -353,8 +353,8 @@ green with the last one's result.
  9 |GTIA       OK                           |
 10 |POKEY      OK                           |
 11 |BANK 4     NONE                         |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   NONE                         |
 14 |BASIC      NONE                         |
 15 |KEYBOARD   OK                          2|
 16 |CONSOLE    OK                          3|
@@ -377,13 +377,13 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |OS         OK   REV 2                  1|
  6 |SELF-TEST  OK                           |
- 7 |                                        |
+ 7 |MMU        OK                           |
  8 |ANTIC      OK                           |
  9 |GTIA       OK                           |
 10 |POKEY      OK                           |
 11 |BANK 4     OK   64K                     |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   NONE                         |
 14 |BASIC      OK   REV C                   |
 15 |KEYBOARD   OK                          2|
 16 |CONSOLE    OK                          3|
@@ -406,13 +406,13 @@ green with the last one's result.
  4 |BANK 3                                  |
  5 |                                        |
  6 |                                        |
- 7 |                                        |
+ 7 |MMU                                     |
  8 |                                        |
  9 |                                        |
 10 |                                        |
 11 |BANK 4                                  |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8                               |
+13 |EXP. RAM                                |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -435,13 +435,13 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |                                        |
  6 |                                        |
- 7 |                                        |
+ 7 |MMU        OK                           |
  8 |                                        |
  9 |                                        |
 10 |                                        |
 11 |BANK 4     OK   64K                     |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   NONE                         |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -464,13 +464,13 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |                                        |
  6 |                                        |
- 7 |                                        |
+ 7 |MMU        OK                           |
  8 |                                        |
  9 |                                        |
 10 |                                        |
 11 |BANK 4     OK   64K                     |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   NONE                         |
 14 |                                        |
 15 |                                        |
 16 |FIRST $5234  WROTE $00  READ $10        |
@@ -493,13 +493,13 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |                                        |
  6 |                                        |
- 7 |                                        |
+ 7 |MMU        CAN'T TEST                   |
  8 |                                        |
  9 |                                        |
 10 |                                        |
 11 |BANK 4     CAN'T TEST                   |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  CAN'T TEST                   |
+13 |EXP. RAM   CAN'T TEST                   |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -527,8 +527,8 @@ green with the last one's result.
  9 |                                        |
 10 |                                        |
 11 |BANK 4     NONE                         |
-12 |                                        |
-13 |                                        |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   NONE                         |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -1092,39 +1092,278 @@ green with the last one's result.
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
+
+## 38. RAM test, an 800 with an Incognito, its 1 MB on
+
+```
+ 0 |PASS                                    |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
+11 |BANK 4     NONE                         |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   OK   1024K                   |
+14 |                                        |
+15 |                                        |
+16 |                                        |
+17 |                                        |
+18 |                                        |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON             RAM TEST|
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
+```
+
+
+## 39. RAM test, the same, one bank of the expansion bad
+
+```
+ 0 |FAULT: EXP. RAM                         |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
+11 |BANK 4     NONE                         |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   BAD: BANK $E5 BIT 4          |
+14 |                                        |
+15 |                                        |
+16 |FIRST $4000  WROTE $A5  READ $B5        |
+17 |ERRORS 8192                             |
+18 |ONE BIT: ONE RAM CHIP                   |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON             RAM TEST|
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
+```
+
+
+## 40. RAM test, the Incognito's extra RAM off in its set-up
+
+```
+ 0 |PASS                                    |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
+11 |BANK 4     NONE                         |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   NONE: OFF IN SET-UP          |
+14 |                                        |
+15 |                                        |
+16 |                                        |
+17 |                                        |
+18 |                                        |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON             RAM TEST|
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
+```
+
+
+## 41. RAM test, a 130XE, bank 7 bad
+
+```
+ 0 |FAULT: BANKS 5-8                        |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |MMU        OK                           |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
+11 |BANK 4     OK   64K                     |
+12 |BANKS 5-8  BAD: BANK 7 BIT 2            |
+13 |EXP. RAM   NONE                         |
+14 |                                        |
+15 |                                        |
+16 |BANK 7  FIRST $4000  WROTE $AB  READ $AF|
+17 |ERRORS 8192                             |
+18 |ONE BIT: ONE RAM CHIP                   |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON             RAM TEST|
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
+```
+
+
+## 42. RAM test, an XL/XE whose OS ROM stays in
+
+```
+ 0 |FAULT: MMU                              |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |MMU        BAD: OS STAYS IN             |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
+11 |BANK 4     CAN'T TEST                   |
+12 |BANKS 5-8  CAN'T TEST                   |
+13 |EXP. RAM   CAN'T TEST                   |
+14 |                                        |
+15 |                                        |
+16 |                                        |
+17 |                                        |
+18 |                                        |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON             RAM TEST|
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
+```
+
+
+## 43. RAM test, a 130XE, a bank select bit stuck
+
+```
+ 0 |FAULT: MMU                              |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |MMU        BAD: BANK SWITCH             |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
+11 |BANK 4     CAN'T TEST                   |
+12 |BANKS 5-8  CAN'T TEST                   |
+13 |EXP. RAM   CAN'T TEST                   |
+14 |                                        |
+15 |                                        |
+16 |                                        |
+17 |                                        |
+18 |                                        |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON             RAM TEST|
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
+```
+
+
+## 44. Menu, a 1088K XL/XE
+
+```
+ 0 |PASS                                    |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                  1|
+ 6 |SELF-TEST  OK                           |
+ 7 |MMU        OK                           |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     OK   64K                     |
+12 |BANKS 5-8  OK   64K                     |
+13 |EXP. RAM   OK   960K                    |
+14 |BASIC      OK   REV C                   |
+15 |KEYBOARD   OK                          2|
+16 |CONSOLE    OK                          3|
+17 |JOYSTICKS  OK                          4|
+18 |PADDLES    OK                          5|
+19 |SOUND      OK                          6|
+20 |PICTURE    OK                          7|
+21 |                                        |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
+23 |0-7=TEST 9=LONG RAM          XL/XE 1088K|
+```
+
+
+## 45. Menu, an 800 with an Incognito, two banks of its 1 MB bad
+
+```
+ 0 |FAULT: EXP. RAM                         |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS $D800   OK   REV A/B                1|
+ 6 |OS $E000   OK   REV B                   |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     NONE                         |
+12 |BANKS 5-8  NONE                         |
+13 |EXP. RAM   BAD: BANK $E5 BITS 06 +      |
+14 |BASIC      NONE                         |
+15 |KEYBOARD   OK                          2|
+16 |CONSOLE    OK                          3|
+17 |JOYSTICKS  OK                          4|
+18 |PADDLES    OK                          5|
+19 |SOUND      OK                          6|
+20 |PICTURE    OK                          7|
+21 |                                        |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
+23 |0-7=TEST 9=LONG RAM  800 INCOGNITO 1072K|
+```
+
 ## The results
 
 Every result but the RAM rows' bits and the known OSes' names: its row and symbol in the table (and the machine, where only
 one has it), what it shows, and what the dead test says. `op-page-text` holds the table to this list too.
 
 ```
+PIA OK                | OK                            | pia pass
 PIA GONE              | BAD: NOT THERE                | pia bad not_there
 PIA SELECT            | BAD: REGISTER SELECT          | pia bad
 PIA REGS              | BAD: REGISTERS                | pia bad
 PIA UNSTABLE          | BAD: UNSTABLE                 | pia bad unstable
-PIA OK                | OK                            | pia pass
 ZP OK                 | OK                            | zero_page pass
 ZP NORAM              | BAD: NO RAM                   | zero_page bad no_ram
 ZP UNSTABLE           | BAD: UNSTABLE                 | zero_page bad unstable
 STACK OK              | OK                            | stack pass
 STACK NORAM           | BAD: NO RAM                   | stack bad no_ram
 STACK UNSTABLE        | BAD: UNSTABLE                 | stack bad unstable
-B1 8K                 | OK   8K                       | bank d1 pass
 B1 OK                 | OK                            | bank d1 pass
 B1 NORAM              | BAD: NO RAM                   | bank d1 bad no_ram
 B1 UNSTABLE           | BAD: UNSTABLE                 | bank d1 bad unstable
-B2 8K                 | OK   8K                       | bank d2 pass
-B2 NONE               | NONE                          | bank d2 none
+B1 8K                 | OK   8K                       | bank d1 pass
 B2 OK                 | OK                            | bank d2 pass
 B2 NORAM              | BAD: NO RAM                   | bank d2 bad no_ram
 B2 UNSTABLE           | BAD: UNSTABLE                 | bank d2 bad unstable
+B2 NONE               | NONE                          | bank d2 none
+B2 8K                 | OK   8K                       | bank d2 pass
 B2 CANT, XL/XE        | CAN'T TEST: PIA BAD           | bank d2 cant_test
-B3 NONE               | NONE                          | bank d3 none
 B3 OK                 | OK                            | bank d3 pass
 B3 NORAM              | BAD: NO RAM                   | bank d3 bad no_ram
 B3 UNSTABLE           | BAD: UNSTABLE                 | bank d3 bad unstable
+B3 NONE               | NONE                          | bank d3 none
 OD8 GONE              | BAD: NOT THERE                | os d bad not_there
-OD8 UNKNOWN           | BAD: UNKNOWN                  | os d bad unknown
 OD8 UNSTABLE          | BAD: UNSTABLE                 | os d bad unstable
 OD8 BIT0              | BAD: BIT 0                    | os d bad bit d0
 OD8 BIT1              | BAD: BIT 1                    | os d bad bit d1
@@ -1134,9 +1373,9 @@ OD8 BIT4              | BAD: BIT 4                    | os d bad bit d4
 OD8 BIT5              | BAD: BIT 5                    | os d bad bit d5
 OD8 BIT6              | BAD: BIT 6                    | os d bad bit d6
 OD8 BIT7              | BAD: BIT 7                    | os d bad bit d7
+OD8 UNKNOWN           | BAD: UNKNOWN                  | os d bad unknown
 OD8 CANT              | CAN'T TEST: RAM BAD           | os d cant_test
 OE0 GONE              | BAD: NOT THERE                | os e bad not_there
-OE0 UNKNOWN           | BAD: UNKNOWN                  | os e bad unknown
 OE0 UNSTABLE          | BAD: UNSTABLE                 | os e bad unstable
 OE0 BIT0              | BAD: BIT 0                    | os e bad bit d0
 OE0 BIT1              | BAD: BIT 1                    | os e bad bit d1
@@ -1146,6 +1385,7 @@ OE0 BIT4              | BAD: BIT 4                    | os e bad bit d4
 OE0 BIT5              | BAD: BIT 5                    | os e bad bit d5
 OE0 BIT6              | BAD: BIT 6                    | os e bad bit d6
 OE0 BIT7              | BAD: BIT 7                    | os e bad bit d7
+OE0 UNKNOWN           | BAD: UNKNOWN                  | os e bad unknown
 OE0 WSET0             | BAD: WRONG SET, REV A         | os e bad wrong_set
 OE0 WSET1             | BAD: WRONG SET, REV A PAL     | os e bad wrong_set
 OE0 WSET2             | BAD: WRONG SET, REV B         | os e bad wrong_set
@@ -1159,7 +1399,6 @@ OE0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os e bad swap
 OE0 SWAP6             | BAD: SWAPPED, OS-B FOR XL     | os e bad swap
 OE0 CANT              | CAN'T TEST: RAM BAD           | os e cant_test
 OF0 GONE              | BAD: NOT THERE                | os f bad not_there
-OF0 UNKNOWN           | BAD: UNKNOWN                  | os f bad unknown
 OF0 UNSTABLE          | BAD: UNSTABLE                 | os f bad unstable
 OF0 BIT0              | BAD: BIT 0                    | os f bad bit d0
 OF0 BIT1              | BAD: BIT 1                    | os f bad bit d1
@@ -1169,6 +1408,7 @@ OF0 BIT4              | BAD: BIT 4                    | os f bad bit d4
 OF0 BIT5              | BAD: BIT 5                    | os f bad bit d5
 OF0 BIT6              | BAD: BIT 6                    | os f bad bit d6
 OF0 BIT7              | BAD: BIT 7                    | os f bad bit d7
+OF0 UNKNOWN           | BAD: UNKNOWN                  | os f bad unknown
 OF0 WSET0             | BAD: WRONG SET, REV A         | os f bad wrong_set
 OF0 WSET1             | BAD: WRONG SET, REV A PAL     | os f bad wrong_set
 OF0 WSET2             | BAD: WRONG SET, REV B         | os f bad wrong_set
@@ -1181,8 +1421,25 @@ OF0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os f bad swap
 OF0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os f bad swap
 OF0 SWAP6             | BAD: SWAPPED, OS-B FOR XL     | os f bad swap
 OF0 CANT              | CAN'T TEST: RAM BAD           | os f cant_test
+XOS CBIT0             | BAD: $C000 BIT 0              | os c bad bit d0
+XOS CBIT1             | BAD: $C000 BIT 1              | os c bad bit d1
+XOS CBIT2             | BAD: $C000 BIT 2              | os c bad bit d2
+XOS CBIT3             | BAD: $C000 BIT 3              | os c bad bit d3
+XOS CBIT4             | BAD: $C000 BIT 4              | os c bad bit d4
+XOS CBIT5             | BAD: $C000 BIT 5              | os c bad bit d5
+XOS CBIT6             | BAD: $C000 BIT 6              | os c bad bit d6
+XOS CBIT7             | BAD: $C000 BIT 7              | os c bad bit d7
+XOS CGONE             | BAD: $C000 NOT THERE          | os c bad not_there
+XOS EBIT0             | BAD: $E000 BIT 0              | os e bad bit d0
+XOS EBIT1             | BAD: $E000 BIT 1              | os e bad bit d1
+XOS EBIT2             | BAD: $E000 BIT 2              | os e bad bit d2
+XOS EBIT3             | BAD: $E000 BIT 3              | os e bad bit d3
+XOS EBIT4             | BAD: $E000 BIT 4              | os e bad bit d4
+XOS EBIT5             | BAD: $E000 BIT 5              | os e bad bit d5
+XOS EBIT6             | BAD: $E000 BIT 6              | os e bad bit d6
+XOS EBIT7             | BAD: $E000 BIT 7              | os e bad bit d7
+XOS EGONE             | BAD: $E000 NOT THERE          | os e bad not_there
 XOS GONE              | BAD: NOT THERE                | os bad not_there
-XOS UNKNOWN           | BAD: UNKNOWN                  | os bad unknown
 XOS UNSTABLE          | BAD: UNSTABLE                 | os bad unstable
 XOS BIT0              | BAD: BIT 0                    | os bad bit d0
 XOS BIT1              | BAD: BIT 1                    | os bad bit d1
@@ -1192,40 +1449,24 @@ XOS BIT4              | BAD: BIT 4                    | os bad bit d4
 XOS BIT5              | BAD: BIT 5                    | os bad bit d5
 XOS BIT6              | BAD: BIT 6                    | os bad bit d6
 XOS BIT7              | BAD: BIT 7                    | os bad bit d7
-XOS CBIT0             | BAD: $C000 BIT 0              | os c bad bit d0
-XOS CBIT1             | BAD: $C000 BIT 1              | os c bad bit d1
-XOS CBIT2             | BAD: $C000 BIT 2              | os c bad bit d2
-XOS CBIT3             | BAD: $C000 BIT 3              | os c bad bit d3
-XOS CBIT4             | BAD: $C000 BIT 4              | os c bad bit d4
-XOS CBIT5             | BAD: $C000 BIT 5              | os c bad bit d5
-XOS CBIT6             | BAD: $C000 BIT 6              | os c bad bit d6
-XOS CBIT7             | BAD: $C000 BIT 7              | os c bad bit d7
-XOS EBIT0             | BAD: $E000 BIT 0              | os e bad bit d0
-XOS EBIT1             | BAD: $E000 BIT 1              | os e bad bit d1
-XOS EBIT2             | BAD: $E000 BIT 2              | os e bad bit d2
-XOS EBIT3             | BAD: $E000 BIT 3              | os e bad bit d3
-XOS EBIT4             | BAD: $E000 BIT 4              | os e bad bit d4
-XOS EBIT5             | BAD: $E000 BIT 5              | os e bad bit d5
-XOS EBIT6             | BAD: $E000 BIT 6              | os e bad bit d6
-XOS EBIT7             | BAD: $E000 BIT 7              | os e bad bit d7
-XOS CGONE             | BAD: $C000 NOT THERE          | os c bad not_there
-XOS EGONE             | BAD: $E000 NOT THERE          | os e bad not_there
+XOS UNKNOWN           | BAD: UNKNOWN                  | os bad unknown
 XOS CANT              | CAN'T TEST: PIA BAD           | os cant_test
 XOS CANT2             | CAN'T TEST: RAM BAD           | os cant_test
+SELF OK               | OK                            | self_test pass
+SELF NONE             | NONE                          | self_test none
 SELF GONE             | BAD: NOT THERE                | self_test bad not_there
 SELF UNKNOWN          | BAD: UNKNOWN                  | self_test bad unknown
-SELF NONE             | NONE                          | self_test none
-SELF OK               | OK                            | self_test pass
 SELF CANT             | CAN'T TEST: PIA BAD           | self_test cant_test
 SELF CANT2            | CAN'T TEST: RAM BAD           | self_test cant_test
+ANTIC OK              | OK                            | antic pass
 ANTIC VCOUNT          | BAD: VCOUNT                   | antic bad
 ANTIC UNSTABLE        | BAD: UNSTABLE                 | antic bad unstable
-ANTIC OK              | OK                            | antic pass
+GTIA OK               | OK                            | gtia pass
 GTIA GONE             | BAD: NOT THERE                | gtia bad not_there
 GTIA PAL              | BAD: PAL FLAG                 | gtia bad
 GTIA COLL             | BAD: COLLISIONS               | gtia bad
-GTIA OK               | OK                            | gtia pass
 GTIA CANT             | CAN'T TEST: ANTIC BAD         | gtia cant_test
+POKEY OK              | OK                            | pokey pass
 POKEY GONE            | BAD: NOT THERE                | pokey bad not_there
 POKEY P01             | BAD: RANDOM                   | pokey bad random
 POKEY P02             | BAD: TIMER 1                  | pokey bad timer d1
@@ -1240,13 +1481,36 @@ POKEY P10             | BAD: TIMERS 1, 4              | pokey bad timer d1 and d
 POKEY P11             | BAD: RANDOM, TIMERS 1, 4      | pokey bad random timer d1 and d4
 POKEY P12             | BAD: TIMERS 2, 4              | pokey bad timer d2 and d4
 POKEY P14             | BAD: TIMERS 1, 2, 4           | pokey bad timer d1 d2 and d4
-POKEY OK              | OK                            | pokey pass
 B4 OK                 | OK   64K
-B4 128K               | OK   128K
-B4 NONE               | NONE
 B4 NORAM              | BAD: NO RAM
 B4 UNSTABLE           | BAD: UNSTABLE
+B4 52K                | OK   52K
+B4 NONE               | NONE
 B4 CANT, XL/XE        | CAN'T TEST: PIA BAD
+B4 CANT2, XL/XE       | CAN'T TEST: MMU BAD
+MMU OK                | OK
+MMU OSIN              | BAD: OS STAYS IN
+MMU OSRAM             | BAD: OS AND RAM
+MMU SELFIN            | BAD: SELF-TEST STAYS IN
+MMU SELFRAM           | BAD: SELF-TEST AND RAM
+MMU SWITCH            | BAD: BANK SWITCH
+MMU BASIN             | BAD: BASIC STAYS IN
+MMU BASRAM            | BAD: BASIC AND RAM
+MMU CANT              | CAN'T TEST: PIA BAD
+B58 OK                | OK   64K
+B58 NONE              | NONE
+B58 BANK5             | BAD: BANK 5 BIT{bits}
+B58 BANK6             | BAD: BANK 6 BIT{bits}
+B58 BANK7             | BAD: BANK 7 BIT{bits}
+B58 BANK8             | BAD: BANK 8 BIT{bits}
+B58 CANT, XL/XE       | CAN'T TEST: PIA BAD
+B58 CANT2, XL/XE      | CAN'T TEST: MMU BAD
+XRAM OK               | OK   {size}K
+XRAM NONE             | NONE{off}
+XRAM BAD              | BAD: BANK ${bank} BIT{bits}
+XRAM MORE             | BAD: BANK ${bank} BIT{bits} +
+XRAM CANT, XL/XE      | CAN'T TEST: PIA BAD
+XRAM CANT2, XL/XE     | CAN'T TEST: MMU BAD
 BASIC OK              | OK   REV A
 BASIC REVB            | OK   REV B
 BASIC REVC            | OK   REV C

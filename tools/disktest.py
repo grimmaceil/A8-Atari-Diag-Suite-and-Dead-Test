@@ -478,7 +478,7 @@ CHECKS = {
     # line, OK 128K: the page, up from 38.2 s: the 40 s look) and passed; then the
     # menu, its line 0 PASS (from 62.5 s: the 64 s look)
     'xe': (real_disk, ['--xe', '--xejunk', '--auto'],
-           [(40, '11|BANK 4     OK   128K'), (40, ' 0|PASS'),      # (the machine: the old menu's row 22, left of its name)
+           [(40, '11|BANK 4     OK   64K'), (40, '12|BANKS 5-8  OK   64K'), (40, ' 0|PASS'),      # (the machine: the old menu's row 22, left of its name)
             (64, ' 0 RAM              PASS'), (64, '|SPACE/START/]=RUN'), (64, '22|XL/XE ')]),
     # a stuck bit in an extended bank (--stuck xN: bank N + 5): BANK 4's
     # line is BAD with the bit (which bank: the menu's line 0), and main RAM's

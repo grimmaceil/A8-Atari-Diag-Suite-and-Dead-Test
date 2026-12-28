@@ -1145,7 +1145,7 @@ OPOS = tuple(r[0] for r in mkrows.sections()['rows'] if r[8][0] == '@')
 # A good machine's whole board (OS rev B NTSC; rev 2, BASIC C); what a chip out keeps from being tested
 OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'B58': 'NONE', 'XRAM': 'NONE', 'BASIC': 'NONE', 'OWN': 'OK'}
 OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS': 'K1', 'B58': 'NONE', 'XRAM': 'NONE', 'BASIC': 'REVC', 'OWN': 'OK'}
-OPNOPIA = dict.fromkeys(('SELF', 'B4', 'BASIC', 'JOYSTICKS'), 'CANT') | {'PADDLES': 'CANT2'}
+OPNOPIA = dict.fromkeys(('SELF', 'B4', 'MMU', 'B58', 'XRAM', 'BASIC', 'JOYSTICKS'), 'CANT') | {'PADDLES': 'CANT2'}
 OPNOPOKEY = dict.fromkeys(('KEYBOARD', 'PADDLES', 'SOUND'), 'CANT')
 OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
     ('XL/XE', OPX, 'DEAD'), ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT'}, 'DEAD'), ('XL/XE', {**OPX, 'POKEY': 'GONE'}, 'DEAD'),
@@ -1162,7 +1162,14 @@ OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
     ('XL/XE', {k: v for k, v in OPX.items() if k != 'OWN'}, 'T1'),
     ('XL/XE', OPX, 'T2'), ('XL/XE', OPNOPOKEY, 'T2'), ('XL/XE', OPX, 'T3'), ('XL/XE', {'CONSOLE': 'CANT'}, 'T3'),
     ('400/800', OP8, 'T4'), ('XL/XE', OPNOPIA, 'T4'), ('XL/XE', OPX, 'T5'), ('XL/XE', OPNOPOKEY, 'T5'), ('XL/XE', OPX, 'T6'),
-    ('XL/XE', OPNOPOKEY, 'T6'), ('XL/XE', {}, 'T7'), ('XL/XE', {'PICTURE': 'CANT2'}, 'T7'))
+    ('XL/XE', OPNOPOKEY, 'T6'), ('XL/XE', {}, 'T7'), ('XL/XE', {'PICTURE': 'CANT2'}, 'T7'),
+    # every extra bank and the MMU (Mike, 2026-12-28): the RAM test's lines 7, 12 and 13, the menu's total
+    ('400/800', {**OP8, 'XRAM': 'OK', 'XK': '1024'}, 'RAM'), ('400/800', {**OP8, 'XRAM': 'BAD:10:E5', 'XK': '1024'}, 'RAM'),
+    ('400/800', {**OP8, 'BOARD': 'INCOG'}, 'RAM'), ('XL/XE', {**OPX, 'B58': 'BANK7:04'}, 'RAM'),
+    ('XL/XE', {**OPX, 'MMU': 'OSIN', 'B4': 'CANT2', 'B58': 'CANT2', 'XRAM': 'CANT2'}, 'RAM'),
+    ('XL/XE', {**OPX, 'MMU': 'SWITCH', 'B4': 'CANT2', 'B58': 'CANT2', 'XRAM': 'CANT2'}, 'RAM'),
+    ('XL/XE', {**OPX, 'B58': 'OK', 'XRAM': 'OK', 'XK': '960', 'SIZE': '1088K'}, 'MENU'),
+    ('400/800', {**OP8, 'XRAM': 'MORE:41:E5', 'XK': '1024', 'BOARD': 'INCOG', 'SIZE': '1072K'}, 'MENU'))
 
 
 def op_want(m):
@@ -1215,6 +1222,7 @@ def op_page_text(screens, events, out):
                         continue
                     p = mkrows.page(m, {**good, r['sym']: sym}, screen)
                     base = mkrows.states(m, {**good, r['sym']: sym}, r['line'], screen)[-1]         # (the line's other fields, good)
+                    text = text.format(bits='', bank='', size='', off='') if '{' in text else text     # (its runtime parts: none here)
                     got, want = p[r['line']], mkrows.put(base, r, text if named or text[:5] != "CAN'T" else text.split(':')[0])
                     if screen == 'MENU' and r['line'] in keys:
                         want = want.ljust(39) + keys[r['line']]
@@ -1382,6 +1390,11 @@ def op_board_asm(screens, events, out):
             for c in it:
                 if c == 0xFF or c == 0xFD and not menu:
                     return s
+                if c == 0xF7:           # (every fault's first five)
+                    s += 'BAD: '
+                    continue
+                if 0xF8 <= c <= 0xFB:   # (a result's runtime parts: nothing with a result's plain name, as mkrows.page gives it)
+                    continue
                 if c == 0xFE:
                     return s + ''.join(f' {n}' for n in range(8) if mask >> n & 1)
                 if c == 0xFC:           # (a field's: the digits alone, so many at most, a + for more)
@@ -2728,7 +2741,7 @@ def op_join(k, res, screens, events, out):
                  if screen in r['screens'] and looks[-1][1][r['line']] != p[r['line']]] if looks else [f'no {title}']
     menu = [[r.replace('#', ' ').upper() for r in p] for t, p in board_looks('MENU', screens)]
     last = mkrows.page(m, res, 'MENU')[23]              # (the machine, or the board that it is, and all its RAM: SIZE, BOARD)
-    return miss + ([f'the menu, line {n}: {menu[-1][n][:39].rstrip()!r}, not {want[n]!r}' for n in range(1, 11)
+    return miss + ([f'the menu, line {n}: {menu[-1][n][:39].rstrip()!r}, not {want[n]!r}' for n in sorted({r['line'] for r in rows})
                     if menu[-1][n][:39].rstrip() != want[n]] + [f'the menu, line 23: {menu[-1][23]!r}, not {last!r}'] * (menu[-1][23] != last)
                    if menu else ['no menu']) + re.findall(r'^incog: .*', out, re.M)[:2]
 
@@ -2881,11 +2894,12 @@ class SuiteRun:
         machine, lab, t = '400/800 XL/XE'.split()[self.hw.xl], self.lab, mkrows.table()
         self.call('BPAGE', lab[f'BS_{screen}'])
         want, cols = mkrows.page(machine, res and {'OWN': 'OK', **res}, screen), [0] * 24
+        self.put(NXB=int(res.get('XK', 0)) // 16, XNOFF=bool(res.get('BOARD')) and machine == '400/800')      # (lines 12 and 13's runtime parts)
         for r in mkrows.shown(machine, screen):
             if r['sym'] in res:
-                sym = str(res[r['sym']])
+                sym, *a = str(res[r['sym']]).split(':')        # ('SYM:its bad bits:the bank', hex: mkrows.results_of)
                 num = r['results'][sym][0]
-                self.put(MTMP=int(sym) if sym.isdigit() else 0)
+                self.put(MTMP=int(a[0], 16) if a else int(sym) if sym.isdigit() else 0, XBV=int(a[1], 16) if a[1:] else 0)
                 self.call('BLINE', num, lab[f"BD_{r['sym']}"])
         for n, k in mkrows.kinds(machine, res, screen).items():        # (a line of fields: red with any bad, else its last one's)
             cols[n] = int(t['colours'][k][1:], 16)
@@ -2901,7 +2915,7 @@ class SuiteRun:
                 self.hw.ram[at:at + len(name)] = bytes(ord(c) - 32 for c in name)
                 if self.hw.ram[lab['CUR']] | self.hw.ram[lab['CUR'] + 1] << 8 != at:
                     want[0] = 'CUR not at the name'
-        if len(res) == len(mkrows.shown(machine, screen)):
+        if all(r['sym'] in res for r in mkrows.shown(machine, screen)):
             self.call('BKEYS', lab['BK_DONE'])
         return want, cols
 
@@ -2915,8 +2929,11 @@ def op_suite_text(screens, events, out):
             r = SuiteRun(machine, screen)
             rows = mkrows.shown(machine, screen)
             all_ok = {x['sym']: good[x['sym']] for x in rows if x['sym'] in good} | {x['sym']: 'OK' for x in rows if x['sym'] not in good}
-            runs = [{}, all_ok] + [{**all_ok, x['sym']: sym} for x in rows for sym in x['results']
+            all_ok['XK'] = '1024'       # (line 13's size; a bad bank's bits and its value with its result: lines 12 and 13's runtime parts)
+            part = lambda x, sym: ':41' * ('{bits}' in x['results'][sym][1]) + ':E5' * ('{bank}' in x['results'][sym][1])
+            runs = [{}, all_ok] + [{**all_ok, x['sym']: sym + part(x, sym)} for x in rows for sym in x['results']
                                    if machine in x['cant'].get(sym, machine) and not (sym.isdigit() and int(sym) % 37 and int(sym) & int(sym) - 1)]
+            runs += [{**all_ok, 'BOARD': 'INCOG', 'XRAM': 'NONE'}] * (machine == '400/800' and any(x['sym'] == 'XRAM' for x in rows))
             for res in runs:
                 want, cols = r.draw(screen, res)
                 got, at = r.page(), r.lab['ROWCOL']
@@ -3407,6 +3424,7 @@ def ramx(xl, res):
 # or an Axlon-type card's the register's byte, a port B board's its bank bits with every other bit high but 4
 XV = lambda bits, n: f'{0xEF & ~sum(1 << b for b in bits) | sum((n >> i & 1) << b for i, b in enumerate(reversed(bits))):02X}'
 XMEG = (7, 6, 5, 3, 2, 1)       # (sim.py's XRAM: the 1088K's bank bits, high to low)
+MMUBAD = dict.fromkeys(('B4', 'B58', 'XRAM'), 'CANT2')      # (the MMU's line BAD: what it switches is not tested)
 XEGS3 = ['--xl', '--xegs', '--osrom', '@D50260D1']      # (an XE Game System: its 32K chip)
 RAMNEW = '000000' + 'FF' * 8 + '000000FFFF'       # (DTRES: ZERO PAGE, STACK and the chips good, no other row run)
 RAMPEEK = ['--bss', '0x0384', '--peek', '0-18']
@@ -3441,19 +3459,19 @@ CHECKS.update({
            # an XL/XE's MMU, line 7 (sim.py's --pbstuck: a port B bit as the MMU sees it; --mmufight: a ROM that answers with the
            # RAM beneath): the OS's faults keep BANK 4 from being tested, the self-test's and the banks' the extra banks
            # (a fault's page goes on by itself after its code's three rounds, the doom alone here: looked at to 30 s)
-           ('mmu-os-in', XL3, ['--pbstuck', '0:1'], 30, {'MMU': 'OSIN', 'B4': 'CANT2'}, {}),
-           ('mmu-os-ram', XL3, ['--mmufight', 'os'], 30, {'MMU': 'OSRAM', 'B4': 'CANT2'}, {}),
+           ('mmu-os-in', XL3, ['--pbstuck', '0:1'], 30, {'MMU': 'OSIN', **MMUBAD}, {}),
+           ('mmu-os-ram', XL3, ['--mmufight', 'os'], 30, {'MMU': 'OSRAM', **MMUBAD}, {}),
            # (the self-test in the window is BANK 2's every bit wrong somewhere: its line red too, as on the dead test)
-           ('mmu-self-in', XL3, ['--pbstuck', '7:0'], 50, {'B2': 'NORAM', 'MMU': 'SELFIN', 'B4': 'OK', 'B58': 'CANT2', 'XRAM': 'CANT2'}, {}),
-           ('mmu-self-ram', XL3, ['--mmufight', 'self'], 50, {'B2': 'NORAM', 'MMU': 'SELFRAM', 'B4': 'OK', 'B58': 'CANT2', 'XRAM': 'CANT2'}, {}),
+           ('mmu-self-in', XL3, ['--pbstuck', '7:0'], 50, {'B2': 'NORAM', 'MMU': 'SELFIN', **MMUBAD}, {}),
+           ('mmu-self-ram', XL3, ['--mmufight', 'self'], 50, {'B2': 'NORAM', 'MMU': 'SELFRAM', **MMUBAD}, {}),
            ('mmu-basic-ok', XL3, ['--basic', '@BASIC'], 30, {'B4': 'OK'}, {}),
-           ('mmu-basic-in', XL3, ['--basic', '@BASIC', '--pbstuck', '1:0'], 30, {'MMU': 'BASIN', 'B4': 'OK'}, {}),
-           ('mmu-basic-ram', XL3, ['--basic', '@BASIC', '--mmufight', 'basic'], 30, {'MMU': 'BASRAM', 'B4': 'OK'}, {}),
+           ('mmu-basic-in', XL3, ['--basic', '@BASIC', '--pbstuck', '1:0'], 30, {'MMU': 'BASIN', **MMUBAD}, {}),
+           ('mmu-basic-ram', XL3, ['--basic', '@BASIC', '--mmufight', 'basic'], 30, {'MMU': 'BASRAM', **MMUBAD}, {}),
            ('mmu-xegs', XEGS3, [], 30, {'B4': 'OK'}, {}),
-           ('mmu-game-in', XEGS3, ['--pbstuck', '6:0'], 30, {'MMU': 'BASIN', 'B4': 'OK'}, {}),
+           ('mmu-game-in', XEGS3, ['--pbstuck', '6:0'], 30, {'MMU': 'BASIN', **MMUBAD}, {}),
            # a 130XE's bank select stuck: banks 7 and 8 are one, three of the four: the MMU's fault, no bank tested
-           ('mmu-switch', ['--xe', *XL3[1:]], ['--xealias'], 30, {'MMU': 'SWITCH', 'B4': 'OK', 'B58': 'CANT2', 'XRAM': 'CANT2'}, {}),
-           ('mmu-pb2', ['--xe', *XL3[1:]], ['--pbstuck', '2:1'], 30, {'MMU': 'SWITCH', 'B4': 'OK', 'B58': 'CANT2', 'XRAM': 'CANT2'}, {}),
+           ('mmu-switch', ['--xe', *XL3[1:]], ['--xealias'], 30, {'MMU': 'SWITCH', **MMUBAD}, {}),
+           ('mmu-pb2', ['--xe', *XL3[1:]], ['--pbstuck', '2:1'], 30, {'MMU': 'SWITCH', **MMUBAD}, {}),
            ('axlon', [], ['--axlon', 'core'], 110, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '4080'}, {}),      # (the MiSTer's 4MB (Axlon): 255 banks)
            ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {'HELD': 'HELD: START'}),
            ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
@@ -3699,7 +3717,8 @@ CHECKS.update(op_suite_roms())
 # The menu, the one results screen (the suite's plan, Task S6): mkrows.page()'s, whatever is in the
 # tests' results. Its bank (cart8m-menu) alone on the 6502, then the whole cartridge.
 DTNEW = 0xFF            # a row not run
-ROWAT = {r['sym']: i if i < 16 else i + 7 for i, r in enumerate(mkrows.table()['rows'])} if (BUILD / 'rows.json').exists() else {}
+ROWAT = ({r['sym']: i if i < 16 else i + 7 for i, r in enumerate(q for q in mkrows.table()['rows'] if q['sym'] not in mkrows.AT)} | mkrows.AT
+         if (BUILD / 'rows.json').exists() else {})       # (mkrows.board's at: lines 7, 12 and 13's results are past the tests')
 
 
 class MenuRun(SuiteRun):
@@ -3709,7 +3728,8 @@ class MenuRun(SuiteRun):
     def __init__(self, machine, raw=(), own=0, **kw):
         super().__init__(machine, None, 'menu')
         good, ram = OP8 if machine == '400/800' else OPX, self.hw.ram
-        ram[0x340:0x35E] = b'\xFF' * 0x1E
+        ram[0x340:0x361] = b'\xFF' * 0x21
+        ram[0x361:0x366] = bytes(5)         # (X4, NXB, XBV, XMORE, XNOFF: no extra bank)
         for r in mkrows.shown(machine, 'MENU'):
             v = {**good, **dict(raw)}[r['sym']]
             ram[0x340 + ROWAT[r['sym']]] = v if r['sym'] in raw and isinstance(v, int) and v in (0, DTNEW) else r['results'][str(v)][0]
@@ -3756,19 +3776,19 @@ def op_suite_menurows(screens, events, out):
     for machine, good in (('400/800', OP8), ('XL/XE', OPX)):
         rows = {x['sym']: x for x in mkrows.shown(machine, 'MENU')}
         runs = [('good', {}, {}, 'OK')] + [(f'own {k}', {}, {}, k) for k in ('BAD', 'CANT', None)]
-        pia = {'SELF': 'CANT', 'BASIC': 'CANT', 'B4': 'CANT'} if machine == 'XL/XE' else {}
-        cants = {'PIA': {'JOYSTICKS': 'CANT', 'PADDLES': 'CANT2'} | pia, 'POKEY': OPNOPOKEY, 'ANTIC': {'PICTURE': 'CANT'},
+        pia = dict.fromkeys(('SELF', 'BASIC', 'B4', 'MMU'), 'CANT') if machine == 'XL/XE' else {}       # (lines 12 and 13: NONE as they were)
+        cants = {'PIA': {'JOYSTICKS': 'CANT', 'PADDLES': 'CANT2'} | pia, 'POKEY': OPNOPOKEY, 'ANTIC': {'PICTURE': 'CANT'}, 'MMU': {'B4': 'CANT2'},
                  'GTIA': {'CONSOLE': 'CANT', 'JOYSTICKS': 'CANT2', 'SOUND': 'CANT2', 'PICTURE': 'CANT2'}}
         for s, x in rows.items():
             kinds = {}
             for sym, v in x['results'].items():
-                if machine in x['cant'].get(sym, machine):
+                if machine in x['cant'].get(sym, machine) and '{' not in v[1].replace('{off}', ''):     # (a size, a bank's value or its bits in the text: op-suite-text's, with them)
                     kinds.setdefault((v[1].split()[0], sym == 'CANT2', sym == 'MORE'), sym)
             runs += [(f'{s} {sym}', {s: int(sym) if sym.isdigit() else sym},     # (a chip's: its tests', good before it)
                       {k: v for k, v in cants.get(s, {}).items() if k != 'SELF' and x['results'][sym][0] >= mkrows.BAD}, 'OK') for sym in kinds.values()]
-            if not (machine == '400/800' and s in ('B4', 'BASIC')):         # (none there, run or not)
+            if not (machine == '400/800' and s in mkrows.NONE8):         # (none there, run or not)
                 runs.append((f'{s} not run', {s: DTNEW}, {s: None}, 'OK'))
-        runs += [('nothing of its own run', {s: DTNEW for s in ('B4', 'BASIC')}, {s: 'NONE' for s in ('B4', 'BASIC')}, 'OK')] * (machine == '400/800')
+        runs += [('nothing of its own run', {s: DTNEW for s in mkrows.NONE8}, {s: 'NONE' for s in mkrows.NONE8}, 'OK')] * (machine == '400/800')
         for chip, sym in (('PIA', 'SELECT'), ('POKEY', 'P02'), ('ANTIC', 'VCOUNT'), ('GTIA', 'PAL')):
             c = cants[chip]
             runs += [(f'{chip} bad, its tests {k}', {chip: sym, **{s: v for s in c if s != 'SELF'}, **({'SELF': 'CANT'} if 'SELF' in c else {})},
@@ -3784,7 +3804,7 @@ def op_suite_menurows(screens, events, out):
         runs += [(f'OS {k} and POKEY', {'OE0' if machine == '400/800' else 'XOS': k, 'POKEY': 'P02', **off}, OPNOPOKEY, 'OK') for k in ('UNKNOWN', 'GONE')]
         runs += [('b2 and ANTIC', {'B2': 1, 'ANTIC': 'VCOUNT', 'PICTURE': DTNEW}, {'PICTURE': 'CANT'}, 'OK')]
         runs += [('new', {s: DTNEW for s in good if s not in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4', 'OWN')},
-                  {s: ('NONE' if (machine, s) == ('400/800', 'BASIC') else None) for s in good if s not in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4', 'OWN')}, None)]
+                  {s: ('NONE' if machine == '400/800' and s in mkrows.NONE8 else None) for s in good if s not in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4', 'OWN')}, None)]
         for what, raw, exp, own in runs:
             raw = {s: v for s, v in raw.items() if s in rows}
             r = MenuRun(machine, raw, {'OK': 0, 'BAD': mkrows.BAD, 'CANT': mkrows.CANT, None: DTNEW}[own])

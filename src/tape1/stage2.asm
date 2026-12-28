@@ -285,26 +285,19 @@ rl_go	lda #LDRIDX
 e2_xl	jsr mmu			; an XL/XE's MMU first: line 7
 	ldx #30
 	jsr ramrow
-	lda DT_MMU		; the OS won't go, or answers with the RAM beneath: bank 4 can't be tested (OSRAM 4)
-	cmp #RS_MMU_OSIN
+	lda DT_MMU		; BAD: what it switches is not tested, and never blamed: bank 4 (OSRAM 4) and every
+	cmp #RS_BAD		; extra bank CAN'T TEST, as the menu has them (rows.txt's NEEDS)
 	bcc e2_os
-	cmp #RS_MMU_SELFIN
-	bcs e2_os
 	lda #4
 	sta OSRAM
-	bne e2_b		; (always)
+	bne no_os		; (always; ramdone draws the three lines)
 e2_os	jsr underos
 e2_b	ldx #14
 	jsr ramrow
 	.ifdef SKIPKEY
 	jsr skip2
 	.endif
-	lda DT_MMU		; the self-test won't leave the window, or a bank's select is wrong: no bank can
-	cmp #RS_MMU_SELFIN	; be tested ($FF: a 400/800 has no MMU)
-	bcc e2_xr
-	cmp #RS_MMU_BASIN
-	bcc no_os
-e2_xr	jsr xrun0		; every extra bank: lines 12 and 13
+	jsr xrun0		; every extra bank: lines 12 and 13
 	.ifdef ONE32		; (the 32k+ tape's screen is in the window: off while a bank may be in, the border
 	lda X4			; alone; the cartridge's and the others' are below it)
 	ora NXB

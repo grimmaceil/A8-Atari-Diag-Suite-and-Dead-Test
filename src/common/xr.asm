@@ -359,7 +359,9 @@ s_xof	dta d' OF ',$FF
 ;   anything else          no RAM beneath (a 16K 600XL): good, BANK 4 says NONE
 ; A ROM that never comes in is its own line's to say. Then the banks, from the walk: Atari's four must be four
 ; or none (one to three: a select bit, PB2 or PB3, stuck, or the window open with bit 4 high): BANK SWITCH.
-; The first fault found is the line's. CAN'T TEST with the PIA bad (no port B).
+; The first fault found is the line's. CAN'T TEST with the PIA bad (no port B). ANTIC's own access to a bank
+; (bit 5) is not looked at: no register tells a program what ANTIC fetched. With the line BAD, stage 2 tests
+; neither bank 4 nor an extra bank: CAN'T TEST.
 MMP	= XRS			; the page looked at (2, XRW with it: its low byte 0)
 MMI	= XRT			; port B with the ROM in, and
 MMO	= XRC			; out
