@@ -213,6 +213,10 @@ longer made.
 - **The ROM map** (`diag-rommap.car`): what every ROM page from
   $C000 to $FFFF reads, for sorting out an 800's ROM board.
 - **A 130XE's bad extended bank 5** is caught by the RAM test.
+- **Upgraded machines:** a good Axlon-type RAM card in an 800 passes, and
+  the OSes an Incognito and an Ultimate 1MB come with are known by name
+  (simulator only so far). What to set in their BIOS first:
+  [On an upgraded machine](docs/USER-GUIDE.md#on-an-upgraded-machine).
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 

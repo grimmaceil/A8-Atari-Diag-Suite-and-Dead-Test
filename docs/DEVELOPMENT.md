@@ -166,7 +166,7 @@ border, the low tone on and off).
 | `build_one16` | `diag-16k-01-ram` | stage 1 (`ONE16`) with stage 2 inserted into the same image at the address it was built for, one load |
 | `build_one32` | `diag-32k-xl-xe` | stage 1 (`ONE32`), stage 2 and the system tests in one image; the addresses depend on the sizes, so a few rounds settle them |
 | `tape2` | `diag-8k-memtest` | `src/tape2/main.asm` with `OWNTEST` (page-tests its own RAM), `NOXL`; in parts (`PART2`) |
-| `build_bounce` | `diag-16k-memtest` | the same source with `BOUNCE`: two copies that take turns, each testing the other's RAM; a relocation bitmap made by assembling at $0800 and $0C00, checked byte for byte against both. `BOUNCE` sets `XSWEEP`: one March C- over a range list of all the RAM the copy reaches, cut at the bank edges so each range's errors go to its own bank (`ramtest.asm`'s `rngbank`), the RAM under an XL/XE's OS in the same sweep (`xlram.asm`'s `osout`); no address test on main RAM. Then, in copy A's half, the refresh check (`retain`, `rwait`): the list filled with $00 and with $FF, each left 5 s with the screen and NMIs off and the CPU in a frame-counting loop, then read back; the 130XE banks' cross-bank values wait the same 5 s |
+| `build_bounce` | `diag-16k-memtest` | the same source with `BOUNCE`: two copies that take turns, each testing the other's RAM; a relocation bitmap made by assembling at $0800 and $0C00, checked byte for byte against both. Copy B is at $8000 on an XL/XE and a 48K 400/800 (`BOFFXL`). `BOUNCE` sets `XSWEEP`: one March C- over a range list of all the RAM the copy reaches, cut at the bank edges so each range's errors go to its own bank (`ramtest.asm`'s `rngbank`), the RAM under an XL/XE's OS in the same sweep (`xlram.asm`'s `osout`); no address test on main RAM. Then, in copy A's half, the refresh check (`retain`, `rwait`): the list filled with $00 and with $FF, each left 5 s with the screen and NMIs off and the CPU in a frame-counting loop, then read back; the 130XE banks' cross-bank values wait the same 5 s |
 
 **An 8K tape in parts** (`PART2` in its `TAPES` defines: every 8K tape,
 the sound tape since the board's `PAINT` took its last 38 bytes; the three-ways plan's Task 8, [The 8K tapes in
@@ -667,10 +667,11 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   XL/XE, which keeps that bit, two bytes: $E6E7 AND $17 is $02, three times alike
   ($EA a NOP, $02 port A), where the 400/800's writes port B ($8D, $01), and $E6E8
   AND $C6 is $C2. Two, as they are in a chip under test: with one address line of
-  it wrong $E6E7 alone can read as an XL/XE's (`mkromid.py --check`: 1,434 faults of
+  it wrong $E6E7 alone can read as an XL/XE's (`mkromid.py --check`: 1,673 faults of
   the known $E000 chips, none does with the pair). Tried on
   every OS dump there is, in `roms.txt` or not. Two 16K dumps, 537B7D48 and
-  FEFAF2C8, are a 400/800 set byte for byte from $D800 up, so they get its page.
+  FEFAF2C8, are a 400/800 set byte for byte from $D800 up, so they get its page; so does 8D208898 (an Ultimate
+  1MB's, rev B with 3 bytes changed), which `roms.txt` therefore lists as a 400/800 set (`800`: of a 16K file its last 10K).
 - **ANTIC bad: words alone,** but for ANTIC's own row, which has a list with
   its bad line in it that ANTIC runs by itself, with no colours, for about 3 s
   by the CPU's count: seen wherever ANTIC still draws. Each row asks for itself. "ANTIC out" is the
@@ -687,6 +688,15 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   off), BANK 1 and BANK 2 0.78 s. One bank for each store the results can be in: that one never
   writes nor reads the store's 2K ($0400, $4000, $8000). The fifth finds the
   store (`RFIND`) and goes on to its page, or with no bank good to the first row.
+- **An Axlon-type RAM card** (an 800's; the MiSTer core's 4MB) takes its bank at $4000-$7FFF from a byte written to
+  $CFC0-$CFFF, and Axlon's own and the core's from $0FC0-$0FFF too: page $0F's pattern switched the bank under BANK 2
+  (NO RAM on a good card, up to v0.16.34). `AXBANK0`: 0 to $CFFF after page $0F on every turn of both loops, no
+  detection (every turn: only after the turns that switch leaves the bank it woke in). The Incognito's register
+  (JED 2.0) is $CFFF alone and wakes at $FF; bank 0 is its main RAM. The long test does the same after page $0F
+  (`ramtest.asm`'s `ax0`), and its copy B is at $8000 on a 48K 400/800 as on an XL/XE: from $3400 up it lay in the
+  card's window, and its first $FF to $0FC0 took its next instruction away. Not cured: such a card with less than
+  48K, or with a BASIC in, where copy B has no room at $8000. Checks: `op-axlon-*`, `op-suite-ram-axlon`,
+  `mem-axlon*`, `mem-page0f`.
 - **An empty bank** is stage B's: all eight bits went wrong. $2000-$3FFF is
   read by itself first, and $6000-$7FFF in BANK 2's row; for the other banks one page is read against pass 1's
   bytes (`EMPTY`). A bus with nothing on it, steady or noisy, gets every bit
@@ -714,7 +724,7 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   $FF, or the address's high byte: NOT THERE; bits differ else: UNSTABLE; a bit
   the same in every byte: BIT n; known: OK and its name; the other socket's
   chip: SWAPPED; $E000 and $F000 of two different Atari sets: WRONG SET; else
-  UNKNOWN. `mkromid.py --check` holds them to 96,425 faults (address lines
+  UNKNOWN. `mkromid.py --check` holds them to 110,365 faults (address lines
   stuck, shorted or crossed, data lines shorted or crossed, a data line stuck in
   part of the chip) on every known chip: 30 have a known chip's first two
   signatures, none its third.
@@ -989,7 +999,7 @@ waits for a release.
   followed on as far as its pages go in order (to $CFFF or $FFFF: an XL/XE
   image's $D800-$FFFF is one line). Fewer than 2 pages in a row is no
   chip: one page alone could be the CRC-16 matching by chance (about 1 in
-  100 for any unknown page: 614 different CRC-16s in the table). A page
+  76 for any unknown page: 858 different CRC-16s in the table). A page
   all one value is `THE ADDRESS` (its own high byte) or `ALL $nn`, never
   the first page of a chip's line, but goes on one. Else `UNKNOWN`. Pages
   in a row with the same result (and key) are one line, never across
@@ -1003,10 +1013,11 @@ waits for a release.
 - **Tables:** `src/rommap/pagetab.asm`, made by `build.py`'s `rommap_tab`
   from `mkromid.load()`: every chip that can be read at $C000-$FFFF, each
   400/800 socket's (`mkromid.socket`, the Atari chips first) then each
-  XL/XE image (all 64 pages), 39 chips; for each its socket's high byte (0
+  XL/XE image (all 64 pages), 44 chips; for each its socket's high byte (0
   for an XL/XE image), pages, where they start in `etab` and its name;
   `etab` holds each page's CRC-16 (CRC-16/CCITT-FALSE: polynomial $1021,
-  from $FFFF, `build.py`'s `crc16`), 1752 entries; and the CRC-16 table.
+  from $FFFF, `build.py`'s `crc16`), 1976 entries; and the CRC-16 table.
+  They end 255 bytes before the font at $BC00; the map's texts and display list are behind it.
   Committed, as `mkromid.py`'s tables are: a build makes it again when the
   dumps are there (and writes it only if it changed), else uses it as it
   is.
@@ -1891,8 +1902,14 @@ replacement: named, never a pass), where it fits (`800`, `fp`, `xl`,
 test 1. Atari's production OS ROMs (the 400/800's four sets and the FP
 chip, the XL/XE's eight), BASIC A-C, the XE Game System's built-in game
 (Missile Command, `game`: see [The XEGS's game](#the-xegss-game)), and
-the replacements: 3 for the 400/800 and the top 16 for the XL/XE. No
+the replacements: 4 for the 400/800 and 19 for the XL/XE (the top 16, and
+the three in the flash of an Incognito and an Ultimate 1MB). No
 prototypes (Mike: "skip prototypes").
+Those boards' four images aren't on the share: their 16K slots, cut from the
+makers' 512K files (from $70000), go in `.superpowers/sysroms`, named as the
+share's dumps are. It is outside git, so copy it into a new worktree with
+`bench-hosts.json`; `bench.py` sends it along. Without them a build uses the committed tables,
+and `mkromid.py` and the checks that need the dumps stop and name what is missing.
 `tools/mkromid.py` makes every table from it, run by hand with the ROM
 dumps (`//nas/share/ATARI800/_sysroms`, each file named by its
 CRC32); its outputs are committed, so the build never needs the dumps:
@@ -1913,7 +1930,7 @@ across all three sockets; no candidate taken for a floating or blank
 region; the machine test's two lists share no pair, and none is a
 floating or blank 2K's; no prototype) and that the committed files are up to date. Its
 `line()` and `chipline()` make every ROM-phase line, and `deadtest.py`'s
-checks use them too. `NOXLREPL` leaves the 16 XL/XE replacements out of a
+checks use them too. `NOXLREPL` leaves the 19 XL/XE replacements out of a
 romtab: the 8K ROM tape (`diag-8k-02-rom`, and its disk) and the boot
 disk's ROM piece, which have no room for them; there an XL/XE
 replacement shows `UNKNOWN` (still not a pass).
@@ -3737,8 +3754,11 @@ cycles a scan line and a floating bus. It models:
 - RAMTOP as the OS sizes it (`--ram`), XL/XE banking (`--xl`), the 130XE
   (`--xe`, `--xejunk` for extended RAM full of random bytes as at
   power-on), the self-test ROM
+- an Axlon-type RAM card at $4000-$7FFF of a 400/800 (`--axlon core`: the MiSTer core's, 256 banks, the register at
+  $0FC0-$0FFF and $CFC0-$CFFF, bank 0 the card's own; `cfff`: the Incognito's, $CFFF alone, awake in bank $FF, bank 0
+  the main RAM); its last line says how often the register was written and the bank at the end
 - RAM faults: stuck bits (`--stuck`, given more than once for several:
-  a bank's two bits, or main RAM and a 130XE bank, `xN`), flaky bits (`--flaky
+  a bank's two bits, or main RAM and a 130XE bank, `xN`; `ax`: every bank of an Axlon-type card), flaky bits (`--flaky
   BANK:BIT:P[:FROM]`: wrong with chance P a read, from FROM s on), mirrored
   banks (`--mirror`), an address line that doesn't reach the RAM in a
   range (`--ramalias LO-HI:LINE`: A<LINE> reads 0 there, so pages answer

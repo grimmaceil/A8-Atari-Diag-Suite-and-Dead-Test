@@ -36,6 +36,9 @@ are `docs/superpowers/specs/2026-12-24-board-pictures.md`.
   the menu's arrows for MOVE, MOVE reaching `9=LONG RAM TEST` (with POKEY out
   it couldn't be run), and the text's colours after the MiSTer core's pause
   key. Mike hasn't tested it yet.
+- **After v0.16.34, not yet on the MiSTer or a machine:** RAM expansions. An Axlon-type card in an 800 passes the
+  dead test and the long memory test; four OSes of the Incognito and the Ultimate 1MB are named; a page in the guide.
+  To see it: the MiSTer as an 800 with RAM 4MB (Axlon), the dead test's BANK 2, then menu 9.
 - **Next, in this order:** tests 2 to 6 on the board; test 7; then the tapes
   and the disks. These still have their old screens.
 - **For the tapes and disks:** the 32K tape shows garbage from about 11.6 to

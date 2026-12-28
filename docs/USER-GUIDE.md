@@ -41,7 +41,7 @@ still reads a cartridge left in (see [BASIC cartridges](#basic-cartridges)).
 ## Contents
 
 1. [Keys](#keys)
-2. [Starting up: the boot disk, the cartridge and its dead test, its log on a PC, a key or button held down](#starting-up)
+2. [Starting up: the boot disk, the cartridge and its dead test, its log on a PC, an upgraded machine, a key or button held down](#starting-up)
 3. [Every test, and where to find it](#every-test-and-where-to-find-it)
 4. [Reading the results: the screen, colours, beeps, items, where to read more](#reading-the-results)
 5. [The tests, screen by screen](#the-tests-screen-by-screen)
@@ -835,6 +835,49 @@ section 5.6: timers 3 and 4 joined on the 1.79 MHz clock run out every
 AUDF + 7 cycles, p 105; the send clock is timer 4, at half its rate, p
 115; a byte starts up to one bit's time after it is written, p 119; the
 drives and the COMMAND line, p 118.)
+
+### On an upgraded machine
+
+**An Incognito (800) or an Ultimate 1MB (XL/XE)** runs its own BIOS before
+any cartridge. In that BIOS, before you start the diag:
+
+- Turn **SpartaDOS X off**. While it is on, the board hides the cartridge
+  slot.
+- Turn the **internal BASIC off**. The diag looks at the RAM under the
+  cartridge with the cartridge switched off, and an Incognito's own BASIC
+  comes in there: a 48K machine then counts as 40K, and its top 8K isn't
+  tested.
+- **Start it as any cartridge, not with "Boot diagnostic cart".** That way
+  the board keeps the cartridge's bank switching to itself, and this
+  cartridge can't run without it.
+- An Incognito in XL/XE mode: **nothing in joystick ports 3 and 4.** Their
+  lines carry the XL/XE's memory switching then, and a stick there can look
+  like a bad PIA.
+- An OS in battery-backed RAM: **its write switch off.** The dead test
+  writes one byte at $CFFF.
+
+Take other cartridges and boxes out first, as on any machine.
+
+**A black screen** there can mean dead main RAM. The BIOS needs RAM before
+it can draw anything or start a cartridge, so the dead test may never get
+its turn. It doesn't mean the cartridge is bad.
+
+**The RAM lines.** An Incognito has all its main RAM on one chip: a bad bank
+or bit means that chip or the board, not a card you can swap. The page tests 64K of
+extra RAM at most, however much the board has.
+
+**An Axlon-type RAM card in an 800** is bank 2, in many banks of its own.
+The dead test, the RAM test and the memory test check its bank 0; the
+others aren't tested. Up to v0.16.34 the dead test called a good card
+`BANK 2     BAD: NO RAM` where it also takes its bank number at $0FC0-$0FFF, as
+Axlon's own do, and the memory test stopped on a blank screen; the
+standalone dead test still says `NO RAM` for it. The
+memory test needs 48K, and no BASIC cartridge, with such a card.
+
+**The OS** can be any the board's flash holds. The ones these boards come
+with are known by name; another reads `BAD: UNKNOWN`, which there needn't
+be a fault. An Ultimate 1MB's `OS-B FOR XL` is the 400/800's OS, so the
+machine shows the 400/800's page.
 
 ### A key or button held down
 
@@ -2092,7 +2135,9 @@ blaming a chip.
   which bit or item.
 - **RAM:** a bad bit in one bank usually means one RAM chip. On an 800XL
   each data bit (D0-D7) is one chip, across all of the 64K. On a 400/800
-  each 16K board has its own chips, so the bank tells you which board. The
+  each 16K board has its own chips, so the bank tells you which board (not
+  where one board holds it all, such as an Incognito or a 48K board: see
+  [On an upgraded machine](#on-an-upgraded-machine)). The
   same bad bit in every bank points at something shared: a data line, a
   socket, or a buffer chip. The same bits bad in two banks: a select or
   address fault, not those chips.

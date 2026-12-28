@@ -9,6 +9,19 @@ name, and every screen shows it at the right of the title bar.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
+  - **After v0.16.34:** RAM expansions. In the simulator only, not yet on the MiSTer or a machine.
+    - A good Axlon-type RAM card in an 800 (the MiSTer core's 4MB setting)
+      no longer reads `BANK 2     BAD: NO RAM` in the dead test. Such a card also takes
+      its bank number from RAM at $0FC0, which the test writes; now its bank 0
+      is put back before bank 2 is written. On an Incognito the dead
+      test's bank 2 is now its main RAM, not a bank of its extra RAM.
+    - The long memory test runs on such a card (it stopped on a blank screen)
+      and finds its bad bits, on a machine with 48K and no BASIC in.
+    - Four more replacement OSes are known by name, those an Incognito and an
+      Ultimate 1MB come with: AltirraOS 2.80 and 3.20, QMEG-OS 4.04, and a
+      400/800 OS for the XL. The ROM map knows them too.
+    - The guide has a section on upgraded machines, and no longer says that
+      a bad bank always names a board.
   - **v0.16.34** (2026-12-27), after Mike's test of v0.16.33 on the MiSTer,
     where the new pages passed on a 400/800 and an XL/XE setting. Not yet
     tested by him.
