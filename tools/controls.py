@@ -547,7 +547,7 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
         # flashed or ran the test again took the text away too, and passed (the final review's
         # I5; a flash: DMA off; the test again: the same title). (Where a go-on's own way is
         # through a dark screen, the long test's summary's, check asks the next step itself.)
-        bar = lambda sc: next((ln for ln in sc.splitlines() if ln.startswith(' 0|')), '')
+        bar = lambda sc: next((ln for ln in sc.splitlines() if ln.startswith('22|')), '')       # (the keys' row: a screen's name is at its right)
         went = 'DMA off' not in b and (bool(nxt) and new(nxt) or 'LOADING' in b
                                        or not up(b) and bar(a) != bar(b))
         la, lb = _line(a), _line(b)

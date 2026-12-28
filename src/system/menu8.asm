@@ -176,6 +176,16 @@ mdraw	jsr scr_on
 	lda #<s_hmenu
 	ldy #>s_hmenu
 	jsr header
+	lda #22			; the machine, at the left of the name's row (no title line: it stood at the bar's right)
+	ldx #0
+	jsr at
+	lda #<s_m8
+	ldy #>s_m8
+	ldx MACHINE
+	beq md_m8
+	lda #<s_mx
+	ldy #>s_mx
+md_m8	jsr puts
 	PRINT 18, 0, s_m1
 				; (the three ways: the three-ways plan)
 	PRINT 19, 0, s_m3
@@ -342,6 +352,8 @@ md_gx
 
 kdigit	.byte $1F, $1E, $1A, $18, $1D, $1B, $33	; KBCODEs of 1-7
 s_hmenu	dta d'MENU',$FF
+s_m8	dta d'400/800',$FF
+s_mx	dta d'XL/XE',$FF
 	.endif			; (results uses it too; here, as it always was)
 s_notrun dta d'-',$FF
 	.ifdef MENUCODE

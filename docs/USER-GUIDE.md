@@ -1002,7 +1002,9 @@ keys**, and at the right edge of the upper one stands **the screen's name**:
 `RAM TEST`, `TEST 1: ROM`; inverse (`2 KEYBOARD`) on a test's older screen. The dead test has
 **the machine and the version** there (`400/800 V0.16.N`), and the menu, at the
 right of its last line, **the machine and all its RAM**: `400/800 48K`,
-`XL/XE 128K`, `800 INCOGNITO 1072K`.
+`XL/XE 128K`, `800 INCOGNITO 1072K`. The boot disk's and the 16k system tape's older menu has
+the machine alone, at the left of the line with its name (`XL/XE` ... `MENU`). The long memory test and the
+8k tapes' screens don't show the machine any more.
 
 **All its RAM** is counted, not looked up: the main RAM (48K, 52K with RAM at $C000,
 64K on an XL/XE with RAM under the OS), 64K more with a 130XE's four extra banks, and

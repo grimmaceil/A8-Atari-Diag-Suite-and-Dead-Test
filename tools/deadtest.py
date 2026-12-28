@@ -3112,6 +3112,9 @@ def op_suite_page(machine, screens, events, out):
             menus += 1
             if not re.search(rf' {re.escape(machine)} \d+K$', keys['23']):
                 miss.append(f"{t} s: {keys['23']!r}: no {machine} and its RAM")
+        elif keys.get('22', '').rstrip().endswith('#menu'):     # (the old menu, the boot disk's and the 16k system tape's: the machine at its row's left)
+            menus += 1
+            miss += [f"{t} s: {keys['22']!r}: no {machine}"] * (not keys['22'].startswith(machine + ' '))
         miss += [f'{t} s: {ln!r}' for ln in rows if re.search(r'FOUND: |CHAR ROM|(PIA|GTIA|POKEY|ANTIC) BAD|DEAD TEST|\((PIA|GTIA|POKEY)\)', ln, re.I)]
     return miss[:8] + ['no screen of the suite'] * (n < 5) + ['no menu'] * (not menus)
 
