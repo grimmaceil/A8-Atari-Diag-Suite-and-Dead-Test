@@ -74,7 +74,7 @@ S2B	= 1			; (report.asm: its summary's four functions)
 	.endif
 	.ifdef ONE16		; a one-load image: its later parts use this
 SHLIB	= 1			; part's library (lib.asm)
-XR	= 1			; and it finds and tests every extra bank (xr.asm; ramrow.asm's lines 12 and 13)
+XR	= 1			; and it finds and tests every extra bank and an XL/XE's MMU (xr.asm; ramrow.asm's lines 7, 12 and 13)
 RAMBOARD = 1			; and its page is the board's (ramrow.asm; the 8K
 	.elseif .def DISK	; RAM8's two pieces (above)
 	.ifdef SUM8
@@ -145,6 +145,16 @@ LOAD	= $A000
 	org LOAD
 	jmp entry		; power-on
 	jmp again		; from the menu: the RAM test again
+; XBGO: the extra banks' bank (cart/xrbank.asm: xr.asm's count, test and MMU test, which this bank has no room
+; for), entry Y of its four, and back. The bank comes in between two instructions: it has its call and the
+; switch back to this one at the same addresses, and the rts after them is this bank's again. A, X, Y and the
+; flags come back as the entry left them.
+XBGO	sta $D500+XRBK
+	:6 nop			; (there: jsr its entry / sta $D500)
+	rts
+	.if XBGO<>$A006
+	.error "XBGO is xrbank.asm's too"
+	.endif
 	.else
 	.ifdef DISK
 LOAD	= $0900
@@ -203,7 +213,7 @@ sm_sh
 	jsr xcount		; the extra banks too: X4, NXB (the menu's total)
 	lda MACHINE
 	bne st_52
-	lda #$C0		; and a 400/800's RAM at $C000 (a 52K board): 4K more
+	lda #$C0		; and a 400/800's RAM at $C000 (a 52K board; an Incognito set so): 4K more
 	jsr ramat
 	bcs st_52
 	lda RAMK
@@ -864,7 +874,6 @@ IN_RAM	= 1
 	.endif
 	.ifdef ROM
 	icl '../cart/romsum.asm'
-	icl '../cart/undercart.asm'
 	.endif
 
 

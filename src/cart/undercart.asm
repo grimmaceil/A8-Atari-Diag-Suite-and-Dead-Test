@@ -3,7 +3,7 @@
 ; (48K shows as 40K, as with a BASIC cartridge). An AtariMax can switch
 ; itself off (CARTOFF) and on again (a bank select), so a loop in low RAM
 ; (ucsrc, copied to UCAT: the code in ROM is gone meanwhile) switches it
-; off, tests the 8K and switches bank 0 back in. Only when the RAM reaches
+; off, tests the 8K and switches its bank back in. Only when the RAM reaches
 ; the cartridge (RAMTOP = $A000): a smaller machine has nothing there.
 ;
 ; ucsize, at every start (before S or the way back from the long memory
@@ -159,6 +159,6 @@ uc_v	tya
 uc_yes	ldx #1
 	bne uc_on
 uc_none	ldx #0
-uc_on	sta $D500		; bank 0 back in
+uc_on	sta $D500+XRBK		; the cartridge on again: this bank (xrbank.asm: bank 0 calls it there, by XBGO)
 	rts
 uc_len	= *-ucsrc

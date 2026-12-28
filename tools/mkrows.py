@@ -67,8 +67,9 @@ LAST = {'OK': NONE, 'NONE': CANT, 'BAD:': 128}
 # the sets of bad bits that are said, in their numbers' order: one bit, two, three, a x4 chip's
 PARTS = (0, 60, 126, 191, 256)              # a RAM row's banks: each one's first mask (part 0 has the test and the words too)
 NOGOLEN = 21                            # NO GO ON's columns of row 22 (the longest name after them: INCOGNITO V0.16.99)
-AT = {'B58': 31, 'XRAM': 32}            # a row's result outside DTRES's first 16 and the tests' six: vars.asm's DT_B58, DT_XRAM
+AT = {'MMU': 30, 'B58': 31, 'XRAM': 32}     # a row's result outside DTRES's first 16 and the tests' six: vars.asm's DT_MMU, DT_B58, DT_XRAM
 NONE8 = ('B58', 'BASIC')                # a 400/800 has none of these, run or not (the menu: NONE with no test)
+XRONLY = ('MMU', 'XRAM')                # the RAM test's lines that only an image with xr.asm (XR) fills: the 8K RAM tape has no such line
 OFF = ': OFF IN SET-UP'                 # [results]' {off}
 MARKS = {'{off}': '\xF8', '{size}': '\xF9', '{bank}': '\xFA', '{bits}': '\xFB'}      # a text's runtime parts: board.asm's in-line marks
 OWN = ('MENU', 'T1')                    # the screens whose verdict has the cartridge's own CRC32
@@ -510,7 +511,7 @@ def board(t):
               (vars.asm); its PART bit for MANY FAULTS, and $80 where a 400/800 has none, run or not; the first r
               that doesn't count, 128 none; where its two needs' results are, its own where it has none or
               the dead test says it itself; what the end plays for it (menu.asm's msound)
-      bt_*    the texts, screen codes, each once (a field's name: its short one, $FF, the part's own, $FF) (a CAN'T TEST a part). $FF ends one; $FE too, and then the row's bad bits
+      bt_*    the texts, screen codes, each once ($F7 for a fault's "BAD: "; $F8-$FB a result's runtime parts, MARKS) (a field's name: its short one, $FF, the part's own, $FF) (a CAN'T TEST a part). $FF ends one; $FE too, and then the row's bad bits
               are written, a blank before each; $FC and a number too: a field's, the bits as digits alone, that many
               at most (more: a + for the last); $FD ends it on a test's screen, on the menu
               the part's name goes on
@@ -526,7 +527,8 @@ def board(t):
         return f'bt_{list(pool).index(s)}'
 
     def when(who, body):
-        return ['\t.if ' + ' .or '.join(f'[.def IN_{k}]' for k in num if k in who)] + body + ['\t.endif']
+        return ['\t.if ' + ' .or '.join([f'[.def IN_{k}]' for k in num if k in who]
+                                         + ['[[.def IN_RAM] .and [.def XR]]'] * ('XR' in who))] + body + ['\t.endif']
     ordl = lambda r: [q['sym'] for q in rows if q['line'] == r['line'] and q['on'] == r['on']]      # (a line's rows: its fields)
     bid = lambda r: r['line'] | ordl(r).index(r['sym']) << 5
     out += [f"BD_{r['sym']}\t= {bid(r)}" for r in rows] + [f'BS_{k}\t= {n}' for k, n in num.items()]
@@ -543,7 +545,7 @@ def board(t):
     lists, shared, first = [], {}, {(m, k): shown(m, k)[0]['sym'] for m in MACHINES.values() for k in set(tests.values()) - {None}}
     for r in rows:
         sym, k = r['sym'], tests[r['sym']]
-        who = menu | {k} - {None}
+        who = menu | ({'XR'} if sym in XRONLY else {k}) - {None}
         flags = 0 if len(r['on']) == 2 else 0x80 if r['on'] == ['400/800'] else 0x40
         flags |= 0x20 * any(first.get((m, k)) == sym for m in r['on'])
         fld = r['field']
@@ -588,7 +590,9 @@ def board(t):
         out += when(who, [f'bt_{i}\tdta ' + codes(head, not cant)] + when(menu, ['\tdta $FD,' + codes(cant + part)])
                     * bool(cant) + ['\tdta $FF'] * bool(cant))
     if marked := {k for s, who in pool.items() if any(m in s for m in MARKS) for k in who}:
-        out += when(marked, ['BMARKS\t= 1\t; a text here has an in-line mark ($F8-$FB: board.asm\'s bl_j)', 'bt_off\tdta ' + codes(OFF)])
+        out += when(marked, ['BMARKS\t= 1\t; a text here has an in-line mark ($F8-$FB: board.asm\'s bl_j)'])
+        out += when({k for s, who in pool.items() if any(m in s for m in list(MARKS)[:3]) for k in who},
+                    ['BMARKX\t= 1\t; and one of line 13\'s ($F8-$FA)', 'bt_off\tdta ' + codes(OFF)])
     return '\n'.join(out) + '\n'
 
 
@@ -599,9 +603,11 @@ def codes(s, end=True):
         return ','.join(codes(p) for p in s.split('\x00'))
     for k, c in MARKS.items():
         s = s.replace(k, c)
+    if s[:5] == 'BAD: ':                 # (every fault's first five: one byte, board.asm's bl_5)
+        s = '\xF7' + s[5:]
     mark, s = '$FE' if s[-1:] == '\xFE' else f'$FC,{ord(s[-1])}' if s[-2:-1] == '\xFC' else '$FF', re.sub('\xFE$|\xFC.$', '', s)
-    parts = [f'${ord(p):02X}' if p in MARKS.values() else f"ARB+{'^v<>'.index(p)}" if p in '^v<>' else "d'" + p.replace("'", "''") + "'"
-             for p in re.split('([\\^v<>\xF8-\xFB])', s) if p]
+    parts = [f'${ord(p):02X}' if '\xF7' <= p <= '\xFB' else f"ARB+{'^v<>'.index(p)}" if p in '^v<>' else "d'" + p.replace("'", "''") + "'"
+             for p in re.split('([\\^v<>\xF7-\xFB])', s) if p]
     return ','.join(parts + [mark] * end)
 
 

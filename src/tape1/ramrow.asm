@@ -1,14 +1,14 @@
 ; The RAM test's page, the board's (common/board.asm, rows.txt's RAM screen; docs/DEVELOPMENT.md, "The
-; RAM test's page"): one page from the first second to the result. Lines 2 to 4 and 11, each filled as its
+; RAM test's page"): one page from the first second to the result. Lines 2 to 4, 7 (an XL/XE's MMU) and 11 to 13, each filled as its
 ; test ends; at the end the verdict, the first fault's detail and the keys. In the library (lib.asm, RAMBOARD),
 ; so both stages of a one-load image have it. Needs low RAM passed; with no display it draws to nowhere
 ; and still works out the results.
 ;   ramstart  the page at work: names, keys, ZERO PAGE and STACK (low RAM passed, or nothing gets here)
-;   ramrow    X = a row, its place in DTRES (1 ZERO PAGE ... 5 BANK 3, 14 BANK 4): its result, its line
+;   ramrow    X = a row, its place in DTRES (1 ZERO PAGE ... 5 BANK 3, 14 BANK 4, 30 MMU, 31 BANKS 5-8, 32 EXP. RAM): its result, its line
 ;   ramdone   every row, the verdict (RVERD), the detail, the keys
 ;   ramskip   the test skipped (S): the banks a fault was found in, before the menu; the others stay as they were
 ;   ramdraw   the finished page from nothing (REDRAWV: the flashes, then the text again)
-	.if [RS_B4_128K<>1] .or [RS_B1_8K<>1] .or [RS_B2_8K<>1]
+	.if [RS_B4_52K<>1] .or [RS_B1_8K<>1] .or [RS_B2_8K<>1]
 	.error "ramrow.asm: rows.txt's numbers or lines moved"
 	.endif
 
@@ -24,12 +24,9 @@ ramstart lda #BS_RAM
 ; ramrow: what the dead test, or this test before, found in a row is never made better: BAD stays, with its bits, and
 ; new ones are added; CAN'T TEST stays till the row is BAD; an OK stays where this test can't reach (above a bank with no RAM), and is BAD where the RAM itself is gone. The bits go back to BADMASK too, for
 ; the code (report). Uses A, X, Y, MTMP and bline's.
-ramrow
-	.ifdef XR
-	cpx #31			; (lines 12 and 13: the extra banks')
+ramrow	cpx #30			; (lines 7, 12 and 13: the MMU's and the extra banks')
 	bcc *+5
 	jmp xrow
-	.endif
 	lda #0			; its bad bits, and Y its result with none
 	tay
 	cpx #3
@@ -57,25 +54,14 @@ rr_b	lda BADMASK-2,x
 	bne rr_m
 	ora BADMASK+LDRIDX	; (bank 1: this program's own RAM too)
 	jmp rr_m
-rr_4	ldy OSRAM		; bank 4: under an XL/XE's OS; a 400/800's RAM at $C000 (stage2.asm's b4c0: OK 52K)
-	lda rr_os,y
-	.ifdef XR
+rr_4	ldy OSRAM		; bank 4, the main 64K's last alone: under an XL/XE's OS (OK 64K); a 400/800's RAM at
+	lda rr_os,y		; $C000 (xlram.asm's b4c0: OK 52K)
 	bne rr_4x
 	ldy MACHINE
 	bne rr_4x
 	lda #RS_B4_52K
 rr_4x	tay
 	lda BADMASK+4
-	.else			; (the 8K RAM tape: a 130XE's four with it, XERAM 1: OK 128K)
-	clc
-	adc XERAM
-	tay
-	lda BADMASK+4
-	ora BADMASK+5
-	ora BADMASK+6
-	ora BADMASK+7
-	ora BADMASK+8
-	.endif
 rr_m	sta MTMP
 	lda DTRES,x
 	bmi rr_n		; ($FF: none yet)
@@ -145,49 +131,57 @@ rr_s	tya
 	jsr rr_ix
 	pla
 	jmp bline
-; rr_ix: X, a row's place in DTRES (1 to 5, 14 bank 4's; 31 and 32 the extra banks'), to its BD_*, in X. Uses A.
+; rr_ix: X, a row's place in DTRES (1 to 5, 14 bank 4's; 30 the MMU's, 31 and 32 the extra banks'), to its BD_*, in X. Uses A.
 rr_ix	cpx #6
 	bcc ri_x
 	txa
 	sbc #8			; (C set) 14: 6
-	.ifdef XR
 	cmp #7
 	bcc ri_t
-	sbc #16			; 31, 32: 7, 8
-ri_t
-	.endif
-	tax
+	sbc #15			; 30, 31, 32: 7, 8, 9
+ri_t	tax
 ri_x	lda rr_bd-1,x
 	tax
 	rts
 rr_bd	.byte BD_ZP,BD_STACK,BD_B1,BD_B2,BD_B3,BD_B4	; by the place in DTRES, 1 to 5; 6 bank 4's
-	.ifdef XR
-	.byte BD_B58,BD_XRAM
-	.endif
+	.byte BD_MMU,BD_B58,BD_XRAM
 rr_pg	.byte 0,$40,$80
 rr_8k	.byte $21,$61,0		; by bank: the RAM ends under it: half the bank (BANK 3's isn't said)
 	.ifdef ROM
 rr_end	.byte 0,0,$40,$80,$A0	; by row, from ZERO PAGE: where its bank ends (BANK 3's under the cartridge)
 	.endif
-rr_os	.byte RS_NONE, RS_NONE, RS_OK, RS_CANT	; by OSRAM
+rr_os	.byte RS_NONE, RS_NONE, RS_OK, RS_CANT, RS_CANT+1	; by OSRAM (3 the PIA's, 4 the MMU's fault: stage2.asm)
 
-	.ifdef XR
 rr_row	.byte 3,4,5,14,31,31,31,31,3,32	; the results' entries, 1 to XRIDX: their row (Atari's four line 12's, the expansion's 13's)
+	.ifdef XR
 RRN	= XRIDX
+	.else			; (the 8K RAM tape's part 3: xlram.asm's xebanks, Atari's four alone; line 13 has no result there)
+RRN	= LDRIDX
+	.endif
 
-; xrow: line 12 (X 31), BANKS 5-8, or 13 (32), EXP. RAM, from what xr.asm's walk and stage 2's xrun left: X4 and NXB,
-; the errors' tables, the expansion's first bad bank (XBV, its bits DT_XRAM+15). Atari's four must be four or none:
-; one to three is a select bit of port B, said here until an MMU line says it.
-xrow	ldy #RS_CANT		; an XL/XE's PIA bad: no port B
+; xrow: line 7 (X 30), an XL/XE's MMU, as xr.asm's mmu left it (none: a 400/800, or a format without the test);
+; line 12 (31), BANKS 5-8, or 13 (32), EXP. RAM, from what xr.asm's walk and test left: X4 and NXB, the errors'
+; tables, the expansion's first bad bank (XBV, its bits DT_XRAM+15). Atari's four are four or none: one to three is
+; the MMU line's BANK SWITCH, and with that, or a self-test that won't leave the window, neither line was tested.
+xrow	cpx #31
+	bcs xw_e
+	ldy DT_MMU
+	bpl xw_0
+	rts
+xw_e	ldy #RS_CANT		; an XL/XE's PIA bad: no port B
 	lda PIABAD
 	and MACHINE
 	bne xw_0
-	ldy #RS_NONE
+	iny			; (the MMU's)
+	lda DT_MMU
+	cmp #RS_MMU_SELFIN
+	bcc xw_g
+	cmp #RS_MMU_BASIN
+	bcc xw_0
+xw_g	ldy #RS_NONE
 	cpx #32
 	beq xw_x
 	lda X4
-	beq xw_0
-	ldy #RS_B58_SWITCH
 	cmp #4
 	bne xw_0
 	ldy #RS_B58_BANK5-1
@@ -213,12 +207,8 @@ xw_0	lda #0
 xw_s	sta MTMP
 	sta DTMASK-1,x		; (15 after the result, as every RAM row's)
 	jmp rr_s
-	.if [RS_B58_BANK5+3<>RS_B58_BANK8] .or [RS_XRAM_MORE<>RS_XRAM_BAD+1] .or [DT_B58<>DTRES+31]
+	.if [RS_B58_BANK5+3<>RS_B58_BANK8] .or [RS_XRAM_MORE<>RS_XRAM_BAD+1] .or [DT_B58<>DTRES+31] .or [DT_MMU<>DTRES+30]
 	.error "ramrow.asm: rows.txt's numbers of lines 12 and 13"
-	.endif
-	.else
-rr_row	.byte 3,4,5,14,14,14,14,14,3	; the results' entries, 1 to LDRIDX: their row
-RRN	= LDRIDX
 	.endif
 
 	.ifdef SKIPKEY
@@ -246,14 +236,15 @@ rd_c
 	.endif
 	sta RVERD
 	.ifdef XR
-	ldx #32
+	ldx #32			; from the last up, so the first BAD is the one kept
 	.else
-	ldx #14			; from the last up, so the first BAD is the one kept
+	ldx #31
 	.endif
 rd_lp	stx RBIT
 	jsr ramrow
 	ldx RBIT
 	lda DTRES,x
+	bmi rd_n		; (the MMU's line with no test: no result)
 	cmp #RS_BAD
 	bcs rd_b
 	cmp #RS_CANT
@@ -268,12 +259,9 @@ rd_v	sta RVERD
 rd_n	cpx #14
 	bne rd_1
 	ldx #6
-rd_1
-	.ifdef XR
-	cpx #31
+rd_1	cpx #30
 	bne *+4
 	ldx #15
-	.endif
 	dex
 	bne rd_lp
 	ldx RVERD

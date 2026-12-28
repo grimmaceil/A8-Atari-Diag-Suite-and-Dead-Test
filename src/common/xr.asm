@@ -1,6 +1,9 @@
-; xr: every extra bank found and tested, one way for every machine (Mike, 2026-12-28: "Short test doesn't test
-; bank 4 on 800 with aclon or incognito ... should the extra 64kb be banks 5 to 8? Then a line for third party
-; ram expansions"; the RAM test's lines 12, BANKS 5-8, and 13, EXP. RAM: ramrow.asm's xrow).
+; xr: every extra bank found and tested, one way for every machine, and an XL/XE's MMU (Mike, 2026-12-28: "the
+; long ram test doeesn't even say how much ram it's testing. Short test doesn't test bank 4 on 800 with aclon or
+; incognito. what about an mmu or freddy test? ... should the extra 64kb be banks 5 to 8? Then a line for third
+; party ram expansions": the RAM test's lines 7, MMU, 12, BANKS 5-8, and 13, EXP. RAM: ramrow.asm's xrow; the
+; menu's and the long test's total). In a one-load image's library (lib.asm), but the cartridge: there in a bank
+; of its own (cart/xrbank.asm; bank 0 has no room), which bank 0 calls by XBGO (tape1/main.asm).
 ;
 ; A bank is switched into $4000-$7FFF by a byte, its value, written to one register: an XL/XE's port B (bit 4 low
 ; opens the window; bits 2 and 3 a 130XE's four, 1, 5, 6 and 7 a bigger board's), a 400/800's $CFFF (an
@@ -18,16 +21,22 @@
 ; the expansion's (NXB), 16K each.
 ;
 ; The code is copied to XRAT, tested low RAM (page 6: never in the window, under the cartridge or under a ROM a
-; value brings in), and runs there: the window can hold this program. Interrupts are off (stage 2's). Every
-; entry ends with main RAM in again, XRM: port B as found, or 0, on which an Axlon's register always ends. A
-; 400/800 with RAM at $CFFF and no card (52K) has that one byte left 0. $D380-$D3FF is never touched.
-;   xrset   the copy, the machine's register in it; XRM. C set: no walk (an XL/XE's PIA bad; no RAM at $7FFF)
+; value brings in), and runs there: the window can hold this program. Interrupts are off (the start's, stage
+; 2's). Every entry ends with main RAM in again, XRM: port B as found, or 0, on which an Axlon's register always
+; ends. $D380-$D3FF is never touched.
+;   xrset   the copy, the machine's register in it; XRM. C set: no walk (an XL/XE's PIA bad; no RAM at $7FFF; the
+;           32k+ tape on a 400/800: its program lies in the window and may be in a bank: $CFFF can't be read, so
+;           it couldn't be put back)
 ;   XR_NEXT the next real bank below XRV (0 to start), in XRV and A; Z: none left
 ;   XR_FILL bank XRV filled: a byte holds its place in its page, its page and its bank, so a bank or a page that
 ;           answers for another reads wrong. XR_READ the same read back: XRE the bank's bad bits, XRN how many
 ;           bytes, XRF the first: where, what was written, what it read. About 0.3 s a bank each (15, 16 cycles a byte)
 xrset	lda MACHINE
+	.ifdef ONE32
+	beq xs_n
+	.else
 	beq xs_r
+	.endif
 	lda PIABAD
 	bne xs_n
 xs_r	lda RAMTOP
@@ -52,7 +61,7 @@ xs_m	sta XRM
 xs_n	sec
 	rts
 
-xr_src	jmp XRAT+xq_next-xr_src	; (XR_NEXT, XR_FILL, XR_READ: vars.asm's, for the image's other parts)
+xr_src	jmp XRAT+xq_next-xr_src	; (XR_NEXT, XR_FILL, XR_READ: vars.asm's)
 	jmp XRAT+xq_fill-xr_src
 	jmp XRAT+xq_read-xr_src
 xq_sel	sta PORTB		; (xrset: a 400/800's $CFFF)
@@ -108,6 +117,9 @@ xn_k	lsr XRB
 	bne xn_b
 	lda XRV
 xn_x	rts
+xr_main	lda XRM
+	jmp XR_SEL
+	.ifndef XSWEEP		; (the long test marches a bank with its own march: the walk alone)
 xq_fill	jsr XRAT+xr_in-xr_src
 xf_p	lda PTR+1
 	eor XRV
@@ -119,8 +131,7 @@ xf_b	txa
 	bne xf_b
 	inc PTR+1
 	bpl xf_p
-xr_main	lda XRM
-	jmp XR_SEL
+	bmi xr_main		; (always)
 xr_in	lda XRV			; the bank in, PTR at its start, Y 0
 	jsr XR_SEL
 	ldy #0
@@ -160,27 +171,41 @@ xd_k	inx
 	inc PTR+1
 	bpl xd_p
 	bmi xr_main		; (always)
+	.else
+xq_fill
+xq_read
+	.endif
 xr_len	= *-xr_src
 	.if [xr_len>256] .or [xq_sel-xr_src<>9]
 	.error "xr: over its page of low RAM, or its entries moved (vars.asm)"
 	.endif
 
 ; xcount: the walk: X4, how many of Atari's four are real banks, and NXB, the expansion's. At every start
-; (tape1/main.asm: the menu's total needs them when the RAM test is skipped) and before the test (stage 2).
+; (tape1/main.asm: the menu's total needs them when the RAM test is skipped) and before the test (xrun0). XRV 0
+; after it. A 400/800's byte at $CFFF is kept: it is the register's, 0 after the walk, or with no card a 52K
+; board's RAM, which gets its byte back.
 xcount	lda #0
 	sta X4
 	sta NXB
 	sta XRV
 	jsr xrset
 	bcs xc_x
+	lda $CFFF
+	pha
 xc_n	jsr XR_NEXT
-	beq xc_x
+	beq xc_e
 	jsr xfour
-	bne xc_e
+	bne *+7
 	inc X4
 	bne xc_n		; (always)
-xc_e	inc NXB
+	inc NXB
 	bne xc_n		; (255 at most)
+xc_e	pla
+	ldx MACHINE
+	bne xc_x
+	ldx NXB
+	bne xc_x
+	sta $CFFF
 xc_x	rts
 ; xfour: is XRV one of Atari's four, $E3 $E7 $EB $EF on an XL/XE? Z: yes.
 xfour	lda MACHINE
@@ -190,3 +215,248 @@ xfour	lda MACHINE
 	and #$F3
 	cmp #$E3
 xo_x	rts
+
+	.ifndef XSWEEP
+; The short test of every extra bank (stage2.asm's loop; S is looked for between two banks there): each real
+; one filled, then each read, about 0.3 s a bank each way.
+;   xrun0   the walk again and the test's start; XNOFF: no expansion on an Incognito in its 800 map (by
+;           BOARDID's reads): its extra RAM is off in its set-up
+;   xstep   the next bank's write, and with every bank written the next one's read. Z: every bank read: done
+; A miss goes to the errors' tables as merr's: one of Atari's four, all four there, to its bank, 5 to 8; any
+; other to the expansion's entry, XRIDX, its first bad bank's value and bits kept for line 13 (XBV, DT_XRAM+15),
+; and that another was bad too (XMORE). ramrow.asm's xrow makes the two lines from that. With an expansion,
+; line 13 says where a pass is: WRITE n OF N, then READ n OF N (255 banks take 80 s each way).
+xrun0	jsr xcount
+	ldx #0
+	stx XPH
+	stx XNO
+	lda NXB
+	bne xu_f
+	BOARDID
+	cmp #$90
+	bne xu_f
+	inx
+xu_f	stx XNOFF
+	rts
+xstep	jsr XR_NEXT
+	bne xu_b
+	lda XPH			; a pass's end: the reads, or done (Z)
+	bne xu_z
+	inc XPH
+	sta XNO
+	beq xstep		; (always)
+xu_z	lda #0
+	rts
+xu_b	inc XNO
+	lda NXB
+	beq xu_g
+	lda #13
+	ldx #11
+	jsr at
+	lda #<s_xwr
+	ldy #>s_xwr
+	ldx XPH
+	beq *+6
+	lda #<s_xrd
+	ldy #>s_xrd
+	jsr puts
+	lda XNO
+	jsr xu_d
+	lda #<s_xof
+	ldy #>s_xof
+	jsr puts
+	lda X4
+	clc
+	adc NXB
+	jsr xu_d
+	lda #0
+	jsr putc
+xu_g	lda XPH
+	bne xu_r
+	jsr XR_FILL
+xu_nz	lda #1			; (NE: more)
+	rts
+xu_r	jsr XR_READ
+	lda XRE
+	beq xu_nz
+	ldx #XRIDX
+	lda X4
+	cmp #4
+	bne xu_x
+	jsr xfour
+	bne xu_x
+	lda XRV			; $E3 $E7 $EB $EF: banks 5 to 8
+	lsr
+	lsr
+	and #3
+	clc
+	adc #5
+	tax
+	bne xu_c		; (always)
+xu_x	lda XBV
+	bne xu_m
+	lda XRV
+	sta XBV
+	lda XRE
+	sta DT_XRAM+15
+	bne xu_c		; (always)
+xu_m	inc XMORE
+xu_c	lda XRE
+	ora BADMASK,x
+	sta BADMASK,x
+	lda XRE
+	ora MBAD,x
+	sta MBAD,x
+	lda ECNTLO,x
+	ora ECNTHI,x
+	bne xu_n
+	lda XRF			; the first error: where, and what
+	sta EADRLO,x
+	lda XRF+1
+	sta EADRHI,x
+	lda XRF+2
+	sta EWROTE,x
+	lda XRF+3
+	sta EREAD,x
+xu_n	clc
+	lda ECNTLO,x
+	adc XRN
+	sta ECNTLO,x
+	lda ECNTHI,x
+	adc XRN+1
+	sta ECNTHI,x
+	bcc xu_nz
+	lda #$FF		; (saturates, as merr's)
+	sta ECNTLO,x
+	sta ECNTHI,x
+	rts			; (NE)
+xu_d	sta DVAL
+	lda #0
+	sta DVAL+1
+	jmp putdec
+s_xwr	dta d'WRITE ',$FF
+s_xrd	dta d'READ ',$FF
+s_xof	dta d' OF ',$FF
+
+; mmu: an XL/XE's MMU (line 7, DT_MMU: rows.txt's results), after the start's walk. Port B's bits must really
+; switch each ROM out and in with RAM beneath, no two at once: the OS (bit 0; a byte of $C000-$C0FF and one of
+; $E000-$E0FF, a 1200XL's two chips), the self-test (bit 7 low, $5000), BASIC (bit 1 low, $A000) and an XEGS's
+; game (bit 6 low, $A000), by a copy in low RAM (mm_src; the diag cartridge off for the last two, as undercart;
+; with another cartridge over them, CARTIN, they are not looked at): with the ROM in, a byte r of the page that
+; is no $00 or $FF; with it out, $00 written and read, $FF written and read, the byte put back:
+;   $00 and $FF            RAM beneath, and the ROM went: good (a page that is RAM both ways too: no such ROM)
+;   r both times           the ROM did not go: STAYS IN
+;   $00, then r            ROM and RAM answer at once, a low wins: AND RAM
+;   anything else          no RAM beneath (a 16K 600XL): good, BANK 4 says NONE
+; A ROM that never comes in is its own line's to say. Then the banks, from the walk: Atari's four must be four
+; or none (one to three: a select bit, PB2 or PB3, stuck, or the window open with bit 4 high): BANK SWITCH.
+; The first fault found is the line's. CAN'T TEST with the PIA bad (no port B).
+MMP	= XRS			; the page looked at (2: its low byte 0)
+MMI	= XRT			; port B with the ROM in, and
+MMO	= XRC			; out
+MMR	= XRE			; r
+MM0	= XRB			; what $00 read back
+mmu	ldy #RS_CANT
+	lda PIABAD
+	bne mm_s
+	ldx #0
+mm_c	lda mm_src,x
+	sta XRAT,x
+	inx
+	cpx #mm_len
+	bne mm_c
+	lda PORTB
+	sta XRM
+	jsr XRAT
+	bne mm_s
+	lda X4			; (Y 0: RS_OK)
+	beq mm_s
+	cmp #4
+	beq mm_s
+	ldy #RS_MMU_SWITCH
+mm_s	sty DT_MMU
+	rts
+; mm_src: at XRAT. Y and A: the line's result; Z: good.
+mm_src	ldx #mm_n-1
+mm_l	lda XRM			; port B with the entry's bit low, and high
+	ora XRAT+mm_bit-mm_src,x
+	sta MMI
+	eor XRAT+mm_bit-mm_src,x
+	sta MMO
+	lda XRAT+mm_pg-mm_src,x
+	cmp #$C0
+	bcs mm_d		; (the OS's: in is the bit high. The others, in low: the two turned round)
+	ldy MMI
+	lda MMO
+	sta MMI
+	sty MMO
+	lda XRAT+mm_pg-mm_src,x
+	cmp #$A0
+	bne mm_d
+	.ifdef ROM
+	sta CARTOFF		; under the cartridge: off
+	.else
+	ldy CARTIN		; another's over it: no telling
+	bne mm_k
+	.endif
+mm_d	sta MMP+1
+	ldy #0
+	sty MMP
+	lda MMI
+	sta PORTB
+mm_f	lda (MMP),y		; r
+	beq mm_fn
+	cmp #$FF
+	bne mm_g
+mm_fn	iny
+	bne mm_f
+	beq mm_k		; (always: nothing to tell a ROM by)
+mm_g	sta MMR
+	lda MMO
+	sta PORTB
+	lda (MMP),y
+	pha
+	lda #0
+	sta (MMP),y
+	lda (MMP),y
+	sta MM0
+	lda #$FF
+	sta (MMP),y
+	lda (MMP),y
+	sta XRW
+	pla
+	sta (MMP),y
+	lda XRW
+	cmp MMR
+	bne mm_k
+	lda MM0
+	beq mm_a		; $00, r: both at once
+	cmp MMR
+	bne mm_k
+	clc			; r, r: it stays in
+	.byte $24		; (bit zp: over the sec)
+mm_a	sec
+	lda XRAT+mm_res-mm_src,x
+	adc #0
+	tay
+	bne mm_x		; (always)
+mm_k	dex
+	bmi *+5
+	jmp XRAT+mm_l-mm_src
+	ldy #0
+mm_x	lda XRM
+	sta PORTB
+	.ifdef ROM
+	sta $D500+XRBK		; (the cartridge on again, this bank)
+	.endif
+	tya
+	rts
+mm_bit	.byte $40,$02,$80,$01,$01	; (from the last: the OS first)
+mm_pg	.byte $A0,$A0,$50,$E0,$C0
+mm_res	.byte RS_MMU_BASIN,RS_MMU_BASIN,RS_MMU_SELFIN,RS_MMU_OSIN,RS_MMU_OSIN
+mm_n	= 5
+mm_len	= *-mm_src
+	.if [mm_len>255] .or [RS_MMU_OSRAM<>RS_MMU_OSIN+1] .or [RS_MMU_SELFRAM<>RS_MMU_SELFIN+1] .or [RS_MMU_BASRAM<>RS_MMU_BASIN+1]
+	.error "xr: mmu's copy is over a page; rows.txt's AND RAM is the number after its STAYS IN"
+	.endif
+	.endif

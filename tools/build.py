@@ -307,8 +307,8 @@ def rowproof():
         ram = n < ROWN and 'NORAM' in rows[n]['results']
         runs |= {f'rows-{n}' + f'p{p}' * ram: {'ROW': n, 'PART': p} for p in range(4 if ram else 1)}
     screens = [k for k in mkrows.table()['screens'] if k != 'DEAD']
-    runs |= {f'board-{k}': {'BOARD': 1, f'IN_{k}': 1} for k in screens}
-    runs['board-ALL'] = {'BOARD': 1} | {f'IN_{k}': 1 for k in screens}
+    runs |= {f'board-{k}': {'BOARD': 1, 'XR': 1, f'IN_{k}': 1} for k in screens}      # (XR: the RAM test's lines 7 and 13 too)
+    runs['board-ALL'] = {'BOARD': 1, 'XR': 1} | {f'IN_{k}': 1 for k in screens}
     for name, d in runs.items():
         mads('deadtest', 'rowproof.asm', BUILD / 'rowproof' / name, d)
     for k in screens:                      # (and the suite's printer over it: op-suite-text, op-suite-rows)
@@ -449,8 +449,8 @@ def build_one16(name, defines, label, disk=False):
     address: two rounds settle it."""
     out = BUILD / name
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
-    pay.write_bytes(bytes(0x1000))
-    d1 = dict(defines, ONE16=1)
+    pay.write_bytes(bytes(0x800))        # (the first round's stand-in: stage 2 is under 2K, and with 4K stage 1's
+    d1 = dict(defines, ONE16=1)          # BSS page was past $3700 once xr.asm was in its library)
     mads('tape1', 'main.asm', out, d1)
     s1 = labels(f'{out}.lab')
     for _ in range(4):
@@ -564,7 +564,8 @@ def build_car(fast):
     kbbk = rowsyms['WORDB'] + len(rwbanks)         # test 2's bank (D3's FX9): after the words
     chipbk = kbbk                         # the chip probes: in test 2's bank (BB1)
     syscbk = kbbk + 1                     # test 7's bank (the flow-first plan's Task 18)
-    menubk = syscbk + 1                   # the menu's bank, after it
+    xrbk = syscbk + 1                     # the extra banks' and the MMU's (src/cart/xrbank.asm: xr.asm, bank 0's by XBGO)
+    menubk = xrbk + 1                     # the menu's bank, after it (test 1's own check reads every bank to it)
     for old in BUILD.glob(f'{pre}-chip.*'):      # (the chips' bank of its own before BB1:
         old.unlink()                             # no check reads an old one)
     hello = hello_pak()
@@ -575,7 +576,9 @@ def build_car(fast):
                   DEADBK=deadbk,
                   CHIPBK=chipbk, KBBK=kbbk,  # the chips' bank (test 2's), test 2's,
                   SYSCBK=syscbk,             # test 7's (Task 18: xgobk)
+                  XRBK=xrbk,                 # the extra banks'
                   MENUBK=menubk)             # and the menu's
+    mads('cart', 'xrbank.asm', BUILD / f'{pre}-xr', dict(f, ROM=1, XRBK=xrbk))
     mads('system', 'main.asm', BUILD / f'{pre}-syskb', dict(common, WANT_KB=1, CHIPIN=1))
     kb = labels(BUILD / f'{pre}-syskb.lab')    # (test 2's bank first: its chipchk's
     if kb.get('CHIPBANK') != chipbk:           # address, CHIPAT, for bank 0's stub)
@@ -583,7 +586,7 @@ def build_car(fast):
     out = BUILD / f'{pre}-ram'
     s2, pay = Path(f'{out}.s2'), BUILD / 'payload16.bin'
     pay.write_bytes(bytes(0x100))
-    d1 = dict(f, ONE16=1, ROM=1, MENUBK=menubk, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
+    d1 = dict(f, ONE16=1, ROM=1, MENUBK=menubk, XRBK=xrbk, CHIPBK=chipbk, CHIPAT=f"${kb['CHIPCHK']:04X}",
               INBAT=f"${kb['INBOOT']:04X}",     # (its inboot: the boot's inputs, Task 17)
               WRAT=f"${kb['WAITREL']:04X}")     # (its waitrel: report.asm, ruling T9b-1)
     mads('tape1', 'main.asm', out, d1)
@@ -629,6 +632,7 @@ def build_car(fast):
                     '--dead-at', str(deadbk),
                     '--kbbank', str(BUILD / f'{pre}-syskb.bin'), '--kb-at', str(kbbk),
                     '--sysbank', str(BUILD / f'{pre}-sysc.bin'),
+                    '--sysbank', str(BUILD / f'{pre}-xr.bin'),
                     '--sysbank', str(BUILD / f'{pre}-menu.bin'), '--sys-at', str(syscbk),
                     '--raw8m', str(raw)],
                    check=True)
@@ -857,7 +861,7 @@ def build_dead(fast, deadbk):
     print(f"the words: {len(held)}, {sum(s for _, s in held.values())} samples in "
           f"{sum(b for b, _ in held.values())} bytes (stored with holds); bytes free in their banks: "
           + ', '.join(str(CODEMAX - p.stat().st_size) for p in outs[-len(rwbanks):])
-          + f"; after them test 2's bank, test 7's and {mkcar_banks() - n - 3} free")
+          + f"; after them test 2's bank, test 7's, the extra banks', the menu's and {mkcar_banks() - n - 5} free")
     return outs
 
 

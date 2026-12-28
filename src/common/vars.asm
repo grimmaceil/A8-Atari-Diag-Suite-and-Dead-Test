@@ -179,17 +179,18 @@ DT_GTIA	= DTRES+12
 DT_POKEY	= DTRES+13
 DT_BASIC	= DTRES+15
 DT_OWN	= DTMASK+6
-; The extra banks (xr.asm's walk and test; ramrow.asm's xrow), beside the board's, kept as it is from the start to the menu:
+; The extra banks and an XL/XE's MMU (xr.asm; ramrow.asm's xrow), beside the board's, kept as they are from the start to the menu:
+DT_MMU	= DTRES+30		; $035E: line 7's result on an XL/XE, MMU ($FF: not run, and a 400/800 has none)
 DT_B58	= DTRES+31		; $035F: line 12's result, BANKS 5-8; its bad bank's bits 15 on, $036E, as every RAM row's
 DT_XRAM	= DTRES+32		; $0360: line 13's, EXP. RAM; its first bad bank's bits $036F
 X4	= $0361			; how many of Atari's four ($E3 $E7 $EB $EF) are real banks: 4 a 130XE's, 0 none
 NXB	= $0362			; the expansion's banks: every other real bank, 16K each
 XBV	= $0363			; its first bad bank's value (0: none), and
 XMORE	= $0364			; nonzero: another of its banks is bad too
-XNOFF	= $0365			; 1: none found on an Incognito in its 800 map: its extra RAM is off in its set-up (xrun)
+XNOFF	= $0365			; 1: none found on an Incognito in its 800 map: its extra RAM is off in its set-up (xrun0)
 XRIDX	= 10			; its entry in BADMASK and the errors' tables (5 to 8 Atari's four, 9 the loader's)
-XRAT	= $0600			; xr.asm's copy in low RAM, its entries, its cell and its zero page (the RAM test's alone)
-XR_NEXT	= XRAT
+XRAT	= $0600			; xr.asm's copy in low RAM (the walk and the test's two passes; in its turn the MMU's), its
+XR_NEXT	= XRAT			; entries, its cell and its zero page (the start's and the RAM test's alone)
 XR_FILL	= XRAT+3
 XR_READ	= XRAT+6
 XR_SEL	= XRAT+9
@@ -204,6 +205,8 @@ XRC	= $8C
 XRE	= $8D			; a bank's bad bits
 XRN	= $8E			; 2: its bad bytes
 XRF	= $90			; 4: the first: low, high, written, read
+XPH	= $94			; the test's pass: 0 the writes, 1 the reads
+XNO	= $95			; the bank's number in it
 DT_T	= DTMASK+5		; +TEST: tests 2 to 7's rows, $0357-$035C (system/common.asm's tend); +1 DT_OWN
 	icl '../../build/results.asm'	; RS_*, the results' numbers, from rows.txt (mkrows.py): below RS_NONE every OK, from RS_BAD on every BAD
 WRLOW	= $0108		; the wait for release's time-out, in low RAM for the boot

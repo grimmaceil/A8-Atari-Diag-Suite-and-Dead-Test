@@ -227,18 +227,23 @@ bverd	stx DVAL
 bl_p	ldy #0
 bl_t	lda (SPTR),y
 	iny
-	.ifdef BMARKS
-	cmp #$F8
+	cmp #$F7
 	bcc bl_q
+	bne bl_6
+	ldx #256-5		; $F7: "BAD: ", every fault's text's first five in one byte (103 texts on the menu)
+bl_5	lda bt_bad-251,x
+	jsr putc
+	inx
+	bne bl_5
+	beq bl_t		; (always)
+bt_bad	dta d'BAD: '
+bl_6
+	.ifdef BMARKS
 	cmp #$FC
 	bcc bl_j
-	jmp bl_e
-bl_q
-	.else
-	cmp #$FC
-	bcs bl_e
 	.endif
-	jsr putc
+	jmp bl_e
+bl_q	jsr putc
 	jmp bl_t
 	.ifdef BMARKS
 ; An in-line mark, lines 12 and 13's (rows.txt's {off}, {size}, {bank}, {bits}), then on with the text:
@@ -246,13 +251,15 @@ bl_q
 ;   $F9  the expansion's size, 16K a bank (NXB)
 ;   $FA  its first bad bank's value, two hex digits (XBV)
 ;   $FB  after BIT: the bad bits in MTMP, " 4" or "S 06"
+; (BMARKX: an image with line 13's results, the first three; the 8K RAM tape's part 3 has line 12's alone)
 bl_j	sty BMY
+	.ifdef BMARKX
 	cmp #$FA
 	beq bj_h
 	bcs bj_b
 	lsr
 	bcs bj_k
-	ldx XNOFF		; (0: no such board; else 1, stage2.asm's xrun)
+	ldx XNOFF		; (0: no such board; else 1, xr.asm's xrun0)
 	beq bj_x
 	dex
 bj_o	lda bt_off,x
@@ -274,6 +281,7 @@ bj_m	asl DVAL
 bj_h	lda XBV
 	jsr puthex
 	jmp bj_x
+	.endif
 bj_b	lda MTMP
 	tax
 	dex

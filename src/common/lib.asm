@@ -17,7 +17,22 @@ LIBBEG
 	icl '../tape1/ramrow.asm'	; (the RAM test's page; the includer has board.asm)
 	.endif
 	.ifdef XR
-	icl '../common/xr.asm'		; (every extra bank: the walk and the test's two passes)
+	.ifdef ROM			; the cartridge: in a bank of its own (cart/xrbank.asm), by XBGO (tape1/main.asm)
+xcount	ldy #0
+	.byte $2C
+xrun0	ldy #2
+	.byte $2C
+xstep	ldy #4
+	.byte $2C
+mmu	ldy #6
+	.byte $2C
+ucsize	ldy #8			; (cart/undercart.asm: there too, for the room here)
+	.byte $2C
+undercart ldy #10
+	jmp XBGO
+	.else
+	icl '../common/xr.asm'		; (every extra bank: the walk and the test's two passes; an XL/XE's MMU)
+	.endif
 	.endif
 	.endif
 LIBEND

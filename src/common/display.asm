@@ -76,7 +76,8 @@ dt_lp	lda dt_bad,x
 	sta DTRES,x
 	dex
 	bpl dt_lp
-	stx DT_B58		; ($FF: the extra banks not run, and none counted: xr.asm's block)
+	stx DT_MMU		; ($FF: the MMU and the extra banks not run, and none counted: xr.asm's block)
+	stx DT_B58
 	stx DT_XRAM
 	inx			; (0: OK)
 	stx X4
