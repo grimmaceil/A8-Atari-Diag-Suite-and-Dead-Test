@@ -46,6 +46,7 @@ xs_r	lda RAMTOP
 xs_c	lda xr_src,x
 	sta XRAT,x
 	inx
+	cpx #xr_len
 	bne xs_c
 	lda PORTB		; (an XL/XE's: bit 4 high, the window shut)
 	ldx MACHINE
@@ -176,8 +177,8 @@ xq_fill
 xq_read
 	.endif
 xr_len	= *-xr_src
-	.if [xr_len>256] .or [xq_sel-xr_src<>9]
-	.error "xr: over its page of low RAM, or its entries moved (vars.asm)"
+	.if [xr_len>253] .or [xq_sel-xr_src<>9]
+	.error "xr: over its page of low RAM (to $07FC in the long test), or its entries moved (vars.asm)"
 	.endif
 
 ; xcount: the walk: X4, how many of Atari's four are real banks, and NXB, the expansion's. At every start

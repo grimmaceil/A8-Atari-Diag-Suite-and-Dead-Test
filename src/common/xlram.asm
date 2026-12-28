@@ -242,12 +242,14 @@ xe_have	inc XERAM
 	lda #4			; (ramrow.asm's line 12 where it has one: Atari's four)
 	sta X4
 	jsr xemain
-	.ifdef XSWEEP
-	jsr xeprog		; its progress line
-	.endif
 	lda #0
 	sta XEBANK
-xe_bank	ldx XEBANK
+xe_bank
+	.ifdef XSWEEP		; (the long test's row 6: the bank, BANK 7, 3 OF 4; printed with main RAM in)
+	jsr xemain
+	jsr xebprog
+	.endif
+	ldx XEBANK
 	jsr xesel
 	txa
 	clc
@@ -287,6 +289,10 @@ xe_bank	ldx XEBANK
 ; The banks against each other: every byte of every bank gets its page
 ; number with the bank in bits 6-7, then all are checked. A bank-select
 ; fault (two banks the same, a bank that is main RAM) shows here.
+	.ifdef XSWEEP
+	jsr xemain
+	jsr xeprog		; its progress line
+	.endif
 	lda #0
 	sta XEBANK
 xw_bank	ldx XEBANK

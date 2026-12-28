@@ -94,7 +94,8 @@
 	.ifdef BOUNCE		; the long test: one march over all the RAM it
 XSWEEP	= 1			; reaches, the RAM under an XL/XE's OS too
 POLLCLK	= 1			; (ramtest.asm, xlram.asm, vars.asm); its clock
-	.endif			; polled (no room in the 8k tape)
+XR	= 1			; polled (no room in the 8k tape); every extra bank
+	.endif			; found, counted and marched (xr.asm's walk: xpand, showsize)
 	icl '../common/hw.asm'
 	icl '../common/vars.asm'
 	icl '../common/faults.asm'
@@ -161,10 +162,10 @@ VVBLKI	= $0222			; OS immediate VBI vector
 XITVBV	= $E462			; OS VBI exit: restores the registers, RTI
 	.endif
 
-; The error log, one entry per bank (1-9) and bit: index (bank-1)*8 + bit.
-; In pages 5-6 of low RAM: free while this tape runs (no DOS, no OS floating
-; point), and the per-pass low RAM test puts every byte back.
-LOGN	= 72
+; The error log, one entry per bank (1-9; 10, XRIDX, an expansion's banks together: xpand) and bit: index
+; (bank-1)*8 + bit. In pages 5-6 of low RAM: free while this tape runs (no DOS, no OS floating
+; point), and the per-pass low RAM test puts every byte back. (xr.asm's copy is in page 7 here: vars.asm's XRAT.)
+LOGN	= 80
 FIRSTLO	= $0500			; pass first seen in (0 = never)
 FIRSTHI	= FIRSTLO+LOGN
 CNTLO	= FIRSTHI+LOGN		; passes failed in
@@ -209,6 +210,12 @@ cl_log	sta FIRSTLO,x
 	.endif
 	lda DISPOK		; no video check here: the display checks passing
 	sta VIDEOOK		; counts as the picture confirmed (report.asm)
+	.ifdef XR
+	jsr xcount		; every extra bank: X4, NXB (row 7's total; each pass walks them again)
+	lda #0
+	sta XBV
+	sta XMORE
+	.endif
 	.ifdef BOUNCE
 	lda #BOFF		; copy B at $8000 on an XL/XE, and on a 400/800 with
 	ldx MACHINE		; RAM up to $BFFF (RAMTOP, sized with the cartridge
@@ -436,6 +443,12 @@ ps_xl
 	.endif
 
 ps_end
+	.ifdef XR
+	lda #>LOAD		; an expansion's banks: in copy A's half (copy B may lie in the window)
+	cmp #$08
+	bne *+5
+	jsr xpand
+	.endif
 	.ifdef BOUNCE
 	jsr halfa		; copy A's half with copy B to come: B's half ends
 	bcc ps_log		; the pass (the pass in progress is the pair)
@@ -501,7 +514,7 @@ st_code
 	lda #0
 	sta CONTVEC+1
 	.endif
-	ldx #9
+	ldx #LOGN/8
 st_any	lda BADMASK,x
 	bne st_bad
 	dex
@@ -847,7 +860,7 @@ lp_nob	iny
 	lda MTMP
 	bne lp_bit
 lp_next	inx
-	cpx #10
+	cpx #LOGN/8+1
 	bne lp_bank
 
 ; The border: yellow once anything intermittent, else red if anything, else
@@ -907,6 +920,9 @@ bscreen	lda #<s_hburn
 	ldy #>s_hburn
 	jsr header
 	PRINT 8, 0, s_legend
+	.ifdef XR
+	jsr showsize
+	.endif
 	lda #23			; the bottom line: how to stop (the 8K tape on an
 	ldx #0			; XL/XE: which tape to use instead, mtinit)
 	jsr at
@@ -1016,16 +1032,33 @@ sl_show	jsr clrrow
 	lda LOGROW
 	ldx #0
 	jsr at
-	lda #$22		; 'B'
-	jsr putc
 	lda LOGIX		; bank = index/8 + 1
 	lsr
 	lsr
 	lsr
+	.ifdef XR
+	cmp #XRIDX-1		; an expansion's: X, its first bad bank's value, a + with another bad too
+	bne sl_b
+	lda #<s_xlog
+	ldy #>s_xlog
+	jsr puts
+	lda XBV
+	jsr puthex
+	lda XMORE
+	beq sl_d
+	lda #$0B		; '+'
+	jsr putc
+	bne sl_d		; (always: putc leaves A's code)
+sl_b
+	.endif
+	pha
+	lda #$22		; 'B'
+	jsr putc
+	pla
 	clc
 	adc #$11
 	jsr putc
-	lda #0
+sl_d	lda #0
 	jsr putc
 	lda #$24		; 'D'
 	jsr putc
@@ -1092,6 +1125,9 @@ summary	jsr scr_on
 	ldy #>s_hsum
 	jsr header
 	jsr showpass		; the passes done and the time
+	.ifdef XR
+	jsr showsize
+	.endif
 	PRINT 6, 0, s_result
 	lda NSOLID
 	ora NINT
@@ -1135,7 +1171,8 @@ su_end
 
 
 	.ifndef NOXL
-; The progress line for xlram.asm.
+; The progress line for xlram.asm: the four banks against each other (XSWEEP: before that the bank being
+; marched, xebprog: BANK 7, 3 OF 4).
 xeprog	lda #<s_xe
 	ldy #>s_xe
 	jmp step
@@ -1573,6 +1610,198 @@ NPAT	= *-pats
 	icl '../common/lib.asm'
 	.ifndef NOXL
 	icl '../common/xlram.asm'
+; (after the library: ramat.asm must not move across a 4K edge in copy B)
+	.ifdef XR
+xebprog	lda #<s_bank
+	ldy #>s_bank
+	jsr step
+	lda XEBANK
+	clc
+	adc #$15
+	jsr putc
+	ldx XEBANK
+	inx
+	stx DVAL
+	lda #<s_cs
+	ldy #>s_cs
+	jsr sz_of
+	lda #<s_of4
+	ldy #>s_of4
+	jmp puts
+
+; xpand: an expansion's banks (xr.asm's walk: an Axlon-type card's or an Incognito's by $CFFF, the bigger XL/XE
+; sizes' by port B), each marched in full as a main bank is (March C-, march2), with main RAM in again after
+; each; Atari's own four are xebanks'. Row 6 says the bank's value and its place. The misses of all of them go to
+; one entry of the log, XRIDX (X in its lines), with the first bad bank's value kept (XBV) and whether another
+; was bad too (XMORE). Not in the refresh check.
+xpand	jsr xrset
+	bcs xp_r
+	lda #0
+	sta XRV
+	sta XNO
+xp_n	jsr XR_NEXT
+	bne *+3
+xp_r	rts
+	jsr xfour
+	beq xp_n
+	inc XNO
+	lda #<s_xpb
+	ldy #>s_xpb
+	jsr step
+	lda XRV
+	jsr puthex
+	lda XNO
+	sta DVAL
+	lda #<s_cs
+	ldy #>s_cs
+	jsr sz_of
+	lda #<s_of
+	ldy #>s_of
+	jsr puts
+	lda NXB
+	jsr sz_n
+	inc NBANKS
+	lda BADMASK+XRIDX	; (this bank's own misses: the pass's so far kept aside)
+	pha
+	lda #0
+	sta BADMASK+XRIDX
+	lda #XRIDX
+	sta CURBANK
+	sta BANKOVR
+	lda #1
+	sta RNGN
+	lda #$40
+	sta RNGS
+	asl
+	sta RNGE
+	jsr setfmask
+	lda XRV
+	jsr XR_SEL
+	jsr march2
+	lda XRM
+	jsr XR_SEL
+	lda #0
+	sta BANKOVR
+	pla
+	tax
+	lda BADMASK+XRIDX
+	beq xp_k
+	ldy XBV			; a bad bank: the first one's value, or another too
+	bne xp_m
+	ldy XRV
+	sty XBV
+xp_m	cpy XRV
+	beq xp_k
+	inc XMORE
+xp_k	txa
+	ora BADMASK+XRIDX
+	sta BADMASK+XRIDX
+	jmp xp_n
+xp_x	rts
+
+; showsize: row 7: the machine, or the board that it is (BOARDID), all its RAM and what it is made of:
+; 800 INCOGNITO 1072K: 48K + EXP. 1024K; XL/XE 128K: 64K + 5-8 64K. The main RAM (boot.asm's RAMK; a 400/800's
+; RAM at $C000 4K more), 64K with all four of Atari's banks, 16K a bank of an expansion.
+SZK	= $8D			; the main RAM, K
+showsize lda DISPOK
+	beq xp_x
+	lda #7
+	jsr clrrow
+	lda #7
+	ldx #0
+	jsr at
+	BOARDID
+	beq sz_m
+	and #$10		; (its XL/XE map: 2; an 800's: 3)
+	beq *+4
+	lda #1
+	adc #1			; (C set, BOARDID's match)
+	bne sz_p
+sz_m	lda MACHINE
+sz_p	tax
+	lda sz_lo,x
+	ldy sz_hi,x
+	jsr puts
+	lda RAMK
+	sta SZK
+	lda MACHINE
+	bne sz_t
+	lda #$C0
+	jsr ramat
+	bcs sz_t
+	lda SZK
+	adc #4			; (C clear)
+	sta SZK
+sz_t	lda NXB			; the total: 16 x NXB + the main RAM + 64 with Atari's four
+	sta DVAL
+	lda #0
+	ldx #4
+sz_x	asl DVAL
+	rol
+	dex
+	bne sz_x
+	sta DVAL+1
+	pha			; (the expansion's K, for its part of the line)
+	lda DVAL
+	pha
+	lda X4
+	cmp #4
+	lda SZK
+	bcc *+4
+	adc #63			; (C set)
+	clc
+	adc DVAL
+	sta DVAL
+	bcc *+5
+	inc DVAL+1
+	lda #0
+	jsr putc
+	jsr putdec
+	lda SZK
+	sta DVAL
+	lda #<s_kc
+	ldy #>s_kc
+	jsr sz_of
+	lda X4
+	cmp #4
+	bne sz_e
+	lda #<s_58
+	ldy #>s_58
+	jsr puts
+sz_e	pla
+	sta DVAL
+	pla
+	sta DVAL+1
+	ora DVAL
+	beq sz_k
+	lda #<s_kexp
+	ldy #>s_kexp
+	jsr puts
+	jsr putdec
+sz_k	lda #$2B		; K
+	jmp putc
+; sz_of: the text at A/Y, then DVAL's low byte as a number; sz_n: A as a number.
+sz_of	jsr puts
+	lda DVAL
+sz_n	sta DVAL
+	lda #0
+	sta DVAL+1
+	jmp putdec
+sz_lo	.byte <s_m8,<s_mx,<s_mix,<s_mi8
+sz_hi	.byte >s_m8,>s_mx,>s_mix,>s_mi8
+s_m8	dta d'400/800',$FF
+s_mx	dta d'XL/XE',$FF
+s_mix	dta d'INCOGNITO',$FF
+s_mi8	dta d'800 INCOGNITO',$FF
+s_kc	dta d'K: ',$FF
+s_58	dta d'K + 5-8 64',$FF
+s_kexp	dta d'K + EXP. ',$FF
+s_xpb	dta d'EXP. RAM BANK $',$FF
+s_cs	dta d', ',$FF
+s_of4	dta d' OF 4',$FF
+s_of	dta d' OF ',$FF
+s_xlog	dta d'X$',$FF
+	.endif
 	.endif
 
 s_hburn	dta d'MEMTEST',$FF
@@ -1590,12 +1819,17 @@ s_low	dta d'LOW RAM',$FF
 	.ifdef BOUNCE
 s_main	dta d'ALL THE RAM, ONE MARCH',$FF
 s_ref	dta d'REFRESH CHECK: THE SCREEN GOES OFF',$FF
+s_bank	dta d'BANK ',$FF
 	.else
 s_bank	dta d'BANK ',$FF
 s_aia	dta d'ADDRESSES',$FF
 	.endif
 	.ifndef NOXL
+	.ifdef XR
+s_xe	dta d'BANKS 5-8, ONE AGAINST ANOTHER',$FF
+	.else
 s_xe	dta d'130XE BANKS 5-8',$FF
+	.endif
 	.endif
 s_pass	dta d'PASSES ',$FF
 s_time	dta d'   TIME ',$FF

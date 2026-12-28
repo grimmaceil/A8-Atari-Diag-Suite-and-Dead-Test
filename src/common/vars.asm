@@ -189,8 +189,12 @@ XBV	= $0363			; its first bad bank's value (0: none), and
 XMORE	= $0364			; nonzero: another of its banks is bad too
 XNOFF	= $0365			; 1: none found on an Incognito in its 800 map: its extra RAM is off in its set-up (xrun0)
 XRIDX	= 10			; its entry in BADMASK and the errors' tables (5 to 8 Atari's four, 9 the loader's)
-XRAT	= $0600			; xr.asm's copy in low RAM (the walk and the test's two passes; in its turn the MMU's), its
-XR_NEXT	= XRAT			; entries, its cell and its zero page (the start's and the RAM test's alone)
+	.ifdef XSWEEP		; xr.asm's copy in low RAM (the walk and the test's two passes; in its turn the MMU's), its
+XRAT	= $0700			; entries, its cell and its zero page (the start's and the RAM test's alone). The long
+	.else			; test's log is in pages 5 and 6: its copy, the walk alone, in page 7, under INSTKP ($07FD)
+XRAT	= $0600
+	.endif
+XR_NEXT	= XRAT
 XR_FILL	= XRAT+3
 XR_READ	= XRAT+6
 XR_SEL	= XRAT+9
