@@ -24,7 +24,8 @@
 ; value brings in), and runs there: the window can hold this program. Interrupts are off (the start's, stage
 ; 2's). Every entry ends with main RAM in again, XRM: port B as found, or 0, on which an Axlon's register always
 ; ends. $D380-$D3FF is never touched.
-;   xrset   the copy, the machine's register in it; XRM. C set: no walk (an XL/XE's PIA bad; no RAM at $7FFF; the
+;   xrset   the copy, the machine's register in it; XRM. C set: no walk (an XL/XE's PIA bad, or its port B no live
+;           port: xlive; no RAM at $7FFF; the
 ;           32k+ tape on a 400/800: its program lies in the window and may be in a bank: $CFFF can't be read, so
 ;           it couldn't be put back)
 ;   XR_NEXT the next real bank below XRV (0 to start), in XRV and A; Z: none left
@@ -39,6 +40,8 @@ xrset	lda MACHINE
 	.endif
 	lda PIABAD
 	bne xs_n
+	jsr xlive
+	bcs xs_n
 xs_r	lda RAMTOP
 	cmp #$80
 	bcc xs_n
@@ -60,6 +63,20 @@ xs_m	sta XRM
 	clc
 	rts
 xs_n	sec
+	rts
+; xlive: an XL/XE's port B is a live port, as xlram.asm's osoff asks before it switches (never a compare with the
+; value just written: with a register select line stuck the address is another register's): bit 0 reads 1, the
+; OS in; written 0 it reads 0; put back. C set: not so: no walk, no MMU test, nothing more written.
+xlive	lda PORTB
+	tax
+	lsr
+	bcc xs_n
+	txa
+	and #$FE
+	sta PORTB
+	lda PORTB
+	stx PORTB
+	lsr
 	rts
 
 xr_src	jmp XRAT+xq_next-xr_src	; (XR_NEXT, XR_FILL, XR_READ: vars.asm's)
@@ -371,6 +388,8 @@ MM1	= XRN			; what $FF did
 mmu	ldy #RS_CANT
 	lda PIABAD
 	bne mm_s
+	jsr xlive		; (port B no live port: the PIA's too)
+	bcs mm_s
 	ldx #0
 mm_c	lda mm_src,x
 	sta XRAT,x
