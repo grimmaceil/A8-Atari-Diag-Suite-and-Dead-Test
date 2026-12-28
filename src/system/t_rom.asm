@@ -417,8 +417,7 @@ td_x	rts
 t1_page	lda #BS_T1
 	jsr bpage
 	.ifndef ROM
-	lda #22			; (nothing to skip on a tape)
-	jsr brow
+	PRINT 22, 0, s_t1bl	; (nothing to skip on a tape: the key's 15 columns alone, the screen's name at the row's right stays)
 	.endif
 	jsr t1_fst
 tg_l	jsr t1_draw
@@ -793,6 +792,9 @@ sr_x	rts
 	.endif
 
 s_crc	dta d'CRC32 ',$FF
+	.ifndef ROM
+s_t1bl	dta d'               ',$FF
+	.endif
 s_cd8	dta d'$D800',$FF
 s_ce0	dta d'$E000',$FF
 s_cf0	dta d'$F000',$FF

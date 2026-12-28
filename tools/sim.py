@@ -2375,7 +2375,7 @@ class Auto:
             # the three-ways plan's menu: its stick's right arrow read as ']')
             sel = [l for l in text.splitlines() if any(c.islower() for c in l[3:])]
             sig = 'MENU|' + '|'.join(sel)
-            if '|zero#page' in sig:            # (the first line: after the last test, the end)
+            if '|zp ' in sig:                  # (the first test's line: after the last test, the end)
                 return
             if sig not in self.seen:
                 self.seen = {x for x in self.seen if x.startswith('MENU|')}

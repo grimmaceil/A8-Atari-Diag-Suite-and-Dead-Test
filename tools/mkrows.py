@@ -216,11 +216,12 @@ def judge(machine, results, screen='DEAD'):
 
 def kinds(machine, results, screen='DEAD'):
     """{a line: its colour's kind ([colours]: OK, NONE, CANT, BAD)} for results' rows: a line of fields is BAD with any
-    of them, else its last result's (the code: green with the line's last field)."""
-    out = {}
+    of them at once, else its last field's, and none till that one has its result (board.asm's bl_o, row.asm's STPUT)."""
+    out, last = {}, {r['line']: r['sym'] for r in shown(machine, screen)}      # (a line's last row)
     for r, _, num, *_ in results_of(machine, results, screen):
         k = next(k for k, n in (('BAD', BAD), ('CANT', CANT), ('NONE', NONE), ('OK', 0)) if num >= n)
-        out[r['line']] = 'BAD' if 'BAD' in (k, out.get(r['line'])) else k
+        if k == 'BAD' or out.get(r['line']) != 'BAD' and last[r['line']] == r['sym']:
+            out[r['line']] = k          # (red at once and for good; any other colour is the last field's, when it has its result)
     return out
 
 
@@ -313,7 +314,8 @@ def page(machine, results, screen='DEAD'):
     stop = next((short(n) for n in ('BANK 1', 'ZERO PAGE', 'STACK') if n in bad), None) if store else 'BANK 1'
     if screen == 'DEAD':
         ks = [ln['NOGO'].format(stop) if k == 'GO' and stop else k for k in ks if k != 'TONES' or bad or not store]
-    out[22:] = keys(machine, screen, ks, results.get('SIZE'), results.get('BOARD'))      # (TONES, its code's keys: a fault's page alone)
+    nopb = machine == 'XL/XE' and any(r['sym'] == 'PIA' and num >= BAD for r, _, num, *_ in results_of(machine, results, 'DEAD'))
+    out[22:] = keys(machine, screen, ks, results.get('SIZE') or '48K' * nopb, results.get('BOARD'))     # (an XL/XE's PIA bad: no port B, the 48K it reaches)      # (TONES, its code's keys: a fault's page alone)
     return out
 
 

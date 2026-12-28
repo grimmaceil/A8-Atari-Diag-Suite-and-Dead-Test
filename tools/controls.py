@@ -134,7 +134,7 @@ _P = {
     # the suite
     'S1': ({'skip': ('then', 'TEST 1')}, {}),   # the RAM test running (judge: its own end never seen)
     'S2': (HOLDS, {}),                          # the RAM summary that goes on
-    'S2b': ({**HOLDS, 'on': ('then', 'LOADING'), 'retest': ('again', '#ram#test##&&!RESULT:&&!LOADING')}, {}),  # ... with a
+    'S2b': ({**HOLDS, 'on': ('then', 'LOADING'), 'retest': ('again', '#ram#test&&!RESULT:&&!LOADING')}, {}),  # ... with a
                                                 # retest too (WAYX): stage 1's test again, no loading
     'S3': ({'retest': 'again', 'tones': 'sound', 'flash': 'off'}, {}),   # an end
     'S4': (HOLDS, {}),                          # a test's result
@@ -225,9 +225,9 @@ T6 = [('S7v', f'VOICE {n}:', 'yes') for n in (1, 2, 3, 4)]
 T6H = T6 + [('S8', 'HEARD ALL 7?', 'yes', 60)]
 T7 = [('S9', '#7#gtia/antic', 'yes'), ('S9', '#7#video#modes', 'yes')]
 END = [('S3', 'DONE.', None)]
-OLDMENU, BMENU = '#menu##', '|MENU '            # the 16K system tape's and the disk's; the board's, the cartridge's and the 32K tape's
+OLDMENU, BMENU = '#menu', '|0-7=TEST'            # the 16K system tape's and the disk's; the board's, the cartridge's and the 32K tape's
 RES = lambda n, back='': [('S4', f'TEST {n} ', 'on')] + [('S6', back, None)] * bool(back)
-MEM = [('S16', 'END AFTER PASS', 'on'), ('S3', '#summary##', None, 90)]
+MEM = [('S16', 'END AFTER PASS', 'on'), ('S3', '#summary', None, 90)]
 
 
 def menu(pre, lines, t6=T6, mem=None, end='S6'):
@@ -235,14 +235,14 @@ def menu(pre, lines, t6=T6, mem=None, end='S6'):
     back = pre[-1][1]
     tests = {'2': T2 + RES(2, back), '3': T3 + RES(3, back), '4': T4 + RES(4, back), '5': T5 + RES(5, back),
              '6': t6 + RES(6, back), '7': T7 + RES(7, back)[:-1] + [(end, back, None)],
-             '8': [('S5', '#results##', 'on'), ('S6', back, None)],
+             '8': [('S5', '#results', 'on'), ('S6', back, None)],
              '9': mem or [], '0': []}
     go = lambda d: pre[:-1] + [(*pre[-1][:2], DIGIT[d])]
     return {'': pre, **{d: go(d) + tests[d] for d in lines if tests[d]}}
 
 
 # (the RAM test on the board, one page: at work, and finished; test 1 too: its own copy's line is up as its result comes)
-RAMWORK, RAMEND, RAMTAPE = (f'RAM TEST  &&{k}' for k in ('=SKIP', '=GO ON', '=RETEST'))
+RAMWORK, RAMEND, RAMTAPE = (f'RAM TEST&&{k}' for k in ('=SKIP', '=GO ON', '=RETEST'))
 RAMSUM = [('S1', RAMWORK, None), ('S2', RAMEND, 'on', 90)]
 CART = RAMSUM + [('S10', 'CARTRIDGE  BANK', None), ('S4', 'CARTRIDGE  OK', 'on', 60), ('S6', BMENU, None)]
 BOOT = RAMSUM + [('S4', 'TEST 1 ', 'on', 60), ('S6', OLDMENU, None, 60)]
@@ -275,7 +275,7 @@ TAPE8 = {       # the 8K tapes, and their disk-set copies (the same steps)
 WALKS = {
     **{f'cart{d}': ('carttest', 'diag-cart-8mbit.car', GO8M, s)
        for d, s in menu(CART, '23456790', T6H, [('S16', 'END AFTER PASS', 'on'),
-                                                 ('S5', '#summary##', 'on', 90),
+                                                 ('S5', '#summary', 'on', 90),
                                                  ('S6', BMENU, None)], end='S6e').items()},
     **{k: ('carttest', f'diag-8k-0{k[3]}-{n}.cas' if k[2] == '0' else 'diag-8k-memtest.cas', *v)
        for (k, v), n in zip(TAPE8.items(), ('ram', 'ram', 'rom', 'input', 'ports', 'sound', 'video', ''))},
@@ -296,7 +296,7 @@ WALKS = {
     # plays is kept and taken at the code's end (ruling T3-1), not within the judge's second
     **{f'disk{d}': ('disktest', 'diag-disk-fast.atr', XL3, s)
        for d, s in menu(BOOT, '234567890', T6H, [('S16', 'END AFTER PASS', 'on'),
-                                                 ('S5', '#summary##', 'on', 90),
+                                                 ('S5', '#summary', 'on', 90),
                                                  ('S6', OLDMENU, None, 60)]).items()},
     'diskram8': ('disktest', 'diag-disk-fast.atr', ['--ram', '0x2000', '--osrom', '@0E86D61D'],
                  [('S1', 'SKIP', None), ('S2', 'RESULT:', 'on'), ('S4', 'TEST 1 ', None, 60)]),
@@ -373,7 +373,7 @@ WORN = {'stick1': (('--joy', 'DOWN:0:999', '--joybounce', '1:4'), 's2')}
 HELDWALKS = {'carttest': '32k', 'disktest': 'disk'}    # each format's
 OUTS = {'deadtest': ('diag-cart-8mbit.car', NOPICK, 420),       # 3w-out-*: image, options, by
         'carttest': ('diag-16k-02-system.cas', [], 300), 'disktest': ('diag-disk-fast.atr', [], 360)}
-FINAL = '#results##'                            # the old results page's title bar (OLDMENU's images)
+FINAL = '#results'                            # the old results page's title bar (OLDMENU's images)
 NORAM = 150                                     # 3w-out-*-noram: the loop watched that long, s
 # a chip out: its tests' lines on the cartridge's menu
 NTMENU = {'pokey': ("KEYBOARD   CAN'T TEST: POKEY BAD", "PADDLES    CAN'T TEST: POKEY BAD"),
@@ -704,7 +704,7 @@ def checks(suite):
                         on += ['--on', '~' + eff[1], '-']
                     if again:
                         on += ['--on', f'~!{marker.split("&&")[-1]}@1.5', '-', '--on', '~' + (
-                            'RAM TEST  ' if marker == RAMTAPE else '####' if eff == 'again' else eff[1]), '-']    # (the tape's last part
+                            'RAM TEST' if marker == RAMTAPE else '#' if eff == 'again' else eff[1]), '-']    # (the tape's last part
                         # tests its loader's RAM again in 2 s, as v0.16.30 did: the page at work is gone before the 1.5 s are over)
                     said = (labels[:i + 1] + [labels[i]] * (len(action) - 1) + ["the prompt's code over"] * over
                             + labels[i + 1:end + 1]
@@ -917,7 +917,7 @@ def status(suite):
         # status: stick 1 held at the start is still dropped after the test again (the walk to
         # its end: a key ends it after its pass, R at its summary, the test up again)
         _, image, args, steps = WALKS['16kmem']
-        steps = steps[:1] + [('S3', '#summary##', 'retest', 90), ('S16', 'END AFTER PASS', None)]
+        steps = steps[:1] + [('S3', '#summary', 'retest', 90), ('S16', 'END AFTER PASS', None)]
         C['3w-start-16kmem-retest'] = (
             image, merged(args + ['--joy', 'DOWN:0:999', '--bss', membss()] + PEEK + walked(steps, 2, ())
                           + ['--on', cond(steps, 2, False), '-', '--onend', '3']),

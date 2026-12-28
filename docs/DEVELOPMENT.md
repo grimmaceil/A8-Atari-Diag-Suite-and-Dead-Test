@@ -980,7 +980,8 @@ menu's total. Not built: lines 12 and 13 (`BANKS 5-8`, `EXP. RAM`) and their tes
   neither is a build error, and so is a dead test's name that reaches NO GO ON's 21 columns). The dead test's is
   `{machine} V{version}`. A test not yet on the board (2 to 7, the long test, the 8K tapes' pages, `menu8.asm`)
   calls `header` (`screen.asm`), which writes its name there in inverse with an inverse blank before it and keeps
-  it in `HDT` ($03C7): `clrrow` of row 22 writes it again (and so uses SPTR and moves CUR). The 8K RAM tape's
+  it in `HDT` ($03C7): `clrrow` of row 22 writes it again (and so uses SPTR and moves CUR), only with a display
+  (`DISPOK`: with none nothing clears `HDT`, and its text's end is looked for; the 32k+ tape with GTIA out hung there). The 8K RAM tape's
   summary fills row 22 with its keys, the name gone; test 7's modes page, whose row 22 is a bitmap, has its name on
   its own first line. Test 1's own lines are under BASIC's now: the CRC32s on 16 to 18 (an XL/XE's game 19), its
   own copy on 20.
@@ -1001,7 +1002,7 @@ menu's total. Not built: lines 12 and 13 (`BANKS 5-8`, `EXP. RAM`) and their tes
   `XR` is (boot.asm's probe of it is the 8K formats' alone), and a 400/800 with RAM at $C000 adds 4. No walk: an
   XL/XE's PIA bad, no RAM at $7FFF, the 32k+ tape on a 400/800 (its program is in the window, in a bank that $CFFF
   can't tell). It ends on main RAM's value: 0 on a 400/800, where a 52K board's byte at $CFFF is left 0. The
-  cartridge's bank 0 has 23 bytes left.
+  cartridge's bank 0 has 18 bytes left.
 - **The simulator** (`sim.py`): the PIA again at $D304-$D3FF (reads and writes); `--incog colleen|colleen-axlon|
   xl1088` ($D383 $A1, $D384 $90 or $80, the rest of $D380-$D3FF the empty bus; a write there prints `incog: WRITE`
   and fails the run; 64 banks by $CFFF, $40 and $80 bank 0, only 0 main RAM); `--axbanks N` (a card of N banks,
@@ -1013,6 +1014,7 @@ menu's total. Not built: lines 12 and 13 (`BANKS 5-8`, `EXP. RAM`) and their tes
   a line as its fields come); `op-name-incog-{800,axlon,xl}` the dead test's page with the board's name and no
   write to its registers; `op-join-incog-{800,xl}`, `op-join-xe` and every `op-join-*` the menu's row 23;
   `xr-count-*` (18 machines: `X4`, `NXB`, `--snapram`'s "the same" over the walk).
+  `sim.py`'s `--auto` knows the end's menu by its first test's line chosen (`zp`, inverse).
 
 ### The ROM map
 

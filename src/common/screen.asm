@@ -235,7 +235,9 @@ pow10hi	.byte >10000,>1000,>100,>10,>1
 HDT	= $03C7			; (2; after board.asm's BSCR, BSENT, BFLD: vars.asm's note on $03C0-$03E7)
 header	sta HDT
 	sty HDT+1
-hd_n	lda HDT+1
+hd_n	lda DISPOK		; (no display: no screen block and nothing cleared HDT; its text's end, $FF, is looked for
+	beq hd_x		; below, so a stale pointer must never get there: the 32k+ tape with GTIA out hung on it)
+	lda HDT+1
 	beq hd_x
 	sta SPTR+1
 	lda HDT

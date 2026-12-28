@@ -261,12 +261,12 @@ CHECKS = {
                                [sectortone(0, 4.5), (6, 'COLBK $C8')])
        for x, m in (('', ['--ram', '0xC000']), ('-xl', ['--xl']))},
     'disk-sector-spk-menu': (real_disk, ['--xl', '--diskerr', '@MENU:1', '--kb', '21:48:0.25'],
-                             [sectortone(40, 48.5), (60, '#1#roms#')]),
+                             [sectortone(40, 48.5), (60, '#1#roms')]),
     # 16K and up: the one-part RAM test, its summary goes on by itself (the
     # third code), to the menu's piece and the ROM test
     'ram16': (real_disk, ['--xl', '--key', '12'],
-              [(30, '|SPACE/START/]=GO ON'), (30, ' 1|PASS'),
-               (75, '#1#roms#')]),
+              [(30, '|SPACE/START/]=GO ON'), (30, ' 0|PASS'),
+               (75, '#1#roms')]),
     # power-on: RAM, the menu's piece, the ROM test's piece (the simulator's
     # made-up ROMs fail it), and back to the menu with its result
     'menu': (real_disk, ['--xl', '--auto'], [(110, '|SPACE/START/]=RUN'), (110, ' 1 ROMS  ')]),
@@ -328,17 +328,17 @@ CHECKS = {
     # both summaries, red, FAIL and PIA BAD on line 0
     'rm-pia': (real_disk, XL3 + ['--piaa0', '0', '--con', 'START:26,START:50',
                                  '--kb', '35:62:0.3,21:76:0.3,30:86:0.3,21:110:0.3'],
-               [(26, "BANK 4     CAN'T TEST"), (26, ' 1|NOT ALL TESTED'), (20, 26, '!COLBK $34'), (60, '!COLBK $34'),
+               [(26, "BANK 4     CAN'T TEST"), (26, ' 0|NOT ALL TESTED'), (20, 26, '!COLBK $34'), (60, '!COLBK $34'),
                 (52, 60, ' 0 RAM              PASS'), (52, 60, '15|BAD CHIPS         PIA'),
                 (68, 76, '0 RAM, BANKS      PASS'), (68, 76, '12|BAD CHIPS         PIA'),
-                (68, 76, 'COLBK $34'), (98, 140, '#xl/xe#'), (128, 140, 'RAM PASSED  BANK 4 NOT CHECKED'),
+                (68, 76, 'COLBK $34'), (128, 140, 'RAM PASSED  BANK 4 NOT CHECKED'),
                 (98, 140, '!ALL PASSED'), (138, 140, 'COLBK $1C'), (98, 140, '!COLBK $34')]),
     # the suite's plan, Task S3 (deadtest.py's op-suite-mach-*): A0 at 1 from power-on, every piece loaded:
     # the machine right, no chip on a test's page, nothing but the PIA's probe (RAM16's boot) writes $D301
     'op-suite-mach-disk-xl': (real_disk, XL3 + ['--piaa0', '1', '--auto', '--pialog', '--bss', '0x0800', '--peek', '23-23'],
                               [('fnout', 120, _mach)]),
     # S in the march of BANK 2, a bit of it bad: kept (ramrow.asm's ramskip), through to the menu
-    'op-suite-ramkept-skip-disk': (real_disk, ['--xl', '--stuck', '2:5:1', '--on', '~BANK 1     OK@2', 'KB:3E', '--on', '~#menu#', '-',
+    'op-suite-ramkept-skip-disk': (real_disk, ['--xl', '--stuck', '2:5:1', '--on', '~BANK 1 OK@2', 'KB:3E', '--on', '~#menu', '-',
                                                '--onend', '2', '--bss', '0x0340', '--peek', '0-1D'],
                                    [('fnout', 120, _ramskip)]),
     # 8K: test 6 without the "hello" recording (it needs 16K)
@@ -462,7 +462,7 @@ CHECKS = {
     # the stick as the console keys on a result screen too: up = OPTION,
     # the full-screen flashes (the ROM test's result waits from ~75 s)
     'stickup': (real_disk, ['--xl', '--key', '12', '--joy', 'UP:85:0.5'],
-                [(80, '#1#roms#'), (85, 90, '(ANTIC DMA off)')]),
+                [(80, '#1#roms'), (85, 90, '(ANTIC DMA off)')]),
     # a cartridge in the slot (BASIC): the RAM's line 0 says CART IN WAY on
     # the menu and on the results page; S skips as ever (SKIPPED wins)
     'cartway': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto'],
@@ -477,7 +477,7 @@ CHECKS = {
     # line, OK 128K: the page, up from 38.2 s: the 40 s look) and passed; then the
     # menu, its line 0 PASS (from 62.5 s: the 64 s look)
     'xe': (real_disk, ['--xe', '--xejunk', '--auto'],
-           [(40, 'XL/XE'), (40, '14|BANK 4     OK   128K'), (40, ' 1|PASS'),
+           [(40, 'XL/XE'), (40, '11|BANK 4     OK   128K'), (40, ' 0|PASS'),
             (64, ' 0 RAM              PASS'), (64, '|SPACE/START/]=RUN')]),
     # a stuck bit in an extended bank (--stuck xN: bank N + 5): BANK 4's
     # line is BAD with the bit (which bank: the menu's line 0), and main RAM's
@@ -489,12 +489,12 @@ CHECKS = {
     # (from 66.5 s: the 68 s look). xe-bank6: D7 stuck low in bank 1.
     # xe-bank8: D0 stuck high in bank 3, the last (its summary from 42.1 s)
     'xe-bank7': (real_disk, ['--xe', '--stuck', 'x2:3:1', '--auto'],
-                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 2'),
-                  (44, ' 1|FAULT: BANK 4'),
+                 [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 2'),
+                  (44, ' 0|FAULT: BANK 4'),
                   (68, ' 0 RAM              fail 7')]),
     'xe-bank6': (real_disk, ['--xe', '--stuck', 'x1:8:0'],
-                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 7'),
-                  (44, ' 1|FAULT: BANK 4')]),
+                 [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 7'),
+                  (44, ' 0|FAULT: BANK 4')]),
     # the first extended bank, bank 5, the one xebanks finds the extended
     # RAM by (it wrote $B0 there and wanted it back: a bit stuck opposite
     # to $B0 hid all four banks, ALL PASSED at 21 s). Both ways: xe-bank5,
@@ -502,15 +502,15 @@ CHECKS = {
     # line 0 from 65.0 s: the 66 s look); xe-bank5-hi, D2 stuck high ($B0
     # has it clear; its summary from 42.1 s)
     'xe-bank5': (real_disk, ['--xe', '--stuck', 'x0:8:0', '--auto'],
-                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 7'),
-                  (44, ' 1|FAULT: BANK 4'),
+                 [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 7'),
+                  (44, ' 0|FAULT: BANK 4'),
                   (66, ' 0 RAM              fail 5')]),
     'xe-bank5-hi': (real_disk, ['--xe', '--stuck', 'x0:3:1'],
-                    [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 2'),
-                     (44, ' 1|FAULT: BANK 4')]),
+                    [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 2'),
+                     (44, ' 0|FAULT: BANK 4')]),
     'xe-bank8': (real_disk, ['--xe', '--stuck', 'x3:1:1'],
-                 [(44, ' 6|BANK 2     OK'), (44, '14|BANK 4     BAD: BIT 0'),
-                  (44, ' 1|FAULT: BANK 4')]),
+                 [(44, ' 3|BANK 2     OK'), (44, '11|BANK 4     BAD: BIT 0'),
+                  (44, ' 0|FAULT: BANK 4')]),
     # The boot disk writes the PIA failsafe too (the flow-first plan's Task
     # 7; the PIA write table, .superpowers/sdd/2026-12-01-flow-first/
     # pia-write-table.md, 3.2): a select fault from power-on, the boot, the
@@ -604,7 +604,7 @@ CHECKS = {
     # 80 s)
     'si-disk-err-keyheld': (real_disk, ['--kb', '21:0:999', '--diskerr', '@MENU:1',
                                         '--con', 'START:60'],
-                            [(56, 58, 'DISK ERROR'), (80, '#1#roms#')]),
+                            [(56, 58, 'DISK ERROR'), (80, '#1#roms')]),
     # ... SPACE stuck after the start test (the final review's I6; from 45 s: the chain from
     # RAM16's summary is under way, the sector fails at 46 s): its mask is SPACE's, and the
     # retry's wait for "all let go" (dl_wr) held for good, the retry by itself never reached
@@ -612,7 +612,7 @@ CHECKS = {
     # test 1's page by 80 s (the keyboard then dropped at the menu's first wait for release,
     # ruling T9b-1)
     'si-disk-err-keystuck': (real_disk, ['--kb', '21:45:999', '--diskerr', '@MENU:1'],
-                             [(80, '#1#roms#')]),
+                             [(80, '#1#roms')]),
     # ... and the sticks (the three-ways plan's Task 7: the retry's stick way, each port by
     # its own bit of INSTAT, the mask DLOKS): stick 1's right worn from power-on (held, its
     # contact opening at random: controls.py's WORN), dropped by the start test: the error's
@@ -628,7 +628,7 @@ CHECKS = {
     # ERROR for good
     'si-disk-err-noway': (real_disk, ['--kb', '21:0:999', '--con', 'START:0:999',
                                       '--joy', 'RIGHT:0:999,S2RIGHT:0:999', '--diskerr', '@MENU:1'],
-                          [(80, '#1#roms#')]),
+                          [(80, '#1#roms')]),
     # Test 1's FAIL result on the disk (the CONSOLE piece's report: the three-ways plan's
     # Task 7; the generated walks run on real ROMs, where it passes): sim.py's stand-in
     # ROM, START at the RAM summary (26 s), the result from 43 s, its code played once and

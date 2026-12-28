@@ -1017,6 +1017,8 @@ size it really gives. An Incognito with its extra RAM off in its BIOS set-up cou
 puts it back; on a 52K 800 with no card the byte at $CFFF is left 0. It runs on the
 cartridge, the boot disk (16K and up) and the 16k and 32k+ tapes (the 32k+ tape on an
 XL/XE only), not with an XL/XE's PIA bad and not on a machine with under 32K.
+With an XL/XE's PIA bad nothing behind port B can be reached, the RAM under the OS
+included: the size is then the `48K` that is left.
 **These extra banks are not yet tested bank by bank**: the RAM test checks a 130XE's
 four with `BANK 4`, and of an expansion the bank that is in; lines of their own
 (`BANKS 5-8`, `EXP. RAM`) are the next step.
