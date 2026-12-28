@@ -1022,11 +1022,12 @@ CHECKS = {
                              (36, 'BASIC      NONE\n'), (36, ' 0|FAULT: BANK 3\n')]),
     # test 1 run again after the RAM test, run again from the menu, found a fault: its rows keep
     # what the first run read, the CRC32s don't: NOT ALL TESTED on its page and the menu, its
-    # earlier PASS gone. S at 5 s, in bank 2, before bank 3's march has found its D4: test 1 PASS
+    # earlier PASS gone. S at 3.5 s, in bank 2 (its OK from 4.3 s since the tape is four pages longer and
+    # the marched part of the bank 1K smaller: bank 3's D4 is shown at 5.0 s), before bank 3's march has found its D4: test 1 PASS
     # (from 12.8 s); START at 20 the menu; 0 at 24 the RAM test again, bank 3 D4 found (its summary
     # by 50 s); START at 62 the menu; 1 at 68 test 1; START at 72 the menu
     't1-32k-rerun': ('diag-32k-xl-xe.cas', ['--xl', '--stuck', '3:5:0',
-                                            '--kb', 'BE:5:1,32:24:0.3,1F:68:0.3',
+                                            '--kb', 'BE:3.5:1,32:24:0.3,1F:68:0.3',
                                             '--con', 'START:20,START:62,START:72'],
                      [(16, 20, ' 0|PASS\n'), (16, 20, 'COLBK $C8'), (20, 24, 'BASIC      NONE'),
                       (62, 66, 'BANK 3     BAD: BIT 4'), (70, 'OS         OK   REV 2\n'),

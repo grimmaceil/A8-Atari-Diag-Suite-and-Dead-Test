@@ -378,13 +378,14 @@ CHECKS = {
     # the chip (its page from 15.9 s, its result from 21.1 s since 0.16's
     # Task 5b: 26.9 s with the CRC32 twice, 21.9 s with one read; about 1 s
     # later now), row 20 RAM NOT TESTED,
-    # yellow, never green;
+    # yellow, never green from the S on (before it boot.asm's "alive" green
+    # with the chirp, 0.15 s at each piece's start: RAM16's at 7.95 s);
     # START at 30 the menu, 8 at 36 the results: line 0 SKIPPED and row 20
     # there too
     't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:10:1,35:36:0.3',
                                '--con', 'START:30'],
                    [(28, 'OS XL/XE   REV 2             $1F9CD270'), (28, 'RAM NOT TESTED'),
-                    (27, 30, 'COLBK $1C'), (3, 36, '!COLBK $C8'),
+                    (27, 30, 'COLBK $1C'), (10, 36, '!COLBK $C8'),
                     (36, 48, '0 RAM, BANKS      SKIPPED'), (36, 48, '|NUMBERS AFTER FAIL'),
                     (38, 48, 'RAM NOT TESTED')]),
     # test 1 run again after the RAM test, run again from the menu through

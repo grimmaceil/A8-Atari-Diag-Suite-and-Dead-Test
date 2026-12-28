@@ -277,7 +277,7 @@ green with the last one's result.
 20 |PICTURE    OK                          7|
 21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=TEST 9=LONG RAM            XL/XE 64K|
+23 |0-7=TEST 9=LONG RAM            XL/XE 48K|
 ```
 
 ## 10. Menu, PIA, POKEY and bank 2 bad (the OS as the dead test read it)
@@ -306,7 +306,7 @@ green with the last one's result.
 20 |PICTURE    OK                          7|
 21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=TEST 9=LONG RAM            XL/XE 64K|
+23 |0-7=TEST 9=LONG RAM            XL/XE 48K|
 ```
 
 ## 11. Menu, good, a 400/800
