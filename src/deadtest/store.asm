@@ -140,7 +140,8 @@ tp_j	lda #:1
 tp_n
 .endm
 ; What the suite is handed (page.asm's pg_on), in low RAM its boot tests and puts back: a
-; row's r each by its number (ROW_*; $FF not on this machine), and the RAM rows' bad bits
+; row's r each by its number (ROW_*; $FF not on this machine; the MMU's at DTRES+30, the suite's
+; DT_MMU, and the rows after it one down, the suite's numbers), and the RAM rows' bad bits
 ; from ZERO PAGE's on: a BAD one always has some (a RAM row's UNSTABLE, which has none, never
 ; leaves the dead test: bank 1 is bad with it).
 DTRES	= $0340			; 16 bytes

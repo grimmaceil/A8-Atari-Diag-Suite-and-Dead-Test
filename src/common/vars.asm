@@ -162,7 +162,7 @@ INSTAT	= BSS+INSTATO	; the input status (hw.asm's INSTATO; the three-ways
 			; drops what is held now and sets INOK from it. AIABAD's
 			; entry 14 (as PIABAD its 15): tape 2's R keeps both
 ; The board's results in low RAM (the OS's IOCBs 0 and 1: no CIO here), kept from the start to the
-; menu: DTRES a result number a row, in rows.txt's order (its RS_*; $FF a row not run
+; menu: DTRES a result number a row, in rows.txt's order but the MMU's, DT_MMU (its RS_*; $FF a row not run
 ; or that this machine hasn't), DTMASK the RAM rows' bad bits, one at least where the row is BAD (ramrow.asm
 ; counts them). On the cartridge the dead test's, written at its hand-over; its chips' probe (chipchk) turns an OK into BAD and nothing else. On a tape or a disk
 ; dprereq's: the four chips, every other row $FF. DT_BASIC and DT_OWN
@@ -180,7 +180,7 @@ DT_POKEY	= DTRES+13
 DT_BASIC	= DTRES+15
 DT_OWN	= DTMASK+6
 ; The extra banks and an XL/XE's MMU (xr.asm; ramrow.asm's xrow), beside the board's, kept as they are from the start to the menu:
-DT_MMU	= DTRES+30		; $035E: line 7's result on an XL/XE, MMU ($FF: not run, and a 400/800 has none)
+DT_MMU	= DTRES+30		; $035E: line 7's result on an XL/XE, MMU ($FF: not run, and a 400/800 has none; the cartridge's dead test's first)
 DT_B58	= DTRES+31		; $035F: line 12's result, BANKS 5-8; its bad bank's bits 15 on, $036E, as every RAM row's
 DT_XRAM	= DTRES+32		; $0360: line 13's, EXP. RAM; its first bad bank's bits $036F
 X4	= $0361			; how many of Atari's four ($E3 $E7 $EB $EF) are real banks: 4 a 130XE's, 0 none
