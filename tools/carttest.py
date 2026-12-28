@@ -844,12 +844,12 @@ CHECKS = {
     # The card's other banks are marched too now (xpand, in copy A's half, 4.3 s a bank: a card of 8 here, --axbanks 8, 30 s a
     # pass more; the core's 256 would be 18 minutes a pass), none red; with a bit of the card stuck its X line as well
     **{f'mem-axlon{n}': (f, ['--axlon', x, '--axbanks', '8'] + a, [(t, f'PASSES {p}'), *((t, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B4', 'B9', 'X$')), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
-       for n, x, f, a, t0, t, p in (('', 'core', 'diag-16k-memtest.cas', [], 0, 142, 2), ('-cfff', 'cfff', 'diag-16k-memtest.cas', [], 0, 142, 2),
-                                    ('-basic', 'cfff', 'diag-16k-memtest.cas', ['--basic', '@BASIC'], 0, 142, 2),
-                                    ('-cart', 'core', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 0, 180, 1),
-                                    ('-cart-basic', 'cfff', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 180, 1))},
+       for n, x, f, a, t0, t, p in (('', 'core', 'diag-16k-memtest.cas', [], 0, 160, 2), ('-cfff', 'cfff', 'diag-16k-memtest.cas', [], 0, 160, 2),
+                                    ('-basic', 'cfff', 'diag-16k-memtest.cas', ['--basic', '@BASIC'], 0, 160, 2),
+                                    ('-cart', 'core', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 0, 190, 1),
+                                    ('-cart-basic', 'cfff', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 190, 1))},
     'mem-axlon-bit': ('diag-16k-memtest.cas', ['--axlon', 'core', '--axbanks', '8', '--stuck', 'ax:3:1'],
-                      [(166, 'B2 D2  FIRST 1  FAILED 2/2'), (166, 'X$FF+ D2  FIRST 1  FAILED 2/2'), *((166, f'!B{b} D') for b in (1, 3, 4, 9)), (166, '!B2 D1')]),
+                      [(250, 'B2 D2  FIRST 1  FAILED 2/2'), (250, 'X$FF+ D2  FIRST 1  FAILED 2/2'), *((250, f'!B{b} D') for b in (1, 3, 4, 9)), (250, '!B2 D1')]),     # (a pass with every byte of eight banks bad: 116 s)
     # ... the RAM test's tapes and the 8K memory test: guards. The RAM test asks for no bank, its own writes to page $0F
     # leave any in: the bit is in all of them
     **{f'{n}-axlon{x}': (f'diag-{f}.cas', ['--axlon', 'core', *s], [(t, w), *((t, '!' + b) for b in bad)])

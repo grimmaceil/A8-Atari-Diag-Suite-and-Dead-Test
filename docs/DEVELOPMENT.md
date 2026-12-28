@@ -416,8 +416,9 @@ bank good for the page each row is tested, shown in its place and said by itself
 | 48-89 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
 | 90 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
 | 91 | the suite's test 7 bank (`SYSCBK`) |
-| 92 | the menu's bank (`system/main.asm` with `MENUBANK`, `MENUBK`; its font the copy in RAM), the last one test 1's own CRC32 check reads (it reads them all, from 0) |
-| 93-127 | free (35) |
+| 92 | the extra banks' bank (`cart/xrbank.asm`, `XRBK`: `xr.asm`'s count, short test and MMU test, `undercart.asm`; the suite's font at $BC00, as bank 0's) |
+| 93 | the menu's bank (`system/main.asm` with `MENUBANK`, `MENUBK`; its font the copy in RAM), the last one test 1's own CRC32 check reads (it reads them all, from 0) |
+| 94-127 | free (34) |
 
 The numbers are the build's (`build/ridbanks.asm`): every check reads them there, never from
 this table. Every dead bank has the entries `$A000` (cold), `$A003` (from `XBANK`, the tail's
