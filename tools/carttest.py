@@ -1665,7 +1665,7 @@ CHECKS = {
     # from 44.3 s on the XL/XE, its 64K and bank 4; 36.9 s on the 400/800; a key at 20 s: one pass)
     **{f'mem-{c}-pia-a0': ('diag-16k-memtest.cas',
                            m + ['--piaa0', '0', '--kb', '21:40:0.25,28:80:0.2'],
-                           [(70, 80, 'PASSES 2'), (70, 80, f' 7|{f} '),      # (the machine: row 7's line) (70, 80, 'RESULT: NO ERRORS'),
+                           [(70, 80, 'PASSES 2'), (70, 80, f' 7|{f} '), (70, 80, 'RESULT: NO ERRORS'),      # (the machine: row 7's line)
                             (88, '!BAD CHIPS'), (88, '!PIA BAD'),
                             ('ev', 1, 88, 0xD01A, 0x34, 'max', 0),
                             ('ev', 1, 88, 0xD200, 121, 'max', 0),

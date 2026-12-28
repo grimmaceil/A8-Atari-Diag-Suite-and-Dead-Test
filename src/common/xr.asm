@@ -476,7 +476,9 @@ mm_d	sta MMP+1
 mm_f	lda (MMP),y		; r
 	beq mm_fn
 	cmp #$FF
-	bne mm_g
+	beq mm_fn
+	cmp MMP+1		; the page's high byte: an empty bus reads it (the last byte on it, (MMP),y's fetch of MMP+1:
+	bne mm_g		; a 16K 600XL's $A000 with no game), in and out alike: no ROM's, or it is STAYS IN
 mm_fn	iny
 	bne mm_f
 	inc MMP+1		; the next page, of sixteen (an XEGS's game starts with 2K of zeros)

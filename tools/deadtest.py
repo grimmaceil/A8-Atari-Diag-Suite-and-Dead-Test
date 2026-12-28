@@ -3537,6 +3537,10 @@ CHECKS.update({
            # a 16K 600XL on that noise, seed 11's $5A where xebanks looks for a 130XE's banks (the 50th read): it has none
            ('600xl-noise', XL3, ['--floatnoise', '--seed', '11', '--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20,
             {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}),
+           # ... and on a steady bus, BASIC in: an empty $A000 reads the address's high byte in and out, the bus's own, no ROM
+           # that stays in (the game's entry of the MMU test, with no game): MMU OK
+           ('600xl', XL3, ['--basic', '@BASIC', '--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20,
+            {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}),
            # a 130XE's main BANK 2 with its first bit stuck: the extra banks are found all the same (gone: no walk, the count's
            # cell is in it: BANK 2's fault first). And no banks on a 64K XL whose BANK 2 has one good bit left (D0): it says the RAM changed
            ('130xe-b2-gone', ['--xe', *XL3[1:]], ['--hole', '4000-8000'], 60, {'B2': 'NORAM', 'B4': 'OK'}, {}),
