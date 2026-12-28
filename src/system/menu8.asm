@@ -176,16 +176,29 @@ mdraw	jsr scr_on
 	lda #<s_hmenu
 	ldy #>s_hmenu
 	jsr header
-	lda #22			; the machine, at the left of the name's row (no title line: it stood at the bar's right)
-	ldx #0
-	jsr at
-	lda #<s_m8
-	ldy #>s_m8
-	ldx MACHINE
-	beq md_m8
-	lda #<s_mx
-	ldy #>s_mx
-md_m8	jsr puts
+	lda #22			; the machine, or the board that it is (BOARDID's reads), at the left of the name's row (no
+	ldx #0			; title line: it stood at the bar's right), and on the boot disk all its RAM (mtotal: the
+	jsr at			; RAM piece counted every bank; the 16K system tape is a load of its own and has no count)
+	BOARDID
+	beq md_mm
+	and #$10		; (its XL/XE map: 2; an 800's: 3)
+	beq *+4
+	lda #1
+	adc #1			; (C set, BOARDID's match)
+	bne md_mn		; (always)
+md_mm	lda MACHINE
+md_mn	tax
+	lda mm_lo,x
+	ldy mm_hi,x
+	jsr puts
+	.ifdef DISK
+	jsr mtotal
+	lda #0
+	jsr putc
+	jsr putdec
+	lda #$2B		; K
+	jsr putc
+	.endif
 	PRINT 18, 0, s_m1
 				; (the three ways: the three-ways plan)
 	PRINT 19, 0, s_m3
@@ -354,6 +367,10 @@ kdigit	.byte $1F, $1E, $1A, $18, $1D, $1B, $33	; KBCODEs of 1-7
 s_hmenu	dta d'MENU',$FF
 s_m8	dta d'400/800',$FF
 s_mx	dta d'XL/XE',$FF
+s_mix	dta d'INCOGNITO',$FF
+s_mi8	dta d'800 INCOGNITO',$FF
+mm_lo	.byte <s_m8,<s_mx,<s_mix,<s_mi8
+mm_hi	.byte >s_m8,>s_mx,>s_mix,>s_mi8
 	.endif			; (results uses it too; here, as it always was)
 s_notrun dta d'-',$FF
 	.ifdef MENUCODE

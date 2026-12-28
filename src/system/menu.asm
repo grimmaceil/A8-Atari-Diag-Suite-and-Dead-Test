@@ -199,25 +199,7 @@ md_bm	lda MACHINE
 	adc MACHINE
 md_bn	sta MROW
 	tay			; (bm_tab: its column with a size of two digits; one left for each more)
-	lda NXB			; all its RAM, in K: the main RAM, 64 with Atari's four banks, 16 a bank of an expansion
-	sta DVAL		; (xr.asm's count: X4, NXB)
-	lda #0
-	ldx #4
-md_bx	asl DVAL
-	rol
-	dex
-	bne md_bx
-	sta DVAL+1
-	lda X4
-	cmp #4
-	lda RAMK
-	bcc *+4
-	adc #63			; (C set)
-	clc
-	adc DVAL
-	sta DVAL
-	bcc *+5
-	inc DVAL+1
+	jsr mtotal		; all its RAM, in K (common.asm: the older menu's too)
 	ldx bm_tab,y
 	lda DVAL
 	cmp #100

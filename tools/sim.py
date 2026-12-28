@@ -773,6 +773,7 @@ class Atari:
         self.xealias = False
         self.pband, self.pbor = 0xFF, 0      # --pbstuck: port B's bits as the MMU sees them (mpb)
         self.mmufight = ()       # --mmufight: the ROMs that answer with the RAM beneath while they are out
+        self.bankw = 0
         self.incogw = False
         self.axlon = None        # --axlon: core or cfff; the bank in; the writes to its register
         self.axbank = self.axn = 0
@@ -1614,6 +1615,7 @@ class Atari:
             return
         if 0xD304 <= a < 0xD400:
             a = 0xD300 | a & 3           # (the PIA's mirrors)
+        self.bankw += a == (0xD301 if self.xl else 0xCFFF)      # (--snapram's count: the writes to the bank register)
         if self.axlon and (a == 0xCFFF or self.axlon == 'core' and a & 0x3FC0 == 0x0FC0 and a >> 14 in (0, 3)):
             self.axbank = v      # (and on: the RAM at that address gets the byte too)
             self.axn += 1
@@ -2590,9 +2592,12 @@ def _main():
                     help='an Incognito board (incognito.vhd): $D383 and $D384 read its bytes, and a write to $D380-$D3FF fails the run '
                          '(incog: WRITE). colleen: an 800\'s map, its extra RAM off (48K, as the core starts); colleen-axlon: its 1 MB on, '
                          '64 banks by $CFFF, 0 main RAM; xl1088: its XL/XE map, 1088K')
-    ap.add_argument('--snapram', metavar='A:B',
-                    help='$4000-$7FFF of main RAM and every extra bank at A seconds against B seconds: one line, "snapram: the same" or '
-                         '"snapram: DIFFER" with the first places (a walk of the banks puts every byte back)')
+    ap.add_argument('--snapram', metavar='BANK:LO:HI',
+                    help='all main RAM ($0000-$FFFF as RAM, under the ROMs too) and every extra bank as the CPU first fetches at LO in '
+                         'cartridge bank BANK (hex addresses), against the same when it first fetches at HI after that: one line, '
+                         '"snapram: the same" or "snapram: DIFFER" with the first places, and the writes to the bank register between '
+                         'the two ($D301, a 400/800\'s $CFFF). Not compared: pages 0, 1 and 6 (xr.asm\'s scratch, the stack, its '
+                         'copy) and $0361-$0362, its two counts (a walk of the banks puts every byte back)')
     ap.add_argument('--pbstuck', metavar='BIT:LEVEL', action='append', default=[],
                     help="a port B bit as the MMU sees it (a select line stuck: the bank decoder's, and the OS's, bit 0, BASIC's, 1, "
                          "the game's, 6, the self-test's, 7; a read of port B still gives the latch)")
@@ -2965,7 +2970,7 @@ def _main():
     to_line = lambda t: int(float(t) * 1000 * LINES_PER_MS)
     keys = [(to_line(t), to_line(t) + to_line(0.25)) for t in a.key.split(',') if t]
     snaps = sorted(to_line(t) for t in a.snap.split(',') if t)
-    snapram = [[to_line(t), k] for t, k in zip(a.snapram.split(':'), (None, 0))] if a.snapram else []
+    snapram = [int(x, 16 if i else 10) for i, x in enumerate(a.snapram.split(':'))] + [None] if a.snapram else None     # (bank, LO, HI, the first)
     hw = (PicoAtari if a.pico else Atari)(a.ram, stuck, a.mirror, a.xl or a.xe or a.xegs, a.pal, keys,
                                           a.xe, xstuck)
     if a.ramlog:
@@ -3545,16 +3550,18 @@ def _main():
             if limit is None:
                 t_done = 0
             break
-        if snapram and hw.line >= snapram[0][0]:
-            now = (bytes(hw.ram[0x4000:0x8000]), bytes(hw.ext))
-            if snapram[0][1] is None:
-                snapram[1][1] = now
+        if snapram and mpu.pc == snapram[1 if snapram[3] is None else 2] and hw.caron and hw.carbank == snapram[0]:
+            now = (bytes(hw.ram), bytes(hw.ext), hw.bankw)
+            if snapram[3] is None:
+                snapram[3] = now
             else:
-                d = [f"{'main' if k == 0 else 'bank ' + str(i >> 14)} ${0x4000 + (i & 0x3FFF):04X}"
-                     for k in (0, 1) for i, (x, y) in enumerate(zip(snapram[0][1][k], now[k])) if x != y]
+                skip = lambda k, i: k == 0 and (i >> 8 in (0, 1, 6) or i in (0x361, 0x362))
+                d = [f"main ${i:04X}" if k == 0 else f'bank {i >> 14} ${0x4000 + (i & 0x3FFF):04X}'
+                     for k in (0, 1) for i, (x, y) in enumerate(zip(snapram[3][k], now[k])) if x != y and not skip(k, i)]
                 print(f"snapram: {'DIFFER: ' + str(len(d)) + ' bytes, ' + ', '.join(d[:4]) if d else 'the same'} "
-                      f"({len(hw.ext) >> 14} extra banks)")
-            del snapram[0]
+                      f"({len(hw.ext) >> 14} extra banks, {now[2] - snapram[3][2]} writes to the bank register, "
+                      f"{snapram[3] and hw.line / LINES_PER_MS / 1000:.3f} s)")
+                snapram = None
         if snaps and hw.line >= snaps[0]:
             print(f'--- screen at {snaps.pop(0) / LINES_PER_MS / 1000:.1f} s'
                   f'  COLBK ${hw.regs.get(0xD01A, 0):02X}')

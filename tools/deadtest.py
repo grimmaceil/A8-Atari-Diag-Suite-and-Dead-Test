@@ -2763,13 +2763,24 @@ CHECKS.update({f'op-name-{x}': ('diag-cart-8mbit.car', OPM[k][1] + ['--incog', v
     for x, k, v in (('incog-800', '800', 'colleen'), ('incog-axlon', '800', 'colleen-axlon'), ('incog-xl', 'xl', 'xl1088'))})
 
 
-def xr_count(x4, nxb, screens, events, out):
-    """xr.asm's walk at the suite's start: X4 and NXB ($0361, $0362: --bss 0x340 --peek 0-2F), every byte of $4000-$7FFF in
-    main RAM and in every extra bank as it was before (sim.py's --snapram), no write to an Incognito's registers."""
+def xr_count(x4, nxb, walk, screens, events, out):
+    """xr.asm's walk at the suite's start: X4 and NXB ($0361, $0362: --bss 0x340 --peek 0-2F); every byte of main RAM, all 64K
+    of it, and of every extra bank as it was when xcount was entered, at its end (sim.py's --snapram, between its two
+    labels in the extra banks' bank; not its own scratch, stack and copy), with the bank register written in between where
+    there is a walk and not at all where there is none; no write to an Incognito's registers."""
     m = re.search(r'(?m)^BSS \$0340 \+00:((?: \w\w)+)', out)
     got = list(bytes.fromhex(m[1]))[0x21:0x23] if m else None
+    s = re.search(r'(?m)^snapram: the same \(\d+ extra banks, (\d+) writes', out)
     return ([f'X4, NXB {got}, not {[x4, nxb]}'] * (got != [x4, nxb]) + [f"{re.findall(r'^snapram.*', out, re.M) or 'no snapram line'}"] * (
-        'snapram: the same' not in out) + re.findall(r'^incog: .*', out, re.M)[:2])
+        not s or bool(int(s[1])) != walk) + re.findall(r'^incog: .*', out, re.M)[:2])
+
+
+def xr_span():
+    """--snapram's argument: xcount's entry and its end in the cartridge's extra banks' bank (build/cart8m-xr.lab)."""
+    text = (BUILD / 'cart8m-xr.lab').read_text(encoding='latin-1') if (BUILD / 'cart8m-xr.lab').exists() else ''
+    lab = {m[2]: m[1] for m in re.finditer(r'(?m)^00\t(\w{4})\t(XCOUNT|XC_X)$', text)}
+    bank = re.search(r'-d:XRBK=(\d+)', text)
+    return f"{bank[1] if bank else 0}:{lab.get('XCOUNT', '0')}:{lab.get('XC_X', '0')}"
 
 
 # Each machine's real banks (design-every-bank.md 4.2's table): Atari's four, and the expansion's, 16K each. A select bit stuck
@@ -2784,8 +2795,8 @@ XRCOUNT = {'800': ('800', [], 0, 0), '800-52k': ('800', ['--ramc000'], 0, 0), 'a
            'compy576': ('xl', ['--xram', 'compy576'], 4, 28), 'meg1088': ('xl', ['--xram', 'meg1088'], 4, 60),
            'incog-xl': ('xl', ['--incog', 'xl1088'], 4, 60)}
 CHECKS.update({f'xr-count-{x}': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in NOPICK] + opt + [
-    '--pick', 'START:7', '--kb', '21:7:0.1', '--bss', '0x340', '--peek', '0-2F', '--snapram', '7:9.5'],
-    [('fn', 10, functools.partial(xr_count, x4, nxb))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
+    '--pick', 'START:7', '--kb', '21:7:0.1', '--bss', '0x340', '--peek', '0-2F', '--snapram', xr_span()],
+    [('fn', 10, functools.partial(xr_count, x4, nxb, x not in ('xl16k', 'xl-nopia')))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
                for c in re.findall(r'^([0-9A-F]{8}) \w+ +(?:800|xl) ', '\n'.join(
