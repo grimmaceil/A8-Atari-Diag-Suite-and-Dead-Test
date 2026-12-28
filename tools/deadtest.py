@@ -3305,11 +3305,12 @@ def board_still(seen, done, late=()):
     page's keys, 23, too: blank till first seen); from the verdict on every look is done, the finished page."""
     miss, up, blank, over = [], set(range(23)) - {*late}, [], False
     for i, (t, p) in enumerate(seen):
-        over |= p[0] == done[0]
+        first, over = not over, over or p[0] == done[0]
         if p[0] not in ('TESTING', done[0]):
             miss.append(f'{t} s, no page: {p[0]!r}')
-        elif over:
-            miss += [f'{t} s, finished, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, done)) if g != w]
+        elif over:      # (the keys follow the verdict in the same millisecond: the look that has the verdict first may be before them)
+            miss += [f'{t} s, finished, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, done))
+                     if g != w and not (first and n >= 22 and (not g or not g[:19].strip()))]
         else:
             blank += [f'{t} s, line {n} blank' for n in sorted(up) if i and done[n] and not p[n]]
         up |= {n for n in range(24) if p[n]}
@@ -3327,7 +3328,7 @@ def op_suite_ram(machine, res, own, screens, events, out):
     (res: {row: result}, all of them at the end), a row done staying done, letter for letter, but for its own drawing: own['HELD'] on row 21 at work and
     own, {line: text}, at the end. It was seen at work before BANK 1 was done, half way, and finished. The border is $84 while
     it works, then the verdict's: green, red or yellow; ROWCOL at the end has each row's colour (--peek 0-18 of it)."""
-    phases, work, end, had = set(), [], None, set()
+    phases, work, end, had, part = set(), [], None, set(), []
     full = mkrows.page(machine, res, 'RAM')
     seen = board_looks('RAM TEST', screens)
     miss = board_still(seen, [own.get(n, w.rstrip()) for n, w in enumerate(full)], [n for n in own if n != 'HELD'])
@@ -3335,15 +3336,19 @@ def op_suite_ram(machine, res, own, screens, events, out):
         if rows[0] != 'TESTING':
             end = end or (t, rows[0])
             continue
+        prog = re.fullmatch(r'(EXP\. RAM)   (?:WRITE|READ ) \d+ OF \d+', rows[13])      # (line 13 at work in an expansion: its name alone)
+        rows = rows[:13] + [prog[1]] + rows[14:] if prog else rows
         done = {r['sym']: res[r['sym']] for r in mkrows.shown(machine, 'RAM') if row_done(r, rows[r['line']])}
-        want = [w.rstrip() for w in mkrows.page(machine, done, 'RAM')]
+        want = [w.rstrip() for w in mkrows.page(machine, done | {k: res[k] for k in ('XK', 'BOARD') if k in res}, 'RAM')]
         work.append(t)
         phases.add('start' if 'B1' not in done else 'half way')
         if 'half way' in phases or rows[21]:                # (drawn right after the page)
             want[21] = own.get('HELD', '')
-        miss += [f'{t} s, row {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(rows, want)) if g != w]
+        miss += [f'{t} s, row {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(rows, want)) if not w.startswith(g)]
+        part += [f'{t} s, row {i} half written: {g!r}' for i, (g, w) in enumerate(zip(rows, want)) if g != w and w.startswith(g)]
         miss += [f'{t} s: gone again: {k}' for k in sorted(had - done.keys())]
         had |= done.keys()
+    miss += part * (len(part) > 1)       # (a line caught as it is written, blank or to a column: one look of one line in a run, as board_still's)
     miss += [f'never seen: {k}' for k in ('start', 'half way') if k not in phases] + ['never finished'] * (not end)
     if not work or not end:
         return miss[:12]
@@ -3378,26 +3383,77 @@ def op_suite_ramkept(given, want, screens, events, out):
 
 
 RAMOK = dict.fromkeys(('ZP', 'STACK', 'B1', 'B2', 'B3'), 'OK')
+
+
+def ramx(xl, res):
+    """The RAM test's lines 7, 12 and 13 where a check names none: an XL/XE's MMU good, no extra bank; with BANK 4 CAN'T TEST for
+    the PIA (CANT), all three the same."""
+    k = 'CANT' if res.get('B4') == 'CANT' else None
+    return ({'MMU': k or 'OK'} if xl else {}) | {'B58': k or 'NONE', 'XRAM': k or 'NONE'}
+
+
+# The extra banks' value for the simulator's bank n of an expansion (xr.asm: the highest of a bank's values): an Incognito's
+# or an Axlon-type card's the register's byte, a port B board's its bank bits with every other bit high but 4
+XV = lambda bits, n: f'{0xEF & ~sum(1 << b for b in bits) | sum((n >> i & 1) << b for i, b in enumerate(reversed(bits))):02X}'
+XMEG = (7, 6, 5, 3, 2, 1)       # (sim.py's XRAM: the 1088K's bank bits, high to low)
+XEGS3 = ['--xl', '--xegs', '--osrom', '@D50260D1']      # (an XE Game System: its 32K chip)
 RAMNEW = '000000' + 'FF' * 8 + '000000FFFF'       # (DTRES: ZERO PAGE, STACK and the chips good, no other row run)
 RAMPEEK = ['--bss', '0x0384', '--peek', '0-18']
 CHECKS.update({
     **{f'op-suite-ram-{k}': ('diag-cart-8mbit.car', m + SUITE + RAMPEEK + opt,
-                             [('fn', t, functools.partial(op_suite_ram, 'XL/XE' if m else '400/800', {**RAMOK, **res}, own))])
+                             [('fn', t, functools.partial(op_suite_ram, 'XL/XE' if m else '400/800', {**RAMOK, **ramx(m, res), **res}, own))])
        for k, m, opt, t, res, own in (
            ('good-xl', XL3, [], 40, {'B4': 'OK'}, {}),
            ('good-800', [], [], 30, {'B4': 'NONE'}, {}),
-           ('axlon', [], ['--axlon', 'core'], 30, {'B4': 'NONE'}, {}),      # (an Axlon-type card: BANK 2 as any other)
-           ('130xe', ['--xe', *XL3[1:]], [], 60, {'B4': '128K'}, {}),
+           ('130xe', ['--xe', *XL3[1:]], [], 32, {'B4': 'OK', 'B58': 'OK'}, {}),
+           # every extra bank (Mike, 2026-12-28: three lines). An 800's RAM at $C000 is its BANK 4; an Incognito's 1 MB and an
+           # Axlon-type card's banks the expansion's, 16K each; off in the Incognito's set-up: said so, grey
+           ('x-52k', [], ['--ramc000'], 30, {'B4': '52K'}, {}),
+           ('x-incog-on', [], ['--incog', 'colleen-axlon'], 44, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '1024'}, {}),
+           ('x-incog-off', [], ['--incog', 'colleen'], 30, {'B4': 'NONE', 'XRAM': 'NONE', 'BOARD': 'INCOG'}, {}),
+           ('x-axlon8', [], ['--axlon', 'cfff', '--axbanks', '8'], 30, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '112'}, {}),
+           # a bit of one bank: the bank's value and the bit; of two banks: the first found, the highest, and a +
+           ('x-incog-bit', [], ['--incog', 'colleen-axlon', '--stuck', 'x37:5:1'], 42, {'B4': 'NONE', 'XRAM': 'BAD:10:E5', 'XK': '1024'},
+            {16: 'FIRST $4000  WROTE $A5  READ $B5', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('x-axlon-two', [], ['--axlon', 'cfff', '--axbanks', '8', '--stuck', 'x3:1:0', '--stuck', 'x3:7:0', '--stuck', 'x5:2:1'], 30,
+            {'B4': 'NONE', 'XRAM': 'MORE:02:FD', 'XK': '112'}, {16: 'FIRST $4000  WROTE $BD  READ $BF', 17: 'ERRORS 20480', 18: 'ONE BIT: ONE RAM CHIP'}),
+           # port B's bigger sizes: Atari's four stay BANKS 5-8, the rest is the expansion's
+           ('x-rambo256', XL3, ['--xram', 'rambo256'], 32, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '128'}, {}),
+           ('x-compy576', XL3, ['--xram', 'compy576'], 40, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '448'}, {}),
+           ('x-meg1088', XL3, ['--xram', 'meg1088'], 48, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '960'}, {}),
+           ('x-incog-xl', XL3, ['--incog', 'xl1088'], 48, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '960'}, {}),
+           ('x-meg-bit', XL3, ['--xram', 'meg1088', '--stuck', 'x37:7:0'], 46, {'B4': 'OK', 'B58': 'OK', 'XRAM': f'BAD:40:{XV(XMEG, 37)}', 'XK': '960'},
+            {16: 'FIRST $4000  WROTE $CB  READ $8B', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
+           # one of Atari's four on such a board is line 12's, by its number
+           ('x-meg-b7', XL3, ['--xram', 'meg1088', '--stuck', 'x61:3:1'], 70, {'B4': 'OK', 'B58': 'BANK7:04', 'XRAM': 'OK', 'XK': '960'},
+            {16: 'BANK 7  FIRST $4000  WROTE $AB  READ $AF', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
+           # an XL/XE's MMU, line 7 (sim.py's --pbstuck: a port B bit as the MMU sees it; --mmufight: a ROM that answers with the
+           # RAM beneath): the OS's faults keep BANK 4 from being tested, the self-test's and the banks' the extra banks
+           # (a fault's page goes on by itself after its code's three rounds, the doom alone here: looked at to 30 s)
+           ('mmu-os-in', XL3, ['--pbstuck', '0:1'], 30, {'MMU': 'OSIN', 'B4': 'CANT2'}, {}),
+           ('mmu-os-ram', XL3, ['--mmufight', 'os'], 30, {'MMU': 'OSRAM', 'B4': 'CANT2'}, {}),
+           # (the self-test in the window is BANK 2's every bit wrong somewhere: its line red too, as on the dead test)
+           ('mmu-self-in', XL3, ['--pbstuck', '7:0'], 50, {'B2': 'NORAM', 'MMU': 'SELFIN', 'B4': 'OK', 'B58': 'CANT2', 'XRAM': 'CANT2'}, {}),
+           ('mmu-self-ram', XL3, ['--mmufight', 'self'], 50, {'B2': 'NORAM', 'MMU': 'SELFRAM', 'B4': 'OK', 'B58': 'CANT2', 'XRAM': 'CANT2'}, {}),
+           ('mmu-basic-ok', XL3, ['--basic', '@BASIC'], 30, {'B4': 'OK'}, {}),
+           ('mmu-basic-in', XL3, ['--basic', '@BASIC', '--pbstuck', '1:0'], 30, {'MMU': 'BASIN', 'B4': 'OK'}, {}),
+           ('mmu-basic-ram', XL3, ['--basic', '@BASIC', '--mmufight', 'basic'], 30, {'MMU': 'BASRAM', 'B4': 'OK'}, {}),
+           ('mmu-xegs', XEGS3, [], 30, {'B4': 'OK'}, {}),
+           ('mmu-game-in', XEGS3, ['--pbstuck', '6:0'], 30, {'MMU': 'BASIN', 'B4': 'OK'}, {}),
+           # a 130XE's bank select stuck: banks 7 and 8 are one, three of the four: the MMU's fault, no bank tested
+           ('mmu-switch', ['--xe', *XL3[1:]], ['--xealias'], 30, {'MMU': 'SWITCH', 'B4': 'OK', 'B58': 'CANT2', 'XRAM': 'CANT2'}, {}),
+           ('mmu-pb2', ['--xe', *XL3[1:]], ['--pbstuck', '2:1'], 30, {'MMU': 'SWITCH', 'B4': 'OK', 'B58': 'CANT2', 'XRAM': 'CANT2'}, {}),
+           ('axlon', [], ['--axlon', 'core'], 110, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '4080'}, {}),      # (the MiSTer's 4MB (Axlon): 255 banks)
            ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {'HELD': 'HELD: START'}),
            ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
             {16: 'FIRST $4000  WROTE $00  READ $10', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('b2-800', [], ['--stuck', '2:5:1', '--stuck', '2:7:1'], 50, {'B2': 80, 'B4': 'NONE'},
             {16: 'FIRST $4000  WROTE $00  READ $50', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
-           ('xe7', ['--xe', *XL3[1:]], ['--stuck', 'x2:3:1'], 60, {'B4': 4},
-            {16: 'BANK 7  FIRST $4000  WROTE $00  READ $04', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('xe7', ['--xe', *XL3[1:]], ['--stuck', 'x2:3:1'], 60, {'B4': 'OK', 'B58': 'BANK7:04'},
+            {16: 'BANK 7  FIRST $4000  WROTE $AB  READ $AF', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
            # two extra banks, one bit each, the same: no one chip
-           ('xe57', ['--xe', *XL3[1:]], ['--stuck', 'x0:3:1', '--stuck', 'x2:3:1'], 60, {'B4': 4},
-            {16: 'BANK 5  FIRST $4000  WROTE $00  READ $04', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
+           ('xe57', ['--xe', *XL3[1:]], ['--stuck', 'x0:3:1', '--stuck', 'x2:3:1'], 60, {'B4': 'OK', 'B58': 'BANK5:04'},
+            {16: 'BANK 5  FIRST $4000  WROTE $A3  READ $A7', 17: 'ERRORS 8192', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
            # address line A8 out in part of BANK 1: every bit wrong in the march, the line's own in the address test
            ('b1-800', [], ['--ramalias', '1000-2000:8'], 40, {'B1': 'NORAM', 'B4': 'NONE'},
             {16: 'FIRST $1100  WROTE $00  READ $FF', 17: 'ERRORS 18432', 18: 'ADDRESS TEST: ADDRESS LINE OR MIRROR'}),
@@ -3427,10 +3483,10 @@ CHECKS.update({
            # a 16K 600XL on that noise, seed 11's $5A where xebanks looks for a 130XE's banks (the 50th read): it has none
            ('600xl-noise', XL3, ['--floatnoise', '--seed', '11', '--ram', '0x4000', '--dtres', '00000000' + '1B1B' + '00' * 8 + 'FFFF'], 20,
             {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}),
-           # a 130XE's main BANK 2 gone, or its first bit stuck: the extra banks are found all the same, 128K. And no banks on
-           # a 64K XL whose BANK 2 has one good bit left (D0): it says the RAM changed
-           ('130xe-b2-gone', ['--xe', *XL3[1:]], ['--hole', '4000-8000'], 60, {'B2': 'NORAM', 'B4': '128K'}, {}),
-           ('130xe-b2-bit', ['--xe', *XL3[1:]], ['--stuck', '2:1:1'], 70, {'B2': 1, 'B4': '128K'},
+           # a 130XE's main BANK 2 with its first bit stuck: the extra banks are found all the same (gone: no walk, the count's
+           # cell is in it: BANK 2's fault first). And no banks on a 64K XL whose BANK 2 has one good bit left (D0): it says the RAM changed
+           ('130xe-b2-gone', ['--xe', *XL3[1:]], ['--hole', '4000-8000'], 60, {'B2': 'NORAM', 'B4': 'OK'}, {}),
+           ('130xe-b2-bit', ['--xe', *XL3[1:]], ['--stuck', '2:1:1'], 50, {'B2': 1, 'B4': 'OK', 'B58': 'OK'},
             {16: 'FIRST $4000  WROTE $00  READ $01', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('b2-7bits-xl', XL3, [x for b in range(2, 9) for x in ('--stuck', f'2:{b}:{b % 2}')], 60, {'B2': 254, 'B4': 'OK'},
             {16: 'FIRST $4000  WROTE $00  READ $54', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),

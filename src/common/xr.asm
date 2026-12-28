@@ -183,7 +183,7 @@ xr_len	= *-xr_src
 ; xcount: the walk: X4, how many of Atari's four are real banks, and NXB, the expansion's. At every start
 ; (tape1/main.asm: the menu's total needs them when the RAM test is skipped) and before the test (xrun0). XRV 0
 ; after it. A 400/800's byte at $CFFF is kept: it is the register's, 0 after the walk, or with no card a 52K
-; board's RAM, which gets its byte back.
+; board's RAM, which gets its byte back. C set: no walk (xrset's).
 xcount	lda #0
 	sta X4
 	sta NXB
@@ -202,10 +202,11 @@ xc_n	jsr XR_NEXT
 	bne xc_n		; (255 at most)
 xc_e	pla
 	ldx MACHINE
-	bne xc_x
+	bne xc_k
 	ldx NXB
-	bne xc_x
+	bne xc_k
 	sta $CFFF
+xc_k	clc
 xc_x	rts
 ; xfour: is XRV one of Atari's four, $E3 $E7 $EB $EF on an XL/XE? Z: yes.
 xfour	lda MACHINE
@@ -227,8 +228,10 @@ xo_x	rts
 ; and that another was bad too (XMORE). ramrow.asm's xrow makes the two lines from that. With an expansion,
 ; line 13 says where a pass is: WRITE n OF N, then READ n OF N (255 banks take 80 s each way).
 xrun0	jsr xcount
+	lda #0			; (no walk: XPH $80, and xstep is done at once: XR_NEXT is not there)
+	ror
+	sta XPH
 	ldx #0
-	stx XPH
 	stx XNO
 	stx XBV			; (no bad bank of the expansion yet: a test again starts new)
 	stx XMORE
@@ -240,7 +243,9 @@ xrun0	jsr xcount
 	inx
 xu_f	stx XNOFF
 	rts
-xstep	jsr XR_NEXT
+xstep	bit XPH
+	bmi xu_z
+	jsr XR_NEXT
 	bne xu_b
 	lda XPH			; a pass's end: the reads, or done (Z)
 	bne xu_z
@@ -272,6 +277,7 @@ xu_b	inc XNO
 	adc NXB
 	jsr xu_d
 	lda #0
+	jsr putc
 	jsr putc
 xu_g	lda XPH
 	bne xu_r
@@ -337,15 +343,15 @@ xu_d	sta DVAL
 	sta DVAL+1
 	jmp putdec
 s_xwr	dta d'WRITE ',$FF
-s_xrd	dta d'READ ',$FF
+s_xrd	dta d'READ  ',$FF	; (as long as WRITE: over it; two blanks after the numbers for a pass's first, shorter by two)
 s_xof	dta d' OF ',$FF
 
 ; mmu: an XL/XE's MMU (line 7, DT_MMU: rows.txt's results), after the start's walk. Port B's bits must really
 ; switch each ROM out and in with RAM beneath, no two at once: the OS (bit 0; a byte of $C000-$C0FF and one of
 ; $E000-$E0FF, a 1200XL's two chips), the self-test (bit 7 low, $5000), BASIC (bit 1 low, $A000) and an XEGS's
 ; game (bit 6 low, $A000), by a copy in low RAM (mm_src; the diag cartridge off for the last two, as undercart;
-; with another cartridge over them, CARTIN, they are not looked at): with the ROM in, a byte r of the page that
-; is no $00 or $FF; with it out, $00 written and read, $FF written and read, the byte put back:
+; with another cartridge over them, CARTIN, they are not looked at): with the ROM in, a byte r of the page, or
+; of the fifteen after it, that is no $00 or $FF; with it out, $00 written and read, $FF written and read, the byte put back:
 ;   $00 and $FF            RAM beneath, and the ROM went: good (a page that is RAM both ways too: no such ROM)
 ;   r both times           the ROM did not go: STAYS IN
 ;   $00, then r            ROM and RAM answer at once, a low wins: AND RAM
@@ -353,11 +359,12 @@ s_xof	dta d' OF ',$FF
 ; A ROM that never comes in is its own line's to say. Then the banks, from the walk: Atari's four must be four
 ; or none (one to three: a select bit, PB2 or PB3, stuck, or the window open with bit 4 high): BANK SWITCH.
 ; The first fault found is the line's. CAN'T TEST with the PIA bad (no port B).
-MMP	= XRS			; the page looked at (2: its low byte 0)
+MMP	= XRS			; the page looked at (2, XRW with it: its low byte 0)
 MMI	= XRT			; port B with the ROM in, and
 MMO	= XRC			; out
 MMR	= XRE			; r
-MM0	= XRB			; what $00 read back
+MM0	= XRB			; what $00 read back, and
+MM1	= XRN			; what $FF did
 mmu	ldy #RS_CANT
 	lda PIABAD
 	bne mm_s
@@ -412,6 +419,10 @@ mm_f	lda (MMP),y		; r
 	bne mm_g
 mm_fn	iny
 	bne mm_f
+	inc MMP+1		; the next page, of sixteen (an XEGS's game starts with 2K of zeros)
+	lda MMP+1
+	and #$0F
+	bne mm_f
 	beq mm_k		; (always: nothing to tell a ROM by)
 mm_g	sta MMR
 	lda MMO
@@ -425,10 +436,10 @@ mm_g	sta MMR
 	lda #$FF
 	sta (MMP),y
 	lda (MMP),y
-	sta XRW
+	sta MM1
 	pla
 	sta (MMP),y
-	lda XRW
+	lda MM1
 	cmp MMR
 	bne mm_k
 	lda MM0
