@@ -156,7 +156,7 @@ bl_k	jsr putc
 	jsr bname
 	lda #0
 	jsr putc
-	beq bl_a		; (always: INV is 0 on the board)
+	bne bl_a		; (always: putc ends on its INC of CUR, never 0 in a screen)
 bl_w	lda RROW
 	jsr brow
 	ldx DVAL+1
@@ -253,6 +253,7 @@ bl_h	inx
 	beq bl_c		; (always)
 bl_d
 	.ifdef IN_MENU		; $FD: the bad part's name, the menu's alone
+	cmp #$FD
 	bne bl_m
 	lda BSCR
 	cmp #BS_MENU

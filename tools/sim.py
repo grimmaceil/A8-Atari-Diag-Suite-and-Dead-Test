@@ -733,6 +733,11 @@ from py65.devices.mpu6502 import MPU
 from share import SHARE
 
 LINES_PER_MS = 15.7
+# --xram: (port B's bank bits, high to low; ANTIC by its own bit 5, or with the CPU's bit 4; the lowest four values are main
+# RAM's own blocks): address_decoder.vhdl's sizes of the MiSTer core, and the 256K Rambo (ICD's manual: its $8x group)
+XRAM = {'rambo256': ((6, 5, 3, 2), False, True), 'rambo320': ((6, 5, 3, 2), False, False), 'compy320': ((7, 6, 3, 2), True, False),
+        'rambo576': ((6, 5, 3, 2, 1), False, False), 'compy576': ((7, 6, 3, 2, 1), True, False),
+        'meg1088': ((7, 6, 5, 3, 2, 1), False, False)}
 SER_BYTE = 1860                 # a byte at 9600 baud, POKEY cycles: 10 bits of 186
 SER_BAUD = 9600                 # the console's rate (BADCLOCK: 2% off it)
 
@@ -766,8 +771,13 @@ class Atari:
         self.ext = bytearray(0x10000)
         self.xstuck = [] if xstuck is None else [xstuck] if isinstance(xstuck, tuple)             else list(xstuck)    # [(bank, andmask, ormask)] in extended RAM
         self.xealias = False
+        self.pband, self.pbor = 0xFF, 0      # --pbstuck: port B's bits as the bank decoder sees them
+        self.incogw = False
         self.axlon = None        # --axlon: core or cfff; the bank in; the writes to its register
         self.axbank = self.axn = 0
+        self.axsel = self.axmask = 0xFF     # the register's bits that open the window (0 in all: main RAM), and that pick the bank
+        self.xram = None         # --xram: a port B expansion (XRAM's row)
+        self.incog = None        # --incog: an Incognito board: its two bytes at $D383 and $D384
         self.flaky = None        # (lo, hi, mask, probability, from line): --flaky
         self.leak = None         # (lo, hi, lines): --leak, a refresh fault
         self.ltouch = {}         # --leak: page -> the line of its last access
@@ -1160,8 +1170,8 @@ class Atari:
         a &= 0xFFFF
         if self.caron and 0xA000 <= a < 0xC000:
             return self.car[self.carbank * 0x2000 + a - 0xA000]
-        x = self._ext(a) if self.axlon else None      # (an Axlon-type card decodes the bus, whoever drives it)
-        return self.ram[a] if x is None else self.ext[x]
+        x = self._ext(a, True)       # (an Axlon-type card decodes the bus, whoever drives it; port B's by its kind)
+        return self.ram[a] if x is None else self.ram[~x] if x < 0 else self.ext[x]
 
     def _glitch_ldx(self):
         """--piaglitch SECS:store or SECS:ctl: its misread is due (SECS
@@ -1385,6 +1395,10 @@ class Atari:
                 and self.line >= self.nopokeyline or self.nogtia and 0xD000 <= a < 0xD100
                 and self.line >= self.nogtialine or self.noantic and 0xD400 <= a < 0xD500):
             return self.iobus(a)     # the chip not there: the machine's empty bus
+        if 0xD380 <= a < 0xD400 and self.incog:      # the board's half page: its own two bytes (incognito.vhd's q), else
+            return {0xD383: 0xA1, 0xD384: self.incog}.get(a) or self.iobus(a)       # nothing of the motherboard answers
+        if 0xD304 <= a < 0xD400:
+            a = 0xD300 | a & 3           # the PIA again, every four (its two register selects alone are decoded)
         if 0xD000 <= a < 0xD800:
             if self.amask and 0xD300 <= a < 0xD304 and (not self.aline
                                                       or self.line >= self.aline):
@@ -1541,6 +1555,7 @@ class Atari:
             return self.empty(a)   # 400/800: socket D selected, no chip answering
         if (self.xl and self.osrom is not None and len(self.osrom) == 0x4000
                 and 0x5000 <= a < 0x5800 and self.pins() & 0x81 == 0x01
+                and not (self.xram and 7 in self.xram[0] and self._ext(a) is not None)     # (bit 7 a bank's: no self-test in the window)
                 and (0xD000, 0xD800) not in self.nochip):
             return self.chip_byte(a + 0x8000)   # the self-test ROM (PORTB bit 7 = 0)
         if 0xA000 <= a < 0xC000:
@@ -1565,6 +1580,8 @@ class Atari:
                         | a >> 8 & ~self.floatnoise)
             return a >> 8        # floating bus
         x = self._ext(a)
+        if x is not None and x < 0:
+            return self.ram[~x]          # (a 256K Rambo's main RAM through the window)
         if x is not None:
             v = self.ext[x]
             for bank, am, om in self.xstuck:      # (none: no loop)
@@ -1585,6 +1602,12 @@ class Atari:
         return v
 
     def __setitem__(self, a, v):
+        if 0xD380 <= a < 0xD400 and self.incog:      # its set-up registers: nothing of ours may ever write there
+            print(f'incog: WRITE ${v:02X} to ${a:04X} at {self.line / LINES_PER_MS / 1000:.3f} s (pc ${self.mpu.pc:04X})')
+            self.incogw = True
+            return
+        if 0xD304 <= a < 0xD400:
+            a = 0xD300 | a & 3           # (the PIA's mirrors)
         if self.axlon and (a == 0xCFFF or self.axlon == 'core' and a & 0x3FC0 == 0x0FC0 and a >> 14 in (0, 3)):
             self.axbank = v      # (and on: the RAM at that address gets the byte too)
             self.axn += 1
@@ -1754,7 +1777,7 @@ class Atari:
             return
         x = self._ext(a)
         if x is not None:
-            self.ext[x] = v
+            (self.ram if x < 0 else self.ext)[~x if x < 0 else x] = v
             return
         if self.leak:
             self._leak(self._map(a))
@@ -1772,18 +1795,26 @@ class Atari:
                 self.ram[p << 8:(p + 1) << 8] = bytes(256)
             self.ltouch[p] = ln
 
-    def _ext(self, a):
-        """A 130XE's extended RAM offset for a, or None: port B's pins (bit 4
-        = 0: the CPU's $4000-$7FFF in bank bits 2-3). An Axlon's (--axlon)."""
-        if self.axlon and 0x4000 <= a < 0x8000 and (self.axbank or self.axlon == 'core'):
-            return self.axbank * 0x4000 + a - 0x4000
-        if self.xe and 0x4000 <= a < 0x8000:
-            pb = self.pins()
-            if not pb & 0x10:
-                bank = (pb >> 2) & 3
-                if self.xealias and bank == 3:
-                    bank = 2     # a stuck bank-select line
-                return bank * 0x4000 + a - 0x4000
+    def _ext(self, a, antic=False):
+        """The extended RAM offset for a, or None: a 130XE's by port B's pins (bit 4
+        = 0: the CPU's $4000-$7FFF in bank bits 2-3; ANTIC's by bit 5), a port B expansion's
+        (--xram: XRAM's bits; ~ the main RAM address, below 0, for a 256K Rambo's main group),
+        an Axlon's (--axlon: the register's axsel bits all 0 is main RAM, but the core's)."""
+        if not 0x4000 <= a < 0x8000:
+            return None
+        if self.axlon:
+            return (self.axbank & self.axmask) * 0x4000 + a - 0x4000 if self.axbank & self.axsel or self.axlon == 'core' else None
+        if self.xe or self.xram:
+            pb = self.pins() & self.pband | self.pbor
+            bits, apart, main = self.xram or ((3, 2), True, False)
+            if pb & (0x20 if antic and apart else 0x10):
+                return None
+            bank = sum((pb >> b & 1) << n for n, b in enumerate(reversed(bits)))
+            if self.xealias and bank & 3 == 3:
+                bank -= 1        # a stuck bank-select line
+            if main and bank < 4:
+                return ~(bank * 0x4000 + a - 0x4000)
+            return bank * 0x4000 + a - 0x4000
         return None
 
     def os_out(self):
@@ -2540,6 +2571,17 @@ def _main():
                     help='BANK:BIT:LEVEL, LO-HI:BIT:LEVEL, xN:BIT:LEVEL or ax:BIT:LEVEL (repeatable)')
     ap.add_argument('--axlon', choices=('core', 'cfff'),
                     help="a 400/800's Axlon-type RAM card: the MiSTer core's, or the Incognito's")
+    ap.add_argument('--axbanks', type=int, choices=(8, 16, 32, 64, 128, 256),
+                    help='--axlon cfff: a card of so many banks; the register\'s bits above them are not decoded, and bank 0 is main RAM')
+    ap.add_argument('--xram', choices=sorted(XRAM),
+                    help='an XL/XE with a port B RAM expansion (the MiSTer core\'s decode, address_decoder.vhdl): the bank bits, ANTIC with the '
+                         'CPU or by bit 5, a 256K Rambo\'s $8x group main RAM; --stuck xN:BIT:LEVEL a bit of its bank N (from 0)')
+    ap.add_argument('--incog', choices=('colleen', 'colleen-axlon', 'xl1088'),
+                    help='an Incognito board (incognito.vhd): $D383 and $D384 read its bytes, and a write to $D380-$D3FF fails the run '
+                         '(incog: WRITE). colleen: an 800\'s map, its extra RAM off (48K, as the core starts); colleen-axlon: its 1 MB on, '
+                         '64 banks by $CFFF, 0 main RAM; xl1088: its XL/XE map, 1088K')
+    ap.add_argument('--pbstuck', metavar='BIT:LEVEL', action='append', default=[],
+                    help='a port B bit as the bank decoder sees it (a select line stuck)')
     ap.add_argument('--stuckat', metavar='SECS[:UNTIL]',
                     help="--stuck's bit (main RAM) sticks only from SECS seconds on (to UNTIL)")
     ap.add_argument('--mirror', action='store_true')
@@ -3115,10 +3157,26 @@ def _main():
     hw.xealias = a.xealias
     if a.xejunk:
         hw.ext[:] = random.Random(7).randbytes(0x10000)
+    if a.incog:
+        if hw.xl != (a.incog == 'xl1088') or a.axlon or a.xram:
+            ap.error('--incog: colleen and colleen-axlon a 400/800, xl1088 with --xl; no --axlon or --xram with it')
+        hw.incog = 0x80 if hw.xl else 0x90       # ($D384: 1, m36, 0, Colleen, 0000)
+        a.axlon, a.xram = 'cfff' * (a.incog == 'colleen-axlon'), 'meg1088' * hw.xl
+    if a.xram:
+        if not hw.xl or a.xe:
+            ap.error('--xram: with --xl')
+        hw.xram = XRAM[a.xram]
+        hw.ext = bytearray(random.Random(7).randbytes(0x4000 << len(hw.xram[0])))
+    for b, lv in (x.split(':') for x in a.pbstuck):
+        hw.pband, hw.pbor = hw.pband & ~(1 << int(b)), hw.pbor | int(lv) << int(b)
     if a.axlon:
         if hw.xl:
             ap.error('--axlon: a 400/800 only (no --xl or --xe)')
         hw.axlon, hw.axbank = a.axlon, 0 if a.axlon == 'core' else 0xFF
+        if a.incog:
+            hw.axmask = 0x3F                     # (all eight bits open the window, six pick the bank: $40, $80, $C0 are bank 0)
+        elif a.axbanks:
+            hw.axsel = hw.axmask = a.axbanks - 1
         hw.ext = bytearray(random.Random(7).randbytes(256 * 0x4000))      # (4 MB; at power-on: anything)
     if a.flaky:
         bank, bit, prob, *at = a.flaky.split(':')
@@ -3584,6 +3642,8 @@ def _main():
     elif lowblock:                         # an 8K tape in parts: their one BSS page
         bss = 0x1B00                       # (vars.asm's PBSSPG)
     bad = [hw.ram[bss + 0x40 + b] for b in range(10)]
+    if hw.incogw:
+        print('incog: FAIL, a write to $D380-$D3FF')
     if hw.axlon:
         print(f'axlon: {hw.axn} writes to its register, bank {hw.axbank} in at the end')
     print(f'first result at {t_done:.1f} s, {steps} steps, {hw.nmis} VBIs, '

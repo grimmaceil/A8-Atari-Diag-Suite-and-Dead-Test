@@ -15,7 +15,7 @@
 ramstart lda #BS_RAM
 	jsr bpage
 	.ifndef SKIPKEY		; (no skip here: the table's key for it off, the screen's name left)
-	PRINT 22, 0, s_rt22+16
+	PRINT 22, 0, s_rtbl
 	.endif
 	ldx #1
 	jsr ramrow
@@ -239,7 +239,8 @@ rd_f	inx			; (none: only an earlier test found it bad)
 	beq rd_f
 	icl '../common/detail.asm'
 	.ifndef SKIPKEY
-s_rt22	dta d'R/START/',ARB+3,d'=RETEST',d'               ',$FF	; (and 15 blanks alone, from +16: over SKIP)
+s_rt22	dta d'R/START/',ARB+3,d'=RETEST'
+s_rtbl	dta d'               ',$FF	; (15 blanks: over SKIP alone, the screen's name at the row's right stays)
 	.ifdef ONE16
 s_next	dta d'NEXT: DIAG-16K-02-SYSTEM',$FF
 	.else

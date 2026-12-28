@@ -18,6 +18,7 @@
 	icl '../../build/ridbanks.asm'
 	icl '../../build/signals.asm'	; (CD_*, CM_*: the codes)
 	icl 'probe.asm'
+	icl '../common/boardid.asm'
 	icl 'waits.asm'
 	icl 'console.asm'
 	icl 'store.asm'
@@ -391,7 +392,10 @@ pn_1	sta B,x			; (X 0)
 	jmp pn_y
 pn_x	COPY vd_gox,B+40*22,40
 	COPY nb_ox,B+40*LINE_OD8,120
-pn_y	lda #<[B+SB_DL]
+pn_y	BOARDID			; a board that the machine is: its name for the machine's, to the row's end
+	beq pn_s		; (with a store alone: the no-store page's lists are ROM, two machines')
+	COPY vd_bINCOG+VDB_COL,B+40*22+VDB_COL,40-VDB_COL
+pn_s	lda #<[B+SB_DL]
 	sta DLISTL
 	lda #>[B+SB_DL]
 	sta DLISTH

@@ -211,7 +211,7 @@ t1_beg	.byte 0, 3, 7
 t1_ofs	.byte 0, 4, 8, 0, 4, 8, 12
 t1_dt	.byte 6, 7, 8, 9, 10, 15, 15
 t1_bd	.byte BD_OD8, BD_OE0, BD_OF0, BD_XOS, BD_SELF, BD_BASIC, BD_BASIC
-t1_row	.byte 12, 13, 14, 12, 18, 19, 20
+t1_row	.byte 16, 17, 18, 16, 17, 18, 19	; (under BASIC's line, 14: the board's 15 to 20 are other tests', blank here)
 t1_it	.byte 4, 4, 4, 4, 4, 2, 2
 t1_pg	.byte $D8, $E0, $F0, $C0, $50, $A0, $A0
 t1_pn	.byte 8, 16, 16, 16, 8, 32, 32
@@ -429,12 +429,12 @@ tg_l	jsr t1_draw
 	beq t1_own
 	ldx #BD_BASIC
 	jsr bline
-; t1_own: row 17, this program's own copy: OK or BAD; the cartridge's count of its banks as it runs, and
+; t1_own: row 20, this program's own copy: OK or BAD; the cartridge's count of its banks as it runs, and
 ; where it was skipped.
-t1_own	lda #17
+t1_own	lda #20
 	jsr brow
 	PUTSTR s_own
-t1_cnt	lda #17			; (the count writes over itself: no blank row in between)
+t1_cnt	lda #20			; (the count writes over itself: no blank row in between)
 	ldx #11
 	jsr at
 	lda T1CS

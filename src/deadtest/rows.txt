@@ -74,6 +74,15 @@ T5    | TEST 5: PADDLES | 5   | TESTING         | GO TONES
 T6    | TEST 6: SOUND   | 6   | TESTING         | GO TONES
 T7    | TEST 7: PICTURE | 7   | TESTING         | GO TONES
 
+[boards]
+# A board that the machine's name says (Mike, 2026-12-28: "nothing indicates the Incognito"), at the right edge of
+# the menu's row 23 with all the RAM, and of the dead test's row 22 with the version (DEAD: the 800 is left out there,
+# the keys leave 21 columns; its OS lines say which map). Found by reads alone (common/boardid.asm), never a write:
+# an Incognito drives $D383 (bits 4-0 00001) and $D384 (1x0C0000, C its 800 map) always; a stock machine has the
+# PIA there again. An Ultimate 1MB is not named: its papers give no byte a dead port can't read.
+# SYM | 400/800       | XL/XE     | DEAD
+INCOG | 800 INCOGNITO | INCOGNITO | INCOGNITO
+
 [verdicts]
 # ROW_ 14 and 15, after the dead test's rows: no line of their own, a phrase each: the good round's, and
 # before the rows of a round with many faults.

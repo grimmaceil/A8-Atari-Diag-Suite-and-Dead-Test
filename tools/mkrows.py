@@ -145,6 +145,7 @@ def build_table(version, recorded):
     zp, ram = [r[0] for r in dead].index('ZP'), sum(r[8] == 'RAM' for r in dead)
     t = {'version': version, 'lines': lines, 'colours': dict(s['colours']), 'rows': [],
          'verdicts': [[k, w.split()] for k, w in s['verdicts']],
+         'boards': {k: {'400/800': a, 'XL/XE': b, 'DEAD': d} for k, a, b, d in s['boards']},
          'store': {'ST_RES': 0, 'ST_MASK': 16 - zp, 'ST_LEN': 16 + ram},     # (the masks: the RAM rows' alone)
          'screens': {k: {'name': name, 'key': key, 'work': work.split(), 'done': done.split()}
                      for k, name, key, work, done in s['screens']}}
@@ -213,6 +214,26 @@ def judge(machine, results, screen='DEAD'):
     return first + [r['name'] for r, _ in bad], len(parts) > 1
 
 
+def kinds(machine, results, screen='DEAD'):
+    """{a line: its colour's kind ([colours]: OK, NONE, CANT, BAD)} for results' rows: a line of fields is BAD with any
+    of them, else its last result's (the code: green with the line's last field)."""
+    out = {}
+    for r, _, num, *_ in results_of(machine, results, screen):
+        k = next(k for k, n in (('BAD', BAD), ('CANT', CANT), ('NONE', NONE), ('OK', 0)) if num >= n)
+        out[r['line']] = 'BAD' if 'BAD' in (k, out.get(r['line'])) else k
+    return out
+
+
+def states(machine, results, line, screen='DEAD'):
+    """A line's texts as its rows' results come, in the table's order: its name or names alone first."""
+    rows = [r for r in shown(machine, screen) if r['line'] == line]
+    out = [named(machine, rows[0])] if rows else ['']
+    for r in rows:
+        if r['sym'] in results:
+            out.append(put(out[-1], r, r['results'][str(results[r['sym']])][1]))
+    return out
+
+
 def ftext(text, width):
     """A result's text in a field width columns wide (ruling R1): OK, OK 8K, NO RAM, UNSTBL, BAD and the bad bits
     as digits, with more than fit the first and a +."""
@@ -245,15 +266,17 @@ def named(machine, r):
     return out
 
 
-def keys(machine, screen, ks, size=None):
+def keys(machine, screen, ks, size=None, board=None):
     """Rows 22 and 23: the [lines] ks, and at the right edge of the first with the room the screen's name: the
-    dead test's the machine and the version, the menu's the machine and its RAM."""
+    dead test's the machine and the version, the menu's the machine and its RAM; board ([boards]): its name for the machine's."""
     t = table()
-    name = t['screens'][screen]['name'].format(t['version'], machine=machine, size=size or SIZE.get(machine, ''))
-    out, done = [t['lines'].get(k, k) for k in (list(ks) + ['', ''])[:2]], False
-    for i, ln in enumerate(out):
-        if not done and len(ln) + len(name) < 40:
-            out[i], done = ln.ljust(40 - len(name)) + name, True
+    name = t['screens'][screen]['name'].format(t['version'], size=size or SIZE.get(machine, ''),
+                                               machine=t['boards'][board]['DEAD' if screen == 'DEAD' else machine] if board else machine)
+    out = [t['lines'].get(k, k) for k in (list(ks) + ['', ''])[:2]]
+    i = int(screen == 'MENU' and len(out[0]) + len(name) >= 40)     # (row 22 on every screen, where header and clrrow write
+    if len(out[i]) + len(name) >= 40:                               # it; the menu's RUN line is 40 wide: its row 23 alone)
+        sys.exit(f'mkrows: {screen}: no room for {name!r} beside {out[i]!r}')
+    out[i] = out[i].ljust(40 - len(name)) + name
     return out
 
 
@@ -290,7 +313,7 @@ def page(machine, results, screen='DEAD'):
     stop = next((short(n) for n in ('BANK 1', 'ZERO PAGE', 'STACK') if n in bad), None) if store else 'BANK 1'
     if screen == 'DEAD':
         ks = [ln['NOGO'].format(stop) if k == 'GO' and stop else k for k in ks if k != 'TONES' or bad or not store]
-    out[22:] = keys(machine, screen, ks, results.get('SIZE'))      # (TONES, its code's keys: a fault's page alone)
+    out[22:] = keys(machine, screen, ks, results.get('SIZE'), results.get('BOARD'))      # (TONES, its code's keys: a fault's page alone)
     return out
 
 
@@ -424,12 +447,17 @@ def asm(t):
     out += ['\t.endif', '\t.ifdef ROWVERD']
     ln, b1 = t['lines'], row('B1')
     go = [(f'vd_go{k}', keys(m, 'DEAD', ['GO'])[0]) for k, m in zip('8x', MACHINES.values())]
+    go += [(f'vd_b{k}', keys('', 'DEAD', ['GO'], board=k)[0]) for k in t['boards']]      # (a board's name for the machine's)
+    bcol = min(len(g) - len(g[len(ln['GO']):].lstrip()) for _, g in go[2:])
     for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY'])] + [
             (f'vd_f{n}', ln['FAULT'].format(r['name'])) for n, r in enumerate(rows)] + go + [
             ('vd_unst', b1['results']['UNSTABLE'][1]), ('vd_unsf', ftext(b1['results']['UNSTABLE'][1], b1['field'][2]))]:
         out += block(label, text, 40, 256)
     out += ['vd_end', f"VDU_COL\t= {b1['field'][1] + len(b1['field'][0]) + 1}\t; where bank 1's field has its result,",
-            f"VDU_LEN\t= {b1['field'][2]}\t; and how wide", f"VDN_LEN\t= {NOGOLEN}\t; NO GO ON's columns: the machine after them stays"] + fit(120, 256)
+            f"VDU_LEN\t= {b1['field'][2]}\t; and how wide", f"VDN_LEN\t= {NOGOLEN}\t; NO GO ON's columns: the machine after them stays",
+            f"VDB_COL\t= {bcol}\t; where a board's name starts on vd_b*'s row 22, to the row's end"] + fit(120, 256)
+    if far := [g for _, g in go if g[len(ln['GO']):NOGOLEN].strip()]:      # (a name NO GO ON's columns would cut)
+        sys.exit(f'mkrows: {far[0]!r}: the name reaches NO GO ON\'s {NOGOLEN} columns')
     for n in (1, 2, 3):
         text = ln['NOGO'].format(rows[n]['field'][0])
         if len(text) >= NOGOLEN:
@@ -514,6 +542,11 @@ def board(t):
         if at == f'br_{sym}':
             lists += when(who, [at] + lst + ['\tdta $FF'])
     out += ['\tdta $FF'] + lists
+    mn = list(MACHINES.values()) + [b[m] for b in t['boards'].values() for m in reversed(MACHINES.values())]
+    out += when(menu, ['bm_tab\t; the machine at the right edge of row 23, 3 bytes each: its column with a size of two digits, its name:',
+                       '\t; a 400/800, an XL/XE, then a board (boardid.asm) in its XL/XE map and in its 800 map']
+                + [f"\tdta {40 - len(n) - 4},a(bm_{i})" for i, n in enumerate(mn)]
+                + [f"bm_{i}\tdta d'{n}',$FF" for i, n in enumerate(mn)])
     parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
     at = {r['sym']: n if n < 16 else n + 7 for n, r in enumerate(rows)}        # (tests 2 to 7's: DT_T, by the test)
     chip = {r['name']: at[r['sym']] for r in rows}

@@ -15,6 +15,7 @@ MROW	= BSS+$E7		; its entry in bd_tab, and in bd_menu
 MLINE	= BSS+$E8		; its row on the board (BD_*)
 MVER	= BSS+$E9		; the verdict's kind: RS_OK, RS_NONE (not all tested), RS_BAD
 
+	icl '../common/boardid.asm'	; (BOARDID: the menu's name for the machine)
 trun
 	.ifndef ROM		; (the cartridge: each test's bank)
 	jsr tinit
@@ -187,19 +188,41 @@ mdraw	jsr mclr
 	sta MNOT
 	lda #BS_MENU
 	jsr bpage
-	ldx #40-7-1-2-1		; row 23's right edge: the machine and all its RAM, 400/800 48K
-	lda MACHINE
+	BOARDID			; row 23's right edge: the machine, or the board that it is, and all its RAM:
+	beq md_bm		; 400/800 48K, 800 INCOGNITO 1072K
+	and #$10
 	beq *+4
-	ldx #40-5-1-2-1
+	lda #3
+	adc #5			; (C set, BOARDID's match: bm_tab's 6 its XL/XE map, 9 an 800's)
+	bne md_bn
+md_bm	lda MACHINE
+	asl
+	adc MACHINE
+md_bn	sta MROW
+	tay
+	ldx bm_tab,y		; its column with a size of two digits; one left for each more
 	lda RAMK
 	sta DVAL
+	lda #0
+	sta DVAL+1
+	lda DVAL
 	cmp #100
-	bcc *+3
+	lda DVAL+1
+	sbc #0
+	bcc md_bc
 	dex
-	lda #23
+	lda DVAL
+	cmp #<1000
+	lda DVAL+1
+	sbc #>1000
+	bcc md_bc
+	dex
+md_bc	lda #23
 	jsr at
-	sty DVAL+1		; (at: Y 0)
-	jsr mname
+	ldx MROW
+	lda bm_tab+1,x
+	ldy bm_tab+2,x
+	jsr puts
 	lda #0
 	jsr putc
 	jsr putdec

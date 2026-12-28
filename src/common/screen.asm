@@ -257,18 +257,9 @@ hd_l	iny
 	jmp puts
 hd_x	rts
 
-; mname: the machine, at the cursor (the menu's row 23).
-mname	lda #<s_b8
-	ldy #>s_b8
-	ldx MACHINE
-	beq mn_8
-	lda #<s_bx
-	ldy #>s_bx
-mn_8	jmp puts
-s_b8	dta d'400/800',$FF
-s_bx	dta d'XL/XE',$FF
-
-; clrrow: blank row A; row 22 keeps the screen's name (header).
+; clrrow: blank row A; row 22 keeps the screen's name (header: then SPTR is used and CUR is left after
+; the name, so a caller sets its place and loads its text after this, as every one does; the name's
+; scan for its $FF end starts only with HDT+1 not 0, header's own text, and scr_on zeroes it).
 clrrow	pha
 	ldx #0
 	jsr at

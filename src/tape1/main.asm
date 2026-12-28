@@ -807,7 +807,7 @@ s_auto	dta d' OR WAIT 3 CODES',$FF
 s_toggle dta d'T/SELECT/',ARB+1,d'=TONES  F/OPTION/',ARB,d'=FLASH',$FF
 s_own	dta d'OWN RAM $0800-$',$FF
 	.else
-s_go22	dta d'SPACE/START/',ARB+3,d'=GO ON  R/OPTION/',ARB+2,d'=RETEST',$FF
+s_go22	dta d'SPACE/START/',ARB+3,d'=GO ON  R/OPTION/',ARB+2,d'=RETEST  ',$FF	; (40: the row is full, header's name gone)
 s_toggle dta d'T/SELECT/',ARB+1,d'=TONES  F/',ARB,d'=FLASH',$FF
 s_rt22	dta d'R/START/',ARB+3,d'=RETEST',$FF
 s_toggle2 dta d'T/SELECT/',ARB+1,d'=TONES  F/OPTION/',ARB,d'=FLASH',$FF

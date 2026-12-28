@@ -14,20 +14,20 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 ## 1. Dead test, good, an XL/XE
 
 ```
- 0 |DEAD TEST V0.16.xx             XL/XE    |
- 1 |PASS                                    |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS         OK   REV 2                   |
- 9 |SELF-TEST  OK                           |
-10 |                                        |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
+ 0 |PASS                                    |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                   |
+ 6 |SELF-TEST  OK                           |
+ 7 |                                        |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |                                        |
+12 |                                        |
+13 |                                        |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -36,7 +36,7 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON       XL/XE V0.16.xx|
 23 |                                        |
 ```
 
@@ -45,20 +45,20 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 ## 2. Dead test, PIA bad
 
 ```
- 0 |DEAD TEST V0.16.xx             XL/XE    |
- 1 |FAULT: PIA                              |
- 2 |PIA        BAD: NOT THERE               |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS         OK   REV 2                   |
- 9 |SELF-TEST  CAN'T TEST: PIA BAD          |
-10 |                                        |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
+ 0 |FAULT: PIA                              |
+ 1 |PIA        BAD: NOT THERE               |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                   |
+ 6 |SELF-TEST  CAN'T TEST: PIA BAD          |
+ 7 |                                        |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |                                        |
+12 |                                        |
+13 |                                        |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -67,27 +67,27 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON       XL/XE V0.16.xx|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 3. Dead test, POKEY out
 
 ```
- 0 |DEAD TEST V0.16.xx             XL/XE    |
- 1 |FAULT: POKEY                            |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS         OK   REV 2                   |
- 9 |SELF-TEST  OK                           |
-10 |                                        |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      BAD: NOT THERE               |
+ 0 |FAULT: POKEY                            |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                   |
+ 6 |SELF-TEST  OK                           |
+ 7 |                                        |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      BAD: NOT THERE               |
+11 |                                        |
+12 |                                        |
+13 |                                        |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -96,27 +96,27 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON       XL/XE V0.16.xx|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 4. Dead test, no RAM, bank 2's turn, a 400/800
 
 ```
- 0 |DEAD TEST V0.16.xx             400/800  |
- 1 |FAULT: RAM                              |
- 2 |PIA                                     |
- 3 |ZERO PAGE                               |
- 4 |STACK                                   |
- 5 |BANK 1                                  |
- 6 |BANK 2     BAD: NO RAM                  |
- 7 |BANK 3                                  |
- 8 |OS $D800                                |
- 9 |OS $E000                                |
-10 |OS $F000                                |
-11 |ANTIC                                   |
-12 |GTIA                                    |
-13 |POKEY                                   |
+ 0 |FAULT: RAM                              |
+ 1 |PIA                                     |
+ 2 |ZP        STACK         BANK 1          |
+ 3 |BANK 2     BAD: NO RAM                  |
+ 4 |BANK 3                                  |
+ 5 |OS $D800                                |
+ 6 |OS $E000                                |
+ 7 |OS $F000                                |
+ 8 |ANTIC                                   |
+ 9 |GTIA                                    |
+10 |POKEY                                   |
+11 |                                        |
+12 |                                        |
+13 |                                        |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -125,27 +125,27 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |NO GO ON: BANK 1 BAD                    |
+22 |NO GO ON: BANK 1 BAD    400/800 V0.16.xx|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 5. Dead test, bank 2 bit 3
 
 ```
- 0 |DEAD TEST V0.16.xx             400/800  |
- 1 |FAULT: BANK 2                           |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     BAD: BIT 3                   |
- 7 |BANK 3     OK                           |
- 8 |OS $D800   OK   REV A/B                 |
- 9 |OS $E000   OK   REV B                   |
-10 |OS $F000   OK   REV B                   |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
+ 0 |FAULT: BANK 2                           |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     BAD: BIT 3                   |
+ 4 |BANK 3     OK                           |
+ 5 |OS $D800   OK   REV A/B                 |
+ 6 |OS $E000   OK   REV B                   |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |                                        |
+12 |                                        |
+13 |                                        |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -154,27 +154,27 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON     400/800 V0.16.xx|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 6. Dead test, the $E000 chip out
 
 ```
- 0 |DEAD TEST V0.16.xx             400/800  |
- 1 |FAULT: OS $E000                         |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS $D800   OK   REV A/B                 |
- 9 |OS $E000   BAD: NOT THERE               |
-10 |OS $F000   OK   REV B                   |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
+ 0 |FAULT: OS $E000                         |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS $D800   OK   REV A/B                 |
+ 6 |OS $E000   BAD: NOT THERE               |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |                                        |
+12 |                                        |
+13 |                                        |
 14 |                                        |
 15 |                                        |
 16 |                                        |
@@ -183,231 +183,231 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON     400/800 V0.16.xx|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 7. Menu, just after the RAM test
 
 ```
- 0 |MENU                           XL/XE    |
- 1 |NOT ALL TESTED                          |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                          0|
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS                                     1|
- 9 |SELF-TEST                               |
-10 |                                        |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
-14 |BANK 4     OK   64K                     |
-15 |BASIC                                   |
-16 |KEYBOARD                               2|
-17 |CONSOLE                                3|
-18 |JOYSTICKS                              4|
-19 |PADDLES                                5|
-20 |SOUND                                  6|
-21 |PICTURE                                7|
+ 0 |NOT ALL TESTED                          |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS                                     1|
+ 6 |SELF-TEST                               |
+ 7 |                                        |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     OK   64K                     |
+12 |                                        |
+13 |                                        |
+14 |BASIC                                   |
+15 |KEYBOARD                               2|
+16 |CONSOLE                                3|
+17 |JOYSTICKS                              4|
+18 |PADDLES                                5|
+19 |SOUND                                  6|
+20 |PICTURE                                7|
+21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+23 |0-7=TEST 9=LONG RAM            XL/XE 64K|
 ```
 
 ## 8. Menu, good, all run
 
 ```
- 0 |MENU                           XL/XE    |
- 1 |PASS                                    |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                          0|
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS         OK   REV 2                  1|
- 9 |SELF-TEST  OK                           |
-10 |                                        |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
-14 |BANK 4     OK   64K                     |
-15 |BASIC      OK   REV C                   |
-16 |KEYBOARD   OK                          2|
-17 |CONSOLE    OK                          3|
-18 |JOYSTICKS  OK                          4|
-19 |PADDLES    OK                          5|
-20 |SOUND      OK                          6|
-21 |PICTURE    OK                          7|
+ 0 |PASS                                    |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                  1|
+ 6 |SELF-TEST  OK                           |
+ 7 |                                        |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     OK   64K                     |
+12 |                                        |
+13 |                                        |
+14 |BASIC      OK   REV C                   |
+15 |KEYBOARD   OK                          2|
+16 |CONSOLE    OK                          3|
+17 |JOYSTICKS  OK                          4|
+18 |PADDLES    OK                          5|
+19 |SOUND      OK                          6|
+20 |PICTURE    OK                          7|
+21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+23 |0-7=TEST 9=LONG RAM            XL/XE 64K|
 ```
 
 ## 9. Menu, PIA bad
 
 ```
- 0 |MENU                           XL/XE    |
- 1 |FAULT: PIA                              |
- 2 |PIA        BAD: REGISTER SELECT         |
- 3 |ZERO PAGE  OK                          0|
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS         OK   REV 2                  1|
- 9 |SELF-TEST  CAN'T TEST: PIA BAD          |
-10 |                                        |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
-14 |BANK 4     CAN'T TEST: PIA BAD          |
-15 |BASIC      CAN'T TEST: PIA BAD          |
-16 |KEYBOARD   OK                          2|
-17 |CONSOLE    OK                          3|
-18 |JOYSTICKS  CAN'T TEST: PIA BAD         4|
-19 |PADDLES    CAN'T TEST: PIA BAD         5|
-20 |SOUND      OK                          6|
-21 |PICTURE    OK                          7|
+ 0 |FAULT: PIA                              |
+ 1 |PIA        BAD: REGISTER SELECT         |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                  1|
+ 6 |SELF-TEST  CAN'T TEST: PIA BAD          |
+ 7 |                                        |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     CAN'T TEST: PIA BAD          |
+12 |                                        |
+13 |                                        |
+14 |BASIC      CAN'T TEST: PIA BAD          |
+15 |KEYBOARD   OK                          2|
+16 |CONSOLE    OK                          3|
+17 |JOYSTICKS  CAN'T TEST: PIA BAD         4|
+18 |PADDLES    CAN'T TEST: PIA BAD         5|
+19 |SOUND      OK                          6|
+20 |PICTURE    OK                          7|
+21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+23 |0-7=TEST 9=LONG RAM            XL/XE 64K|
 ```
 
 ## 10. Menu, PIA, POKEY and bank 2 bad (the OS as the dead test read it)
 
 ```
- 0 |MENU                           XL/XE    |
- 1 |MANY FAULTS: CHECK THE POWER SUPPLY     |
- 2 |PIA        BAD: NOT THERE               |
- 3 |ZERO PAGE  OK                          0|
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     BAD: BITS 4 6                |
- 7 |BANK 3     OK                           |
- 8 |OS         OK   REV 2                  1|
- 9 |SELF-TEST  CAN'T TEST: PIA BAD          |
-10 |                                        |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      BAD: NOT THERE               |
-14 |BANK 4     CAN'T TEST: PIA BAD          |
-15 |BASIC      CAN'T TEST: PIA BAD          |
-16 |KEYBOARD   CAN'T TEST: POKEY BAD       2|
-17 |CONSOLE    OK                          3|
-18 |JOYSTICKS  CAN'T TEST: PIA BAD         4|
-19 |PADDLES    CAN'T TEST: POKEY BAD       5|
-20 |SOUND      CAN'T TEST: POKEY BAD       6|
-21 |PICTURE    OK                          7|
+ 0 |MANY FAULTS: CHECK THE POWER SUPPLY     |
+ 1 |PIA        BAD: NOT THERE               |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     BAD: BITS 4 6                |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                  1|
+ 6 |SELF-TEST  CAN'T TEST: PIA BAD          |
+ 7 |                                        |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      BAD: NOT THERE               |
+11 |BANK 4     CAN'T TEST: PIA BAD          |
+12 |                                        |
+13 |                                        |
+14 |BASIC      CAN'T TEST: PIA BAD          |
+15 |KEYBOARD   CAN'T TEST: POKEY BAD       2|
+16 |CONSOLE    OK                          3|
+17 |JOYSTICKS  CAN'T TEST: PIA BAD         4|
+18 |PADDLES    CAN'T TEST: POKEY BAD       5|
+19 |SOUND      CAN'T TEST: POKEY BAD       6|
+20 |PICTURE    OK                          7|
+21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+23 |0-7=TEST 9=LONG RAM            XL/XE 64K|
 ```
 
 ## 11. Menu, good, a 400/800
 
 ```
- 0 |MENU                           400/800  |
- 1 |PASS                                    |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                          0|
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS $D800   OK   REV A/B                1|
- 9 |OS $E000   OK   REV B                   |
-10 |OS $F000   OK   REV B                   |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
-14 |BANK 4     NONE                         |
-15 |BASIC      NONE                         |
-16 |KEYBOARD   OK                          2|
-17 |CONSOLE    OK                          3|
-18 |JOYSTICKS  OK                          4|
-19 |PADDLES    OK                          5|
-20 |SOUND      OK                          6|
-21 |PICTURE    OK                          7|
+ 0 |PASS                                    |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS $D800   OK   REV A/B                1|
+ 6 |OS $E000   OK   REV B                   |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     NONE                         |
+12 |                                        |
+13 |                                        |
+14 |BASIC      NONE                         |
+15 |KEYBOARD   OK                          2|
+16 |CONSOLE    OK                          3|
+17 |JOYSTICKS  OK                          4|
+18 |PADDLES    OK                          5|
+19 |SOUND      OK                          6|
+20 |PICTURE    OK                          7|
+21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+23 |0-7=TEST 9=LONG RAM          400/800 48K|
 ```
 
 ## 12. Menu, bank 2 bad, a 400/800
 
 ```
- 0 |MENU                           400/800  |
- 1 |FAULT: BANK 2                           |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                          0|
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     BAD: BIT 4                   |
- 7 |BANK 3     OK                           |
- 8 |OS $D800   OK   REV A/B                1|
- 9 |OS $E000   OK   REV B                   |
-10 |OS $F000   OK   REV B                   |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
-14 |BANK 4     NONE                         |
-15 |BASIC      NONE                         |
-16 |KEYBOARD   OK                          2|
-17 |CONSOLE    OK                          3|
-18 |JOYSTICKS  OK                          4|
-19 |PADDLES    OK                          5|
-20 |SOUND      OK                          6|
-21 |PICTURE    OK                          7|
+ 0 |FAULT: BANK 2                           |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     BAD: BIT 4                   |
+ 4 |BANK 3     OK                           |
+ 5 |OS $D800   OK   REV A/B                1|
+ 6 |OS $E000   OK   REV B                   |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     NONE                         |
+12 |                                        |
+13 |                                        |
+14 |BASIC      NONE                         |
+15 |KEYBOARD   OK                          2|
+16 |CONSOLE    OK                          3|
+17 |JOYSTICKS  OK                          4|
+18 |PADDLES    OK                          5|
+19 |SOUND      OK                          6|
+20 |PICTURE    OK                          7|
+21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+23 |0-7=TEST 9=LONG RAM          400/800 48K|
 ```
 
 ## 13. Menu, the cartridge's own CRC32 wrong (test 1's find; it has no line)
 
 ```
- 0 |MENU                           XL/XE    |
- 1 |FAULT: CARTRIDGE                        |
- 2 |PIA        OK                           |
- 3 |ZERO PAGE  OK                          0|
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
- 8 |OS         OK   REV 2                  1|
- 9 |SELF-TEST  OK                           |
-10 |                                        |
-11 |ANTIC      OK                           |
-12 |GTIA       OK                           |
-13 |POKEY      OK                           |
-14 |BANK 4     OK   64K                     |
-15 |BASIC      OK   REV C                   |
-16 |KEYBOARD   OK                          2|
-17 |CONSOLE    OK                          3|
-18 |JOYSTICKS  OK                          4|
-19 |PADDLES    OK                          5|
-20 |SOUND      OK                          6|
-21 |PICTURE    OK                          7|
+ 0 |FAULT: CARTRIDGE                        |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                  1|
+ 6 |SELF-TEST  OK                           |
+ 7 |                                        |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     OK   64K                     |
+12 |                                        |
+13 |                                        |
+14 |BASIC      OK   REV C                   |
+15 |KEYBOARD   OK                          2|
+16 |CONSOLE    OK                          3|
+17 |JOYSTICKS  OK                          4|
+18 |PADDLES    OK                          5|
+19 |SOUND      OK                          6|
+20 |PICTURE    OK                          7|
+21 |                                        |
 22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
-23 |0-7=RUN THAT TEST  9=LONG RAM TEST      |
+23 |0-7=TEST 9=LONG RAM            XL/XE 64K|
 ```
 
 ## 14. RAM test, running, START held
 
 ```
- 0 |RAM TEST                       XL/XE    |
- 1 |TESTING                                 |
- 2 |                                        |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2                                  |
- 7 |BANK 3                                  |
+ 0 |TESTING                                 |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2                                  |
+ 4 |BANK 3                                  |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
  8 |                                        |
  9 |                                        |
 10 |                                        |
-11 |                                        |
+11 |BANK 4                                  |
 12 |                                        |
 13 |                                        |
-14 |BANK 4                                  |
+14 |                                        |
 15 |                                        |
 16 |                                        |
 17 |                                        |
@@ -415,28 +415,28 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |HELD: START                             |
-22 |S/SELECT/<=SKIP                         |
+22 |S/SELECT/<=SKIP                 RAM TEST|
 23 |                                        |
 ```
 
 ## 15. RAM test, good
 
 ```
- 0 |RAM TEST                       XL/XE    |
- 1 |PASS                                    |
- 2 |                                        |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
+ 0 |PASS                                    |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
  8 |                                        |
  9 |                                        |
 10 |                                        |
-11 |                                        |
+11 |BANK 4     OK   64K                     |
 12 |                                        |
 13 |                                        |
-14 |BANK 4     OK   64K                     |
+14 |                                        |
 15 |                                        |
 16 |                                        |
 17 |                                        |
@@ -444,28 +444,28 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON             RAM TEST|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 16. RAM test, bank 2 bad
 
 ```
- 0 |RAM TEST                       XL/XE    |
- 1 |FAULT: BANK 2                           |
- 2 |                                        |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     BAD: BIT 4                   |
- 7 |BANK 3     OK                           |
+ 0 |FAULT: BANK 2                           |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     BAD: BIT 4                   |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
  8 |                                        |
  9 |                                        |
 10 |                                        |
-11 |                                        |
+11 |BANK 4     OK   64K                     |
 12 |                                        |
 13 |                                        |
-14 |BANK 4     OK   64K                     |
+14 |                                        |
 15 |                                        |
 16 |FIRST $5234  WROTE $00  READ $10        |
 17 |ERRORS 8192                             |
@@ -473,28 +473,28 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON             RAM TEST|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 17. RAM test, PIA bad, an XL/XE
 
 ```
- 0 |RAM TEST                       XL/XE    |
- 1 |NOT ALL TESTED                          |
- 2 |                                        |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
  8 |                                        |
  9 |                                        |
 10 |                                        |
-11 |                                        |
+11 |BANK 4     CAN'T TEST                   |
 12 |                                        |
 13 |                                        |
-14 |BANK 4     CAN'T TEST                   |
+14 |                                        |
 15 |                                        |
 16 |                                        |
 17 |                                        |
@@ -502,28 +502,28 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON             RAM TEST|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 18. RAM test, PIA bad, a 400/800
 
 ```
- 0 |RAM TEST                       400/800  |
- 1 |PASS                                    |
- 2 |                                        |
- 3 |ZERO PAGE  OK                           |
- 4 |STACK      OK                           |
- 5 |BANK 1     OK                           |
- 6 |BANK 2     OK                           |
- 7 |BANK 3     OK                           |
+ 0 |PASS                                    |
+ 1 |                                        |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |                                        |
+ 6 |                                        |
+ 7 |                                        |
  8 |                                        |
  9 |                                        |
 10 |                                        |
-11 |                                        |
+11 |BANK 4     NONE                         |
 12 |                                        |
 13 |                                        |
-14 |BANK 4     NONE                         |
+14 |                                        |
 15 |                                        |
 16 |                                        |
 17 |                                        |
@@ -531,218 +531,218 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON             RAM TEST|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 19. Test 1, good, a 400/800, the PIA bad or not
 
 ```
- 0 |TEST 1: ROM                    400/800  |
- 1 |PASS                                    |
+ 0 |PASS                                    |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
- 5 |                                        |
- 6 |                                        |
- 7 |                                        |
- 8 |OS $D800   OK   REV A/B                 |
- 9 |OS $E000   OK   REV B                   |
-10 |OS $F000   OK   REV B                   |
+ 5 |OS $D800   OK   REV A/B                 |
+ 6 |OS $E000   OK   REV B                   |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
 11 |                                        |
-12 |CRC32 $D800     $xxxxxxxx               |
-13 |CRC32 $E000     $xxxxxxxx               |
-14 |CRC32 $F000     $xxxxxxxx               |
-15 |BASIC      NONE                         |
-16 |                                        |
-17 |CARTRIDGE  OK                           |
-18 |                                        |
+12 |                                        |
+13 |                                        |
+14 |BASIC      NONE                         |
+15 |                                        |
+16 |CRC32 $D800     $xxxxxxxx               |
+17 |CRC32 $E000     $xxxxxxxx               |
+18 |CRC32 $F000     $xxxxxxxx               |
 19 |                                        |
-20 |                                        |
+20 |CARTRIDGE  OK                           |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON          TEST 1: ROM|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 20. Test 1, a bad OS chip
 
 ```
- 0 |TEST 1: ROM                    400/800  |
- 1 |FAULT: OS $E000                         |
+ 0 |FAULT: OS $E000                         |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
- 5 |                                        |
- 6 |                                        |
- 7 |                                        |
- 8 |OS $D800   OK   REV A/B                 |
- 9 |OS $E000   BAD: UNKNOWN                 |
-10 |OS $F000   OK   REV B                   |
+ 5 |OS $D800   OK   REV A/B                 |
+ 6 |OS $E000   BAD: UNKNOWN                 |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
 11 |                                        |
-12 |CRC32 $D800     $xxxxxxxx               |
-13 |CRC32 $E000     $xxxxxxxx               |
-14 |CRC32 $F000     $xxxxxxxx               |
-15 |BASIC      NONE                         |
-16 |                                        |
-17 |CARTRIDGE  OK                           |
-18 |                                        |
+12 |                                        |
+13 |                                        |
+14 |BASIC      NONE                         |
+15 |                                        |
+16 |CRC32 $D800     $xxxxxxxx               |
+17 |CRC32 $E000     $xxxxxxxx               |
+18 |CRC32 $F000     $xxxxxxxx               |
 19 |                                        |
-20 |                                        |
+20 |CARTRIDGE  OK                           |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON          TEST 1: ROM|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 21. Test 1, PIA bad, an XL/XE
 
 ```
- 0 |TEST 1: ROM                    XL/XE    |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
- 5 |                                        |
- 6 |                                        |
+ 5 |OS         OK   REV 2                   |
+ 6 |SELF-TEST  CAN'T TEST                   |
  7 |                                        |
- 8 |OS         OK   REV 2                   |
- 9 |SELF-TEST  CAN'T TEST                   |
+ 8 |                                        |
+ 9 |                                        |
 10 |                                        |
 11 |                                        |
-12 |CRC32 OS        $xxxxxxxx               |
+12 |                                        |
 13 |                                        |
-14 |                                        |
-15 |BASIC      CAN'T TEST                   |
-16 |                                        |
-17 |CARTRIDGE  OK                           |
-18 |CRC32 SELF-TEST CAN'T TEST              |
-19 |CRC32 BASIC     CAN'T TEST              |
-20 |                                        |
+14 |BASIC      CAN'T TEST                   |
+15 |                                        |
+16 |CRC32 OS        $xxxxxxxx               |
+17 |CRC32 SELF-TEST CAN'T TEST              |
+18 |CRC32 BASIC     CAN'T TEST              |
+19 |                                        |
+20 |CARTRIDGE  OK                           |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON          TEST 1: ROM|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 22. Test 1, bank 2 bad: the CRC32 and BASIC need good RAM
 
 ```
- 0 |TEST 1: ROM                    XL/XE    |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
- 5 |                                        |
- 6 |                                        |
+ 5 |OS         OK   REV 2                   |
+ 6 |SELF-TEST  OK                           |
  7 |                                        |
- 8 |OS         OK   REV 2                   |
- 9 |SELF-TEST  OK                           |
+ 8 |                                        |
+ 9 |                                        |
 10 |                                        |
 11 |                                        |
-12 |CRC32 OS        CAN'T TEST              |
+12 |                                        |
 13 |                                        |
-14 |                                        |
-15 |BASIC      CAN'T TEST                   |
-16 |                                        |
-17 |CARTRIDGE  OK                           |
-18 |CRC32 SELF-TEST CAN'T TEST              |
-19 |CRC32 BASIC     CAN'T TEST              |
-20 |                                        |
+14 |BASIC      CAN'T TEST                   |
+15 |                                        |
+16 |CRC32 OS        CAN'T TEST              |
+17 |CRC32 SELF-TEST CAN'T TEST              |
+18 |CRC32 BASIC     CAN'T TEST              |
+19 |                                        |
+20 |CARTRIDGE  OK                           |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON          TEST 1: ROM|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 23. Test 1, bank 2 bad, a 400/800
 
 ```
- 0 |TEST 1: ROM                    400/800  |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
- 5 |                                        |
- 6 |                                        |
- 7 |                                        |
- 8 |OS $D800   OK   REV A/B                 |
- 9 |OS $E000   OK   REV B                   |
-10 |OS $F000   OK   REV B                   |
+ 5 |OS $D800   OK   REV A/B                 |
+ 6 |OS $E000   OK   REV B                   |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
 11 |                                        |
-12 |CRC32 $D800     CAN'T TEST              |
-13 |CRC32 $E000     CAN'T TEST              |
-14 |CRC32 $F000     CAN'T TEST              |
-15 |BASIC      NONE                         |
-16 |                                        |
-17 |CARTRIDGE  OK                           |
-18 |                                        |
+12 |                                        |
+13 |                                        |
+14 |BASIC      NONE                         |
+15 |                                        |
+16 |CRC32 $D800     CAN'T TEST              |
+17 |CRC32 $E000     CAN'T TEST              |
+18 |CRC32 $F000     CAN'T TEST              |
 19 |                                        |
-20 |                                        |
+20 |CARTRIDGE  OK                           |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON          TEST 1: ROM|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 24. Test 1, the cartridge's own CRC32 wrong
 
 ```
- 0 |TEST 1: ROM                    400/800  |
- 1 |FAULT: CARTRIDGE                        |
+ 0 |FAULT: CARTRIDGE                        |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
- 5 |                                        |
- 6 |                                        |
- 7 |                                        |
- 8 |OS $D800   OK   REV A/B                 |
- 9 |OS $E000   OK   REV B                   |
-10 |OS $F000   OK   REV B                   |
+ 5 |OS $D800   OK   REV A/B                 |
+ 6 |OS $E000   OK   REV B                   |
+ 7 |OS $F000   OK   REV B                   |
+ 8 |                                        |
+ 9 |                                        |
+10 |                                        |
 11 |                                        |
-12 |CRC32 $D800     $xxxxxxxx               |
-13 |CRC32 $E000     $xxxxxxxx               |
-14 |CRC32 $F000     $xxxxxxxx               |
-15 |BASIC      NONE                         |
-16 |                                        |
-17 |CARTRIDGE  BAD                          |
-18 |                                        |
+12 |                                        |
+13 |                                        |
+14 |BASIC      NONE                         |
+15 |                                        |
+16 |CRC32 $D800     $xxxxxxxx               |
+17 |CRC32 $E000     $xxxxxxxx               |
+18 |CRC32 $F000     $xxxxxxxx               |
 19 |                                        |
-20 |                                        |
+20 |CARTRIDGE  BAD                          |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON          TEST 1: ROM|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 25. Test 1 at work, its last part: the cartridge's own CRC32, a bank at a time
 
 ```
- 0 |TEST 1: ROM                    XL/XE    |
- 1 |TESTING                                 |
+ 0 |TESTING                                 |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
- 5 |                                        |
- 6 |                                        |
+ 5 |OS         OK   REV 2                   |
+ 6 |SELF-TEST  OK                           |
  7 |                                        |
- 8 |OS         OK   REV 2                   |
- 9 |SELF-TEST  OK                           |
+ 8 |                                        |
+ 9 |                                        |
 10 |                                        |
 11 |                                        |
-12 |CRC32 OS        $xxxxxxxx               |
+12 |                                        |
 13 |                                        |
-14 |                                        |
-15 |BASIC      OK   REV C                   |
-16 |                                        |
-17 |CARTRIDGE  BANK 12 OF 35                |
-18 |CRC32 SELF-TEST $xxxxxxxx               |
-19 |CRC32 BASIC     $xxxxxxxx               |
-20 |                                        |
+14 |BASIC      OK   REV C                   |
+15 |                                        |
+16 |CRC32 OS        $xxxxxxxx               |
+17 |CRC32 SELF-TEST $xxxxxxxx               |
+18 |CRC32 BASIC     $xxxxxxxx               |
+19 |                                        |
+20 |CARTRIDGE  BANK 12 OF 35                |
 21 |                                        |
-22 |S/SELECT/<=SKIP                         |
+22 |S/SELECT/<=SKIP              TEST 1: ROM|
 23 |                                        |
 ```
 
 ## 26. Test 2, good
 
 ```
- 0 |TEST 2: KEYBOARD               XL/XE    |
- 1 |PASS                                    |
+ 0 |PASS                                    |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -756,22 +756,22 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 12 | rows 8 to 12)                          |
 13 |PLAIN=TO DO  INVERSE=DONE  BLINK=HELD   |
 14 |KEYS LEFT: 0                            |
-15 |                                        |
-16 |KEYBOARD   OK                           |
+15 |KEYBOARD   OK                           |
+16 |                                        |
 17 |                                        |
 18 |                                        |
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON     TEST 2: KEYBOARD|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 27. Test 2, POKEY out
 
 ```
- 0 |TEST 2: KEYBOARD               XL/XE    |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -785,22 +785,22 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 12 |                                        |
 13 |                                        |
 14 |                                        |
-15 |                                        |
-16 |KEYBOARD   CAN'T TEST                   |
+15 |KEYBOARD   CAN'T TEST                   |
+16 |                                        |
 17 |                                        |
 18 |                                        |
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON     TEST 2: KEYBOARD|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 28. Test 3, good
 
 ```
- 0 |TEST 3: CONSOLE                XL/XE    |
- 1 |PASS                                    |
+ 0 |PASS                                    |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -815,21 +815,21 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 13 |                                        |
 14 |                                        |
 15 |                                        |
-16 |                                        |
-17 |CONSOLE    OK                           |
+16 |CONSOLE    OK                           |
+17 |                                        |
 18 |                                        |
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON      TEST 3: CONSOLE|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 29. Test 3, GTIA out
 
 ```
- 0 |TEST 3: CONSOLE                XL/XE    |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -844,21 +844,21 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 13 |                                        |
 14 |                                        |
 15 |                                        |
-16 |                                        |
-17 |CONSOLE    CAN'T TEST                   |
+16 |CONSOLE    CAN'T TEST                   |
+17 |                                        |
 18 |                                        |
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON      TEST 3: CONSOLE|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 30. Test 4, good
 
 ```
- 0 |TEST 4: JOYSTICKS              400/800  |
- 1 |PASS                                    |
+ 0 |PASS                                    |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -874,20 +874,20 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 14 |                                        |
 15 |                                        |
 16 |                                        |
-17 |                                        |
-18 |JOYSTICKS  OK                           |
+17 |JOYSTICKS  OK                           |
+18 |                                        |
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON    TEST 4: JOYSTICKS|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 31. Test 4, PIA out
 
 ```
- 0 |TEST 4: JOYSTICKS              XL/XE    |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -903,20 +903,20 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 14 |                                        |
 15 |                                        |
 16 |                                        |
-17 |                                        |
-18 |JOYSTICKS  CAN'T TEST                   |
+17 |JOYSTICKS  CAN'T TEST                   |
+18 |                                        |
 19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON    TEST 4: JOYSTICKS|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 32. Test 5, good
 
 ```
- 0 |TEST 5: PADDLES                XL/XE    |
- 1 |PASS                                    |
+ 0 |PASS                                    |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -933,19 +933,19 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 15 |                                        |
 16 |                                        |
 17 |                                        |
-18 |                                        |
-19 |PADDLES    OK                           |
+18 |PADDLES    OK                           |
+19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON      TEST 5: PADDLES|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 33. Test 5, POKEY out
 
 ```
- 0 |TEST 5: PADDLES                XL/XE    |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -962,19 +962,19 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 15 |                                        |
 16 |                                        |
 17 |                                        |
-18 |                                        |
-19 |PADDLES    CAN'T TEST                   |
+18 |PADDLES    CAN'T TEST                   |
+19 |                                        |
 20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON      TEST 5: PADDLES|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 34. Test 6, good
 
 ```
- 0 |TEST 6: SOUND                  XL/XE    |
- 1 |PASS                                    |
+ 0 |PASS                                    |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -992,18 +992,18 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 16 |                                        |
 17 |                                        |
 18 |                                        |
-19 |                                        |
-20 |SOUND      OK                           |
+19 |SOUND      OK                           |
+20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON        TEST 6: SOUND|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 35. Test 6, POKEY out
 
 ```
- 0 |TEST 6: SOUND                  XL/XE    |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -1021,18 +1021,18 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 16 |                                        |
 17 |                                        |
 18 |                                        |
-19 |                                        |
-20 |SOUND      CAN'T TEST                   |
+19 |SOUND      CAN'T TEST                   |
+20 |                                        |
 21 |                                        |
-22 |SPACE/START/>=GO ON                     |
+22 |SPACE/START/>=GO ON        TEST 6: SOUND|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
 ## 36. Test 7, page 1
 
 ```
- 0 |TEST 7: PICTURE                XL/XE    |
- 1 |TESTING                                 |
+ 0 |TESTING                                 |
+ 1 |                                        |
  2 |                                        |
  3 |VIDEO: NTSC                             |
  4 |LUMINANCE: 8 STEPS, BLACK TO WHITE      |
@@ -1048,20 +1048,20 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 14 |                                        |
 15 |                                        |
 16 |                                        |
-17 |(the ATARI sprites, 17 to 20)           |
+17 |(the ATARI sprites, 17 to 19)           |
 18 |                                        |
 19 |                                        |
-20 |                                        |
-21 |PICTURE                                 |
-22 |COLORS RIGHT?  Y/START  X/<             |
-23 |                                        |
+20 |PICTURE                                 |
+21 |                                        |
+22 |                         TEST 7: PICTURE|
+23 |COLORS RIGHT?  Y/START  X/<             |
 ```
 
 ## 37. Test 7, ANTIC or GTIA out
 
 ```
- 0 |TEST 7: PICTURE                XL/XE    |
- 1 |NOT ALL TESTED                          |
+ 0 |NOT ALL TESTED                          |
+ 1 |                                        |
  2 |                                        |
  3 |                                        |
  4 |                                        |
@@ -1080,9 +1080,9 @@ A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST,
 17 |                                        |
 18 |                                        |
 19 |                                        |
-20 |                                        |
-21 |PICTURE    CAN'T TEST                   |
-22 |SPACE/START/>=GO ON                     |
+20 |PICTURE    CAN'T TEST                   |
+21 |                                        |
+22 |SPACE/START/>=GO ON      TEST 7: PICTURE|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
