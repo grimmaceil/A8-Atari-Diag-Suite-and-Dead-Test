@@ -3868,13 +3868,14 @@ def op_suite_menu_checks():
         xl = x == 'xl'
         good = {**(OPX if xl else OP8), **({'XOS': 'K2', 'BASIC': 'OK'} if xl else {})}
         # POKEY out: MOVE to the long test (OPTION; up), START or right runs it, right ends it after its pass and leaves its summary, no
-        # letter or arrow of it another font's (the 400/800: a bad bit's summary)
+        # letter or arrow of it another font's (the 400/800: a bad bit's summary; its bit
+        # clear of copy A and of copy B, $8000-$A7FF: a bad bit there and copy B is never run)
         walk = [('RAM TEST  &&=GO ON@1', 'CON:START'), ('~CARTRIDGE  BANK 1', 'CON:SELECT'), ('TEST 1&&=GO ON@1', 'CON:START'),
                 *[('~|MENU @1', 'JOY:UP' if xl else 'CON:OPTION')] * 3, ('~|MENU @1', 'JOY:RIGHT' if xl else 'CON:START'),
                 ('~=END AFTER PASS@3', 'JOY:RIGHT'), ('~ENDING AFTER PASS', '-'), ('~#summary#@2', 'JOY:RIGHT'), ('~|MENU @1', '-')]
         out[f'op-suite-menu-long-{x}'] = (
             'diag-cart-8mbit.car', m + SUITE + SFONT + ['--dtres', dtres(**{n: v for n, v in {**GOODDT[x], 'POKEY': 'GONE'}.items() if n != 'BASIC'}), '--nopokey']
-            + ([] if xl else ['--stuck', '9000-9100:5:0']) + sum((['--on', *w] for w in walk), []) + ['--onend', '0.5'],
+            + ([] if xl else ['--stuck', '7000-7100:5:0']) + sum((['--on', *w] for w in walk), []) + ['--onend', '0.5'],
             [('out', f'on {len(walk) - 1}:', 300), ('out', '!font:', 300)])
         nopia = {k: v for k, v in OPNOPIA.items() if xl or k in CHOICE}
         three = {**good, 'PIA': 'GONE', 'POKEY': 'GONE', 'B2': 0x50, **nopia, **OPNOPOKEY, 'OWN': 'CANT'} | ({'BASIC': 'CANT2'} if xl else {})

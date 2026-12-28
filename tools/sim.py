@@ -2838,7 +2838,7 @@ def _main():
 
     stuck, xstuck = [], []                 # (--stuck, each given)
     for spec in a.stuck:
-        if spec[0] in 'xa':
+        if spec.startswith(('x', 'ax:')):
             bank, bit, lvl = spec.lstrip('x').split(':')
             m = 1 << (int(bit) - 1)
             xstuck.append((bank if bank == 'ax' else int(bank), 0xFF if int(lvl) else 0xFF ^ m, m if int(lvl) else 0))

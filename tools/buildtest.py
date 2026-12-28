@@ -171,6 +171,8 @@ def deploy_same_number_refuses():
         (t / d).mkdir()
         for i, n in enumerate(names):
             (t / d / n).write_bytes(bytes(range(i, i + 64)) * 4)
+    (t / 'build').mkdir()               # a deploy follows a build: its KNOWN GAPS line imports deadtest.py, which reads this
+    shutil.copy2(ROOT / 'build' / 'rows.json', t / 'build')
     one = t / 'carts' / 'diag-cart-8mbit-v0.16.1.car'
     bad = []
     changed = bytearray(one.read_bytes())
