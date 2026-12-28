@@ -3351,9 +3351,9 @@ def board_still(seen, done, late=()):
         first, over = not over, over or p[0] == done[0]
         if p[0] not in ('TESTING', done[0]):
             miss.append(f'{t} s, no page: {p[0]!r}')
-        elif over:      # (the keys follow the verdict in the same millisecond: the look that has the verdict first may be before them)
-            miss += [f'{t} s, finished, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, done))
-                     if g != w and not (first and n >= 22 and (not g or not g[:19].strip()))]
+        elif over:      # (the keys follow the verdict in the same millisecond: the look that has the verdict first may be before
+            miss += [f'{t} s, finished, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, done))   # them, or in one)
+                     if g != w and not (first and n >= 22 and (not g or not g[:19].strip() or w.startswith(g)))]
         else:
             blank += [f'{t} s, line {n} blank' for n in sorted(up) if i and done[n] and not p[n]]
         up |= {n for n in range(24) if p[n]}

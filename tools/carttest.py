@@ -1410,7 +1410,10 @@ CHECKS = {
            ('-again', ['--gtiadead'], '21:20:0.2,32:70:0.2,3E:74:0.2', 'START:38,START:66.4', 80),)},
     **{f'rm-skip-long{c}': ('diag-cart-8mbit.car',
                             m + ['--kb', key + ',30:70:0.2,21:90:0.2,21:112:0.2', '--con', 'START:38,START:66.4'],
-                            [(90, 112, 'END AFTER PASS'), (106, 112, '#summary'), (119.5, '|0-7=TEST'), (119.5, want)])
+                            # (the long test's prompt from its page's first look, 76 s: after the press at 90 it is up
+                            # again only between the refresh check's dark seconds and ENDING AFTER PASS, a redraw at
+                            # 96.0 s that a walk 20 ms shorter, none with no expansion, moved onto the look)
+                            [(72, 112, 'END AFTER PASS'), (106, 112, '#summary'), (119.5, '|0-7=TEST'), (119.5, want)])
        for c, m, key, want in (('', ['--gtiadead'], '21:20:0.2', 'GTIA       BAD: '),
                                ('-good', [], GO8M_KEY, ' 0|NOT ALL TESTED\n'))},
     'found-xl-good': ('diag-32k-xl-xe.cas', XL3 + ['--con', 'START:62'], [(68, '|0-7=TEST'), (68, ' XL/XE 64K\n')]),      # (the machine: the menu's row 23)
