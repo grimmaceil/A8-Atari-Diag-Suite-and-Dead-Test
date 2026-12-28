@@ -695,8 +695,9 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   (JED 2.0) is $CFFF alone and wakes at $FF; bank 0 is its main RAM. The long test does the same after page $0F
   (`ramtest.asm`'s `ax0`), and its copy B is at $8000 on a 48K 400/800 as on an XL/XE: from $3400 up it lay in the
   card's window, and its first $FF to $0FC0 took its next instruction away. Not cured: such a card with less than
-  48K, or with a BASIC in, where copy B has no room at $8000. Checks: `op-axlon-*`, `op-suite-ram-axlon`,
-  `mem-axlon*`, `mem-page0f`.
+  48K, or with a BASIC in, where copy B has no room at $8000. The RAM test sets no bank: its own writes to page $0F leave any
+  in, and that one is tested. Checks: `op-axlon-*`, `op-suite-ram-axlon`, `mem-axlon*`, `ram*-axlon*`, `mem8k-axlon*`,
+  `mem-page0f`.
 - **An empty bank** is stage B's: all eight bits went wrong. $2000-$3FFF is
   read by itself first, and $6000-$7FFF in BANK 2's row; for the other banks one page is read against pass 1's
   bytes (`EMPTY`). A bus with nothing on it, steady or noisy, gets every bit

@@ -846,6 +846,14 @@ CHECKS = {
                                     ('-cart-basic', 'cfff', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 140, 1))},
     'mem-axlon-bit': ('diag-16k-memtest.cas', ['--axlon', 'core', '--stuck', 'ax:3:1'],
                       [(102, 'B2 D2  FIRST 1  FAILED 2/2'), *((102, f'!B{b} D') for b in (1, 3, 4, 9)), (102, '!B2 D1')]),
+    # ... the RAM test's tapes and the 8K memory test: guards. The RAM test asks for no bank, its own writes to page $0F
+    # leave any in: the bit is in all of them
+    **{f'{n}-axlon{x}': (f'diag-{f}.cas', ['--axlon', 'core', *s], [(t, w), *((t, '!' + b) for b in bad)])
+       for n, f, t, runs in (
+           ('ram16k', '16k-01-ram', 40, (('BANK 2     OK', ('BAD:',)), ('BANK 2     BAD: BIT 2', ('BANK 1     BAD', 'BANK 3     BAD')))),
+           ('ram8k', '8k-01-ram', CART_T, (('ALL RAM PASSED', ('fail',)), ('BANK 2 $4000-$7FFF  fail\n 8|  BITS D2', ('BANK 1 $0000-$3FFF  fail', 'BANK 3 $8000-$BFFF  fail')))),
+           ('mem8k', '8k-memtest', 150, (('PASSES 2', ('B1 D', 'B2 D', 'B3 D')), ('B2 D2  FIRST 1', ('B1 D', 'B3 D')))))
+       for x, s, (w, bad) in zip(('', '-bit'), ((), ('--stuck', 'ax:3:1')), runs)},
     'mem-page0f': ('diag-16k-memtest.cas', ['--stuck', '0F00-1000:5:1', '--stuckat', '29:32'],
                    [(50, 'B1 D4  FIRST 1'), *((50, f'!B{b} D') for b in (2, 3, 4, 9))]),
 

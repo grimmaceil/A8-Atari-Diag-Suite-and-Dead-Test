@@ -867,11 +867,11 @@ or bit means that chip or the board, not a card you can swap. The page tests 64K
 extra RAM at most, however much the board has.
 
 **An Axlon-type RAM card in an 800** is bank 2, in many banks of its own.
-The dead test, the RAM test and the memory test check its bank 0; the
-others aren't tested. Up to v0.16.34 the dead test called a good card
-`BANK 2     BAD: NO RAM` where it also takes its bank number at $0FC0-$0FFF, as
-Axlon's own do, and the memory test stopped on a blank screen; the
-standalone dead test still says `NO RAM` for it. The
+The dead test and the memory test check its bank 0; the RAM test checks
+whichever bank is in. The others aren't tested. Up to v0.16.34 the dead
+test called a good card `BANK 2     BAD: NO RAM` where it also takes its bank
+number at $0FC0-$0FFF, as Axlon's own do, and the memory test stopped on a
+blank screen; the standalone dead test still says `NO RAM` for it. The
 memory test needs 48K, and no BASIC cartridge, with such a card.
 
 **The OS** can be any the board's flash holds. The ones these boards come

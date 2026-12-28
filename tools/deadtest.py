@@ -2032,9 +2032,9 @@ def _op_page(m, res, fl, after, blind, low, pace, screens, events, out):
     else:
         tests = [p for s, p in page if s < sw[end][0] / LPS]
         looks = [(s, p) for s, p in page if s > sw[end][0] / LPS + 1.2]
-        for p, q in zip(tests, tests[1:] + [p for _, p in looks[:1]]):     # (and the next look: it has all of a line
-            miss += [f'at the tests, line {n}: {g!r}' for n, (g, w) in enumerate(zip(p, want))      # this one met half written)
-                     if not (w.startswith(g) and q[n:n + 1] == [w]) and g != (t['lines']['TESTING'] if n == 1 else t['lines']['GO'] if n == 22 else '' if n == 23 else w) and not (g in names and w.startswith(g))
+        for p, q in zip(tests, tests[1:] + [p for _, p in looks[:1]]):     # (and the next look: it has the XL/XE's OS line
+            miss += [f'at the tests, line {n}: {g!r}' for n, (g, w) in enumerate(zip(p, want))      # whole, that this one met between its OK and its name, 0.2 ms)
+                     if not (g == 'OS         OK' and w.startswith(g) and q[n:n + 1] == [w]) and g != (t['lines']['TESTING'] if n == 1 else t['lines']['GO'] if n == 22 else '' if n == 23 else w) and not (g in names and w.startswith(g))
                      and (g[11:], w[11:]) != ('OK', 'BAD: UNSTABLE')][:2]      # (the page's own find)
         miss += [f'at {s:.1f} s: {[(n, g, w) for n, (g, w) in enumerate(zip(p, want)) if g != w] or len(p)}' for s, p in looks if p != want][:3]
         miss += [f'{len(tests)} looks at the tests, {len(looks)} at the page'] * (not tests or len(looks) < 3)

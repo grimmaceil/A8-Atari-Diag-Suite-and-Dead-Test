@@ -58,6 +58,7 @@ D54388A0 repl  fp    FASTCHIP        | FASTCHIP
 8D208898 repl  800   OS-B FOR XL     | OS-B FOR XL
 
 # Replacements, XL/XE: the top 16, and those in the flash of an Incognito (461DA801, 0547F499) and an Ultimate 1MB (5166E00B)
+# (461DA801 calls itself 2.80-test41: more than a name's 15 characters hold)
 BFA09B66 repl  xl    OMNIMON XL      | OMNIMON XL
 64B77137 repl  xl    RAMROD XL       | RAMROD XL
 E4BF5B98 repl  xl    OMNIVIEW XE 5   | OMNIVIEW XE 5
