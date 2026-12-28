@@ -35,7 +35,10 @@
 ;   XR_FILL bank XRV filled: a byte holds its place in its page, its page and its bank, so a bank or a page that
 ;           answers for another reads wrong. XR_READ the same read back: XRE the bank's bad bits, XRN how many
 ;           bytes, XRF the first: where, what was written, what it read. About 0.3 s a bank each (15, 16 cycles a byte)
-xrset	lda MACHINE
+xrset	lda RAMTOP		; (first: with no RAM at $7FFF nothing is written, xlive's look at port B neither)
+	cmp #$80
+	bcc xs_n
+	lda MACHINE
 	.ifdef ONE32
 	beq xs_n
 	.else
@@ -45,10 +48,7 @@ xrset	lda MACHINE
 	bne xs_n
 	jsr xlive
 	bcs xs_n
-xs_r	lda RAMTOP
-	cmp #$80
-	bcc xs_n
-	ldx #0
+xs_r	ldx #0
 xs_c	lda xr_src,x
 	sta XRAT,x
 	inx
@@ -275,6 +275,11 @@ xrun0	lda SCRPG
 	lda #0
 	sta DMACTL
 xu_i	jsr xcount
+	lda X4			; (the pass's beeps, one a bank: banks 5 to 8 are four more; an expansion's, up to 255, aren't beeped)
+	and #4
+	clc
+	adc NBANKS
+	sta NBANKS
 	lda X4			; no bank (no walk too): XPH $FF, and xstep is done at once: XR_NEXT may not be there,
 	ora NXB			; and a walk again would leave its 0 at a 52K board's $CFFF
 	cmp #1

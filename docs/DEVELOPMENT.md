@@ -1741,9 +1741,9 @@ table: 52 cycles a byte, 0.23 s a bank of the cartridge's where it was 1.62 s. T
   the long test".
 - **The readers** (`t1_low`) go to `BWAT` = $0100, the bottom of the stack page, since the table
   has $0600: the stack starts at $01FF and, with interrupts off, is about 15 bytes deep at most while
-  a reader runs (the simulator prints the lowest S, and `op-suite-rom-*` check it: `S_LOW`, $F0),
+  a reader runs (the simulator prints the lowest S, and `op-suite-rom-*` check it: `S_LOW`, $EF),
   and the build stops if the readers reach $01C0 (`BWTOP`).
-- **The counter** is row 17: `CARTRIDGE  BANK n OF m` before each bank is read (m = `SKBANKS` = `MENUBK` + 1:
+- **The counter** is row 20: `CARTRIDGE  BANK n OF m` before each bank is read (m = `SKBANKS` = `MENUBK` + 1:
   every bank the image uses, 0 to the menu's, in order: the suite's, the long memory test's image, the dead
   test's with its words, test 2's, test 7's, the menu's; `mkcar.py` gives each its CRC32). Not read: a bank's
   last 256 bytes (the tail, where the CRC32 itself is) and the free banks after the menu's (the tail alone).
@@ -2951,7 +2951,9 @@ times (`_late`).
   `S1KEEP`): its stage 2 (part 3) retook stage 1's BSS page at each entry,
   the test again's too, after its loader-area march had filled it: `XL/XE
   RAM 27K PAL, FAILURES: 9` on a good 48K 400/800. A copy is kept in the
-  page above its BSS (RAM stage 1 proved) and put back (`ram8k-again`).
+  font copy's last page (RAM stage 1 proved; characters $60-$7F, which no line of this part shows, so they
+  aren't copied) and put back (`ram8k-again`, `3w-S3.*8k01x-retest-*`). It was the page above its BSS until
+  the board's longer program put that page on the font copy itself: the test again hung.
 - **A ROM turn's screen comes on at its title row** (`romid/turn.asm`):
   `KSETUP` turned ANTIC on mid-frame with DLIST still the last list
   written, so every candidate's line showed for most of a frame. `SETDL

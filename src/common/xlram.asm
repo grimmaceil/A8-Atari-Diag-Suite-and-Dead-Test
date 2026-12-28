@@ -91,7 +91,11 @@ underos	inc OSRAM		; an XL/XE
 	sta PTR+1
 	lda #>FONT
 	sta SPTR+1
+	.ifdef S1KEEP
+	ldx #>[S1KEEP-FONT]	; (its last page is stage 1's results' there: stage2.asm)
+	.else
 	ldx #4
+	.endif
 uo_cp	lda (PTR),y
 	sta (SPTR),y
 	iny

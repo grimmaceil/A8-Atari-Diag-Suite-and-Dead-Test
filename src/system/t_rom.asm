@@ -58,7 +58,7 @@ CRCT1	= $0600
 CRCT0	= $0700
 	.ifdef ROM
 BWAT	= $0100			; t1_low's copy: the bottom of the stack's page (the stack is at most
-BWTOP	= $01C0			; 15 deep then: deadtest.py's stack_low)
+BWTOP	= $01C0			; 16 deep then: deadtest.py's stack_low)
 T1D	= BWAT-t1_low
 	.else
 T1D	= 0			; (a tape runs it where it is)

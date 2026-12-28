@@ -96,8 +96,8 @@ S1LOADPG = $08
 FONT	= $3800			; ROM font copy while the OS is switched out
 S2LOAD	= $2000
 S1LOADPG = $08
-S1KEEP	= BSS+$100		; (PARTS: stage 1's page kept, entry2: above this
-	.endif			; one's, RAM stage 1 proved, below the font copy)
+S1KEEP	= FONT+$300		; (PARTS: stage 1's page kept, entry2: the font copy's last page, characters $60-$7F,
+	.endif			; which no line here shows, so it isn't copied: RAM stage 1 proved, and no room below)
 
 	opt h-
 	org S2LOAD
