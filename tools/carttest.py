@@ -697,20 +697,18 @@ def cmembss0():
                  if len(p) == 3 and p[2] == 'BSS'), 0) if path.exists() else 0
 
 
-def membss(xl):
+def membss():
     """diag-16k-memtest's copy B's BSS page, where the long test runs from
     at a pass's end (BOUNCE: copy A's BSS label plus the distance to copy B,
-    BOFF pages on a 400/800 (MACHINE 0), BOFFXL on an XL/XE), from the
+    BOFFXL pages on an XL/XE and a 48K 400/800, every run here), from the
     build's labels; 0 with no build yet (a check then peeks the wrong page
     and fails). (Read as the checks' table is made, as deadtest.py's
     chipbank().)"""
     path = BUILD / 'diag-16k-memtest.lab'
     if not path.exists():
         return 0
-    text = path.read_text(encoding='latin-1')
-    lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in text.splitlines()) if len(p) == 3}
-    boff = int(re.search(r' -d:BOFF=\$([0-9A-Fa-f]+)', text)[1], 16)
-    return lab['BSS'] + 256 * (lab['BOFFXL'] if xl else boff)
+    lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in path.read_text(encoding='latin-1').splitlines()) if len(p) == 3}
+    return lab['BSS'] + 256 * lab['BOFFXL']
 
 
 def _rcleared(screens, events, out):
@@ -835,6 +833,21 @@ CHECKS = {
     **{f'mem-600xl{x}': (f, ['--xl', '--ram', '0x4000', '--floatnoise', '--seed', '11'] + a, [(t, 'PASSES 3'), *((t, f'!B{b} D') for b in (4, 5, 9)), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
        for x, f, a, t0, t in (('', 'diag-16k-memtest.cas', [], 0, 65), ('-disk', 'diag-16k-memtest.atr', [], 0, 65),
                               ('-cart', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 115))},
+
+    # the long test on a 48K 800 with an Axlon-type RAM card (sim.py's --axlon), whose bank a byte written to page $0F
+    # switches: two passes and nothing red; a bit stuck in the card found, BANK 2's; the tape, the cartridge's (menu 9).
+    # v0.16.34 on the core's: copy B lay at $3000-$57FF, in the card's window, and its first $FF to $0FC0 took its own next
+    # instruction away (blank for good from 28 s). -basic: a ROM at $A000 once the cartridge is off (an Incognito's own BASIC
+    # on): no copy B at $8000. mem-page0f: page $0F is still marched: a bit stuck there in copy B's half alone is BANK 1's
+    **{f'mem-axlon{n}': (f, ['--axlon', x] + a, [(t, f'PASSES {p}'), *((t, f'!B{b} D') for b in (1, 2, 3, 4, 9)), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
+       for n, x, f, a, t0, t, p in (('', 'core', 'diag-16k-memtest.cas', [], 0, 78, 2), ('-cfff', 'cfff', 'diag-16k-memtest.cas', [], 0, 78, 2),
+                                    ('-basic', 'cfff', 'diag-16k-memtest.cas', ['--basic', '@BASIC'], 0, 78, 2),
+                                    ('-cart', 'core', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 0, 140, 1),
+                                    ('-cart-basic', 'cfff', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 140, 1))},
+    'mem-axlon-bit': ('diag-16k-memtest.cas', ['--axlon', 'core', '--stuck', 'ax:3:1'],
+                      [(102, 'B2 D2  FIRST 1  FAILED 2/2'), *((102, f'!B{b} D') for b in (1, 3, 4, 9)), (102, '!B2 D1')]),
+    'mem-page0f': ('diag-16k-memtest.cas', ['--stuck', '0F00-1000:5:1', '--stuckat', '29:32'],
+                   [(50, 'B1 D4  FIRST 1'), *((50, f'!B{b} D') for b in (2, 3, 4, 9))]),
 
     # the RAM test with a cartridge over RAM (a 48K 800, BASIC in): the
     # warning (nine white clicks) before the test, bank 3 CART IN WAY, the
@@ -1647,7 +1660,7 @@ CHECKS = {
     # address and values stayed (D3 Task 12b's review)
     **{f'mem-{c}-retest': ('diag-16k-memtest.cas',
                            m + ['--stuck', 'B000-B100:5:0', '--kb', f'21:20:0.25,28:{r}:3',
-                                '--bss', hex(membss(c == 'xl')), '--peek', '40-CD'],
+                                '--bss', hex(membss()), '--peek', '40-CD'],
                            [(t0, t0 + 6, 'B3 D4  FIRST 1'), (t1 - 1.5, t1, 'SPACE/START/]=END AFTER PASS'),
                             ('fn', t1, _rcleared)])
        for c, m, r, t0, t1 in (('xl', XL3, 49.5, 44, 60), ('800', [], 42, 36, 52.5))},
@@ -1795,7 +1808,7 @@ CHECKS.update({
                              '--bss', hex(imgbss('diag-32k-xl-xe')), '--peek', 'E0-F0']),
         [('fn', 360, functools.partial(controls._nopic, 360, controls.NTRUN['gtia'] | controls.NTRUN['antic'], end=_nextround))])
        for x, m in (('', []), ('-xl', XL3))},
-    'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'] + controls.mempeek('16kmem', False),
+    'si-tape-memtest-nogtia': ('diag-16k-memtest.cas', ['--nogtia'] + controls.mempeek('16kmem'),
                                [('fn', 150, _nostop)]),
 })
 

@@ -12,7 +12,7 @@
 # (//nas/share/ATARI800/_sysroms, '... - CRC 0E86D61D.rom').
 # KIND: atari (a production ROM: PASS) or repl (a replacement: named, NOT
 # ATARI, never a pass). FIT: 800 (10K, $D800-$FFFF: the FP chip, the $E000
-# and $F000 chips), fp (2K, $D800-$DFFF), xl (16K, $C000-$FFFF), basic (8K),
+# and $F000 chips; of a 16K file its last 10K), fp (2K, $D800-$DFFF), xl (16K, $C000-$FFFF), basic (8K),
 # game (8K: the XEGS's built-in game, $A000-$BFFF with PORTB bit 6 = 0).
 # SCREEN-NAME: the dead test's name (up to 15 characters, the font's 64).
 # ROMTAB-NAME: as test 1 shows it: after "REV " for an Atari ROM, the whole
@@ -53,8 +53,11 @@ BDCA01FB atari game  MISSILE COMMAND | MISSILE COMMAND
 D54388A0 repl  fp    FASTCHIP        | FASTCHIP
 6B787243 repl  800   NEWELL OSN 6.01 | NEWELL OSN 6.01
 306064D2 repl  800   ALTIRRAOS 3.44  | ALTIRRAOS 3.44
+# (an Ultimate 1MB's flash, slot 2: rev B with 3 bytes changed, in a 16K file whose last 10K is a 400/800's set. Nothing
+# in it tells its machine, so an XL/XE that runs it gets the 400/800's page, as the machine itself runs it)
+8D208898 repl  800   OS-B FOR XL     | OS-B FOR XL
 
-# Replacements, XL/XE: the top 16
+# Replacements, XL/XE: the top 16, and those in the flash of an Incognito (461DA801, 0547F499) and an Ultimate 1MB (5166E00B)
 BFA09B66 repl  xl    OMNIMON XL      | OMNIMON XL
 64B77137 repl  xl    RAMROD XL       | RAMROD XL
 E4BF5B98 repl  xl    OMNIVIEW XE 5   | OMNIVIEW XE 5
@@ -71,3 +74,6 @@ A01830AD repl  xl    BIBOMON         | BIBOMON
 10ABFD80 repl  xl    OLDRUNNER       | OLDRUNNER
 2E2C0630 repl  xl    MYIDE 4.3E      | MYIDE 4.3E
 2EEE705F repl  xl    ALTIRRAOS 3.44  | ALTIRRAOS 3.44
+461DA801 repl  xl    ALTIRRAOS 2.80  | ALTIRRAOS 2.80
+5166E00B repl  xl    ALTIRRAOS 3.20  | ALTIRRAOS 3.20
+0547F499 repl  xl    QMEG-OS 4.04    | QMEG-OS 4.04

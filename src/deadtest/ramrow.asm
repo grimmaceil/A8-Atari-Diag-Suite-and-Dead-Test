@@ -63,6 +63,25 @@ LK	= 0
 	.endif
 .endm
 
+; AXBANK0 next: 0 to $CFFF right after page $0F, on every turn, then A the next page's byte.
+; An Axlon-type RAM card (an 800's; the MiSTer core's 4MB) puts one of its banks at
+; $4000-$7FFF by a byte written to $CFC0-$CFFF, and Axlon's own $0FC0-$0FFF too (A14, A15
+; not decoded): page $0F's 64 bytes then switched the bank between a turn's writes, and
+; BANK 2 of a good card read BAD: NO RAM. Before the turn's first write from $4000 up,
+; so all of BANK 2's bytes are in bank 0, whatever bank the card woke in.
+; It hides no fault: a decoder that lands $CFFF on RAM the row tests ($0FFF, $4FFF, $8FFF)
+; leaves a 0 there that one of the two passes finds. Elsewhere: a stock 400/800 has nothing
+; there; a 52K one RAM that no row tests (page $CF never can be, for this); an XL/XE its OS
+; ROM; an Incognito or Ultimate 1MB in XL/XE mode its flash, where a lone 0 is no command
+; (those start $AA at $555). An OS in battery RAM with its write switch on loses that byte.
+; 8 cycles a turn; X (the byte), S and V kept.
+.macro AXBANK0
+	lda #0
+	sta $CFFF
+	txa
+	eor #:1
+.endm
+
 ; WROTE pass: every page is written: on to the row's own reading, 8 ms later: stage B's
 ; writes had ANTIC's share with them (1,100 cycles a frame), these don't. (V kept.)
 .macro WROTE
@@ -184,7 +203,11 @@ rr_1	RLOOK
 	.if [.r<SP] .or [.r>=SP+8]
 	sta.w $100*.r,x
 	.endif
+	.if .r=$0F
+	AXBANK0 $10
+	.else
 	eor #[.r^[.r+1]]
+	.endif
 	.endr
 	inx
 	beq *+5
@@ -198,7 +221,11 @@ rr_3	RLOOK
 	.if [[$9F-.r]<SP] .or [[$9F-.r]>=SP+8]
 	sta.w $100*[$9F-.r],x
 	.endif
+	.if .r=$90		; (page $0F)
+	AXBANK0 $F1		; ($0E EOR $FF)
+	.else
 	eor #[[$9F-.r]^[$9E-.r]]&$FF
+	.endif
 	.endr
 	inx
 	beq *+5

@@ -324,7 +324,7 @@ def main():
             old = VERLINE.search(BUILDPY.read_bytes())[0]
             step('bump', ['build.py', '--bumponly'])
         if 'sync' in steps:
-            secs = simpool.sync(hub, dirs=('tools', 'src', 'docs')
+            secs = simpool.sync(hub, dirs=('tools', 'src', 'docs', '.superpowers/sysroms')
                                 + (() if 'build' in steps else ('build',)),
                                 files=('README.md', 'CHANGELOG.md'))
             print(f'{hub["name"]}: the tree copied, {secs:.0f} s', flush=True)

@@ -1002,6 +1002,13 @@ hexd	and #$0F
 hd_n	adc #CH_0		; (C = 0)
 	jmp putc
 
+	icl 'pagetab.asm'	; the CRC-16 table, the chips and their pages
+ETABTOP	= [etabend-1]/256+1	; the page after the last entry's
+romend
+
+	.align $400
+FONTROM	ins '../../build/dtfont.bin'	; the dead test's font (tools/mkfont.py)
+; (the texts and the display list here, behind the font: the tables fill the room before it)
 s_vary	dta 9,d'BITS VARY'
 s_addr	dta 11,d'THE ADDRESS'
 s_all	dta 5,d'ALL $'
@@ -1040,13 +1047,6 @@ title	dta d' ROM MAP'*		; the version at the right, as the dead test's
 	.endif
 	dta [VPAT-VPAT/10*10+$90]
 	.endif
-
-	icl 'pagetab.asm'	; the CRC-16 table, the chips and their pages
-ETABTOP	= [etabend-1]/256+1	; the page after the last entry's
-romend
-
-	.align $400
-FONTROM	ins '../../build/dtfont.bin'	; the dead test's font (tools/mkfont.py)
 	.if *>$BFFA
 	.error "the ROM map runs into the cartridge header"
 	.endif

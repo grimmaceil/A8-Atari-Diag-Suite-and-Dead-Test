@@ -26,6 +26,17 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
   --leak LO-HI:SECS        e.g. 8000-9000:3 = a refresh fault: a page there
                            forgets (reads $00) once SECS pass with no CPU
                            access to it (any access refreshes its row)
+  --axlon core|cfff        a 400/800's Axlon-type card: a byte written to its
+                           register puts one of 256 banks of 16K at
+                           $4000-$7FFF, and lands in the RAM there too. core:
+                           the MiSTer core's (address_decoder.vhdl), the
+                           register at $CFC0-$CFFF and, its "low copy", at
+                           $0FC0-$0FFF, in main RAM; bank 0 at power-on, and
+                           bank 0 is the card's, not main RAM's. cfff: the
+                           Incognito's (its CPLD's equations), $CFFF alone, bank
+                           $FF at power-on, bank 0 main RAM. An axlon: line
+                           gives the writes and the bank at the end. --stuck
+                           ax:BIT:LEVEL: a bit of the card, in every bank
 Cartridges and the empty bus:
   --basic FILE --slot      the 8K ROM is a cartridge in the slot on an XL/XE
                            too: TRIG3 reads 1 and PORTB bit 1 can't switch it
@@ -755,6 +766,8 @@ class Atari:
         self.ext = bytearray(0x10000)
         self.xstuck = [] if xstuck is None else [xstuck] if isinstance(xstuck, tuple)             else list(xstuck)    # [(bank, andmask, ormask)] in extended RAM
         self.xealias = False
+        self.axlon = None        # --axlon: core or cfff; the bank in; the writes to its register
+        self.axbank = self.axn = 0
         self.flaky = None        # (lo, hi, mask, probability, from line): --flaky
         self.leak = None         # (lo, hi, lines): --leak, a refresh fault
         self.ltouch = {}         # --leak: page -> the line of its last access
@@ -1147,7 +1160,8 @@ class Atari:
         a &= 0xFFFF
         if self.caron and 0xA000 <= a < 0xC000:
             return self.car[self.carbank * 0x2000 + a - 0xA000]
-        return self.ram[a]
+        x = self._ext(a) if self.axlon else None      # (an Axlon-type card decodes the bus, whoever drives it)
+        return self.ram[a] if x is None else self.ext[x]
 
     def _glitch_ldx(self):
         """--piaglitch SECS:store or SECS:ctl: its misread is due (SECS
@@ -1554,7 +1568,7 @@ class Atari:
         if x is not None:
             v = self.ext[x]
             for bank, am, om in self.xstuck:      # (none: no loop)
-                if x >> 14 == bank:
+                if bank in (x >> 14, 'ax'):
                     v = (v & am) | om
             return v
         a = self._map(a)
@@ -1571,6 +1585,9 @@ class Atari:
         return v
 
     def __setitem__(self, a, v):
+        if self.axlon and (a == 0xCFFF or self.axlon == 'core' and a & 0x3FC0 == 0x0FC0 and a >> 14 in (0, 3)):
+            self.axbank = v      # (and on: the RAM at that address gets the byte too)
+            self.axn += 1
         if self.pialog is not None and 0xD300 <= a < 0xD400:     # (the PIA write log)
             k = (self.carbank if self.caron else None, self.mpu.pc - 1 & 0xFFFF, a)
             e = self.pialog.setdefault(k, [0, set()])
@@ -1757,7 +1774,9 @@ class Atari:
 
     def _ext(self, a):
         """A 130XE's extended RAM offset for a, or None: port B's pins (bit 4
-        = 0: the CPU's $4000-$7FFF in bank bits 2-3)."""
+        = 0: the CPU's $4000-$7FFF in bank bits 2-3). An Axlon's (--axlon)."""
+        if self.axlon and 0x4000 <= a < 0x8000 and (self.axbank or self.axlon == 'core'):
+            return self.axbank * 0x4000 + a - 0x4000
         if self.xe and 0x4000 <= a < 0x8000:
             pb = self.pins()
             if not pb & 0x10:
@@ -2518,7 +2537,9 @@ def _main():
     ap.add_argument('--memlo', type=lambda x: int(x, 0), default=0x1CFC,
                     help='.xex: MEMLO as DOS leaves it (DOS 2.5: $1CFC)')
     ap.add_argument('--stuck', action='append', default=[],
-                    help='BANK:BIT:LEVEL, LO-HI:BIT:LEVEL or xN:BIT:LEVEL (repeatable)')
+                    help='BANK:BIT:LEVEL, LO-HI:BIT:LEVEL, xN:BIT:LEVEL or ax:BIT:LEVEL (repeatable)')
+    ap.add_argument('--axlon', choices=('core', 'cfff'),
+                    help="a 400/800's Axlon-type RAM card: the MiSTer core's, or the Incognito's")
     ap.add_argument('--stuckat', metavar='SECS[:UNTIL]',
                     help="--stuck's bit (main RAM) sticks only from SECS seconds on (to UNTIL)")
     ap.add_argument('--mirror', action='store_true')
@@ -2817,10 +2838,10 @@ def _main():
 
     stuck, xstuck = [], []                 # (--stuck, each given)
     for spec in a.stuck:
-        if spec.startswith('x'):
-            bank, bit, lvl = spec[1:].split(':')
+        if spec[0] in 'xa':
+            bank, bit, lvl = spec.lstrip('x').split(':')
             m = 1 << (int(bit) - 1)
-            xstuck.append((int(bank), 0xFF if int(lvl) else 0xFF ^ m, m if int(lvl) else 0))
+            xstuck.append((bank if bank == 'ax' else int(bank), 0xFF if int(lvl) else 0xFF ^ m, m if int(lvl) else 0))
             continue
         where, bit, lvl = spec.split(':')
         bit, lvl = int(bit), int(lvl)
@@ -3094,6 +3115,11 @@ def _main():
     hw.xealias = a.xealias
     if a.xejunk:
         hw.ext[:] = random.Random(7).randbytes(0x10000)
+    if a.axlon:
+        if hw.xl:
+            ap.error('--axlon: a 400/800 only (no --xl or --xe)')
+        hw.axlon, hw.axbank = a.axlon, 0 if a.axlon == 'core' else 0xFF
+        hw.ext = bytearray(random.Random(7).randbytes(256 * 0x4000))      # (4 MB; at power-on: anything)
     if a.flaky:
         bank, bit, prob, *at = a.flaky.split(':')
         random.seed(1)
@@ -3558,6 +3584,8 @@ def _main():
     elif lowblock:                         # an 8K tape in parts: their one BSS page
         bss = 0x1B00                       # (vars.asm's PBSSPG)
     bad = [hw.ram[bss + 0x40 + b] for b in range(10)]
+    if hw.axlon:
+        print(f'axlon: {hw.axn} writes to its register, bank {hw.axbank} in at the end')
     print(f'first result at {t_done:.1f} s, {steps} steps, {hw.nmis} VBIs, '
           f'ended at {hw.line / LINES_PER_MS / 1000:.0f} s, PC ${mpu.pc:04X}, PORTB ${hw.regs.get(0xD301, 0xFF):02X}')
     print('--- final screen'); print(hw.screen())

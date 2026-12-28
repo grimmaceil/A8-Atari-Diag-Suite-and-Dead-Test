@@ -195,6 +195,19 @@ ed_lp	dex
 	jmp ed_lp
 ed_x	rts
 
+	.ifdef XSWEEP
+; ax0: Z set, page $0F has just been written: 0 to $CFFF on a 400/800. An Axlon-type RAM card
+; takes a byte written to $0FC0-$0FFF, as one to $CFC0-$CFFF, for the bank to put at
+; $4000-$7FFF (deadtest/ramrow.asm's AXBANK0): the march would write one bank and
+; read another. So every element has bank 0 there, page $0F is tested as any other. (Not on an
+; XL/XE: with its OS out $CFFF is RAM under this same march.) X used.
+ax0	bne ax_x
+	ldx MACHINE
+	bne ax_x
+	stx $CFFF
+ax_x	rts
+	.endif
+
 ; m_up: pages [MSTART, MEND) ascending: read and check MREAD, then write
 ; MWRITE (MFLAGS bit 6 skips the read, bit 7 the write).
 m_up	lda #0
@@ -221,6 +234,11 @@ mu_nx	iny
 	.endif
 	.ifdef POLLCLK
 	jsr clkpoll
+	.endif
+	.ifdef XSWEEP
+	lda PTR+1
+	cmp #$10
+	jsr ax0
 	.endif
 	lda PTR+1
 	cmp MEND
@@ -254,6 +272,11 @@ md_w	bit MFLAGS
 md_nx	dey
 	cpy #$FF
 	bne md_by
+	.ifdef XSWEEP
+	lda PTR+1
+	cmp #$0F
+	jsr ax0
+	.endif
 	lda PTR+1
 	cmp MSTART
 	bne md_pg

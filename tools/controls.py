@@ -179,15 +179,14 @@ MEMBSS = {'cart9': 'diag-memtest-cart', '8kmem': 'diag-8k-memtest', '16kmem': 'd
           'd16kmem': 'diag-16k-memtest'}
 
 
-def mempeek(walk, xl):
-    """An S16 check's options: its long test's BSS page, copy A's and copy B's (BOFF pages on,
-    on an XL/XE BOFFXL: the build's labels; no build yet: 0, the check fails)."""
+def mempeek(walk):
+    """An S16 check's options: its long test's BSS page, copy A's and copy B's (BOFFXL pages on,
+    these walks' machines XL/XEs and 48K 400/800s: the build's labels; no build yet: 0, the check fails)."""
     path = BUILD / f'{MEMBSS[walk]}.lab'
     a = int(bssof(MEMBSS[walk]), 16)
     text = path.read_text(encoding='latin-1') if path.exists() else ''
-    off = re.search(r' -d:BOFF=\$([0-9A-Fa-f]+)', text)
-    xo = re.search(r'^00\s+([0-9A-F]{4})\s+BOFFXL$', text, re.M)
-    off = int((xo if xl and xo else off)[1], 16) if off else 0
+    off = re.search(r'^00\s+([0-9A-F]{4})\s+BOFFXL$', text, re.M)      # (none in the 8k tape's: no copy B)
+    off = int(off[1], 16) if off else 0
     return ['--bss', hex(a), '--peek', 'E2-E2'] + (['--bssb', hex(a + 256 * off)] if off else [])
 
 
@@ -672,7 +671,7 @@ def checks(suite):
                 nxt = next((s[1] for s in steps[i + 1:i + 2] if isinstance(s[1], str) and s[1][0] != '!'), None)
                 tag = pid if walk == first[pid] else f'{pid}.{walk}'
                 pre = vargs + ARGX.get(pid, []) + walked(steps, i, out) + (
-                    mempeek(walk, '--xl' in vargs or '--xe' in vargs) if pid == 'S16' else [])
+                    mempeek(walk) if pid == 'S16' else [])
 
                 def check(action, eff, nothing=False, early=False):
                     if eff == 'next' and not nothing and pid == 'S5' and i and steps[i - 1][0] == 'S16' and nxt:
@@ -827,13 +826,13 @@ def bssof(stem):
 
 
 def membss():
-    """diag-16k-memtest's copy B's BSS page on a 400/800, hex (carttest.membss's: copy A's BSS
-    label plus BOFF pages, from the build's labels; no build yet: 0)."""
+    """diag-16k-memtest's copy B's BSS page, hex (carttest.membss's: copy A's BSS
+    label plus BOFFXL pages, from the build's labels; no build yet: 0)."""
     path = BUILD / 'diag-16k-memtest.lab'
     if not path.exists():
         return '0'
     text = path.read_text(encoding='latin-1')
-    return hex(int(bssof('diag-16k-memtest'), 16) + 256 * int(re.search(r' -d:BOFF=\$([0-9A-Fa-f]+)', text)[1], 16))
+    return hex(int(bssof('diag-16k-memtest'), 16) + 256 * int(re.search(r'^00\s+([0-9A-F]{4})\s+BOFFXL$', text, re.M)[1], 16))
 
 
 def _status(instat, inok, need, taps, row, screens, events, out):

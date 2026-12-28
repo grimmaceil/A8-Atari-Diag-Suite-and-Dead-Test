@@ -22,7 +22,8 @@ git, only these numbers and names), so the build never needs the dumps:
                             (tools/mkrows.py makes the page's lines of them)
 
 SYSROMS: the ROM dumps, each named '... - CRC XXXXXXXX.rom' by its bytes'
-CRC32 (default the share's _sysroms: share.py).
+CRC32 (default the share's _sysroms: share.py). One the share hasn't got is
+looked for in .superpowers/sysroms (not in git; bench.py sends it along).
 The XEGS's game has no dump of its own: it is the first 8K of the XEGS's
 32K chip (XEGS32: the game, BASIC, the OS, in that order; --check says so).
 
@@ -47,6 +48,7 @@ LIST = Path(os.environ.get('ATARI_ROMLIST') or ROOT / 'src' / 'common' / 'roms.t
 # its tables are written over the committed ones; run again without it to
 # put the whole list's back, byte for byte, before any commit or deploy)
 SYSROMS = Path(SHARE) / '_sysroms'
+OWNROMS = ROOT / '.superpowers' / 'sysroms'
 OUT = {
     'romtab': ROOT / 'src' / 'common' / 'romtab.asm',
     't1tab': ROOT / 'src' / 'system' / 't1tab.asm',
@@ -279,7 +281,7 @@ def entries():
 
 def sysrom(sysroms, crc):
     """The dump whose name ends with this CRC32, or None."""
-    return next(iter(sorted(Path(sysroms).glob(f'* - CRC {crc:08X}.rom'))), None)
+    return next((f for d in (Path(sysroms), OWNROMS) for f in sorted(d.glob(f'* - CRC {crc:08X}.rom'))), None)
 
 
 def resolve(sysroms):
@@ -292,8 +294,9 @@ def resolve(sysroms):
     for crc, kind, fit, screen, tab in es:
         f = sysrom(sysroms, crc)
         if f:
-            d = data[crc] = f.read_bytes()
-            if zlib.crc32(d) != crc or len(d) != FITS[fit][1]:
+            d = f.read_bytes()
+            data[crc] = d[0x1800:] if (fit, len(d)) == ('800', 0x4000) else d      # (a 400/800 set in an XL/XE's 16K)
+            if zlib.crc32(d) != crc or len(data[crc]) != FITS[fit][1]:
                 problems.append(f'{f.name}: CRC32 ${zlib.crc32(d):08X}, {len(d)} bytes')
     for crc, kind, fit, screen, tab in es:
         d = data.get(crc)

@@ -297,9 +297,13 @@ CHECKS = {
     # SKIPPED), the menu
     'mem': (real_disk, ['--xl', '--auto', '--walk', '9', '--kb', '21:150:0.25'],
             [(140, 'PASSES 2'), (140, '!B9 D'), (400, ' 0 RAM              SKIPPED')]),
+    # ... on a 48K 800 with an Axlon-type RAM card (carttest.py's mem-axlon), and back to the menu
+    'mem-axlon': (real_disk, ['--osrom', OS800, '--axlon', 'core', '--auto', '--walk', '9', '--kb', '21:150:0.25'],
+                  [(140, 'PASSES 2'), *((140, f'!B{b} D') for b in (1, 2, 3, 9)), (400, ' 0 RAM              SKIPPED')]),
     # ... with 16K, no room for its copy B: the image's sum compared at every pass (carttest.py's mem-600xl), nothing red
+    # (looked at in a march: at 110 s the screen is off for the refresh check, but for a moment)
     **{f'mem-16k{x}': (real_disk, m + ['--ram', '0x4000', '--auto', '--walk', '9'],
-                       [(110, 'PASSES 3'), (110, '!B9 D')]) for x, m in (('', []), ('-xl', ['--xl']))},
+                       [(t, f'PASSES {p}'), (t, '!B9 D')]) for x, m, t, p in (('', [], 90, 3), ('-xl', ['--xl'], 108, 4))},
     # ... ruling FW-2: the long test's own BSS page (the page above its image: disk-mem's
     # BSS label) with a bit stuck from 75 s (after RAM16's RAM test: --stuckat; the screen
     # may be in that RAM, so the walk is by keys at their times, not --auto's reading:

@@ -38,10 +38,13 @@
 ;     other's RAM in full, march and address tests included, so over two
 ;     passes every byte from $0800 up is tested, this tape's own RAM too.
 ;     So one counted pass is A's half and B's half together: the log, the
-;     pass number and the border all go by the pair. The distance is BOFF
-;     on the 400/800, BOFFXL on the XL/XE: there copy B sits at $8000, out
-;     of the 130XE's banking window ($4000-$7FFF), which the extended-bank
-;     test switches away from under the CPU. Both are whole 1K blocks, and
+;     pass number and the border all go by the pair. The distance is BOFFXL
+;     on an XL/XE and a 48K 400/800: copy B sits at $8000, out of the
+;     banking window ($4000-$7FFF), which a 130XE's extended-bank test
+;     switches away from under the CPU, and an Axlon-type card at copy B's
+;     writes to copy A's page $0F (ramtest.asm's ax0: with copy B from $3400
+;     up the first $FF written to $0FC0 took the march's own next
+;     instruction away). BOFF on a smaller 400/800. Both are whole 1K blocks, and
 ;     the bitmap works for any such distance (no page number overflows).
 ;     Without the RAM for copy B (it needs about 20K), A gives its own RAM
 ;     the OWNTEST checks instead (BOUNCE builds include OWNTEST).
@@ -116,7 +119,7 @@ FONT	= [SCR1+4]*256		; ROM font copy while the OS is out: the 1K after
 REGLO	= BSS+$F4		; bankrange: the region, pages [REGLO, REGHI)
 REGHI	= BSS+$F5
 XOFF	= BSS+$F6		; the distance to copy B, pages: BOFF or BOFFXL
-BOFFXL	= $78			; XL/XE: copy B at $8000
+BOFFXL	= $78			; XL/XE, a 48K 400/800: copy B at $8000
 BMP	= $88			; bcopy: bitmap pointer, its byte, its bit,
 BMB	= $8A			; bytes left, write (0) or read back, the
 BMK	= $8B			; offset in pages, a read-back failed
@@ -207,10 +210,14 @@ cl_log	sta FIRSTLO,x
 	lda DISPOK		; no video check here: the display checks passing
 	sta VIDEOOK		; counts as the picture confirmed (report.asm)
 	.ifdef BOUNCE
-	lda #BOFF
-	ldx MACHINE
-	beq bi_off
-	lda #BOFFXL
+	lda #BOFF		; copy B at $8000 on an XL/XE, and on a 400/800 with
+	ldx MACHINE		; RAM up to $BFFF (RAMTOP, sized with the cartridge
+	bne bi_hi		; off: a BASIC there, plugged in or an Incognito's
+	stx $CFFF		; own, ends it at $9FFF, and copy B would run into it)
+	ldx RAMTOP		; (X 0 to $CFFF: an Axlon-type card's bank 0 in before
+	cpx #$C0		; copy B may lie in its window: ax0 writes it again)
+	bne bi_off
+bi_hi	lda #BOFFXL
 bi_off	sta XOFF
 	.endif
 	.ifdef OWNTEST
@@ -1266,7 +1273,7 @@ bc_r	lda (PTR),y
 	jsr bc_st
 	jsr bc_inc
 	bne bc_r
-	rts
+	jmp ax0			; (Z set: written back over page $0F, copy A's code)
 ; bc_st: store A at (SPTR), or compare it there.
 bc_st	ldx BVER
 	bne bc_cmp

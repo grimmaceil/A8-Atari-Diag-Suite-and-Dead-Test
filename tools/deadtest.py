@@ -1521,7 +1521,7 @@ def op_row_regs(screens, events, out):
                 miss.append(f'bank {b} ${pc:04X}: {mnem} {arg}')
             if (op in STACKOPS and pc != 0xA006 or mode[:2] in ('zp', 'in')
                     or mode[:2] == 'ab' and a < 0xA000 or mode[:2] == 'ab' and mnem[:2].upper() == 'ST'
-                    and not 0xD000 <= a < 0xD600):
+                    and not 0xD000 <= a < 0xD600 and not (0 <= s < 5 and a == 0xCFFF)):      # (ramrow.asm's AXBANK0)
                 miss.append(f'bank {b} ${pc:04X}: {mnem} {arg}')
     return miss[:8] or ([] if n > 10000 else [f'{n} instructions'])     # (the listings read)
 
@@ -1697,7 +1697,7 @@ def op_mach(screens, events, out):
 def op_os(crc, screens, events, out):
     """The OS rows' banks, py65 (RowRun), over the OS dump crc: a listed chip by its
     name, any other UNKNOWN; and the seconds a row's test takes."""
-    rom, miss, rowb, first = Path(carttest.sysrom(crc)).read_bytes(), [], ridsyms()['ROWB'], []
+    rom, miss, rowb, first = next(r.data for r in roms() if r.crc32 == int(crc, 16)), [], ridsyms()['ROWB'], []
     m, good, base = ('XL/XE', 'xl', 0xC000) if len(rom) == 0x4000 else ('400/800', '800', 0xD800)
     for n, row in enumerate(OPROWS):
         if row not in OPOS or row not in OPGOOD[good]:
@@ -1733,10 +1733,13 @@ def op_os_unsteady(screens, events, out):
     return miss
 
 
+roms = functools.cache(mkromid.load)
+
+
 @functools.cache
 def os_rows():
     """mkromid.py's: {an OS row: (its first page, [(name, the chip's bytes)])}."""
-    return mkromid.os_rows(mkromid.load())
+    return mkromid.os_rows(roms())
 
 
 def op_pia_there(screens, events, out):
@@ -2029,9 +2032,9 @@ def _op_page(m, res, fl, after, blind, low, pace, screens, events, out):
     else:
         tests = [p for s, p in page if s < sw[end][0] / LPS]
         looks = [(s, p) for s, p in page if s > sw[end][0] / LPS + 1.2]
-        for p in tests:
-            miss += [f'at the tests, line {n}: {g!r}' for n, (g, w) in enumerate(zip(p, want))
-                     if g != (t['lines']['TESTING'] if n == 1 else t['lines']['GO'] if n == 22 else '' if n == 23 else w) and not (g in names and w.startswith(g))
+        for p, q in zip(tests, tests[1:] + [p for _, p in looks[:1]]):     # (and the next look: it has all of a line
+            miss += [f'at the tests, line {n}: {g!r}' for n, (g, w) in enumerate(zip(p, want))      # this one met half written)
+                     if not (w.startswith(g) and q[n:n + 1] == [w]) and g != (t['lines']['TESTING'] if n == 1 else t['lines']['GO'] if n == 22 else '' if n == 23 else w) and not (g in names and w.startswith(g))
                      and (g[11:], w[11:]) != ('OK', 'BAD: UNSTABLE')][:2]      # (the page's own find)
         miss += [f'at {s:.1f} s: {[(n, g, w) for n, (g, w) in enumerate(zip(p, want)) if g != w] or len(p)}' for s, p in looks if p != want][:3]
         miss += [f'{len(tests)} looks at the tests, {len(looks)} at the page'] * (not tests or len(looks) < 3)
@@ -2378,6 +2381,13 @@ CHECKS.update({f"op-ram-{n}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram(k, r, *
                    ('b2-high', ('800', 'xl'), {'B2': 'NORAM'}, ['--hole', '6000-8000']),
                    ('hole', ('800', 'xl'), {'B1': 'NORAM'}, ['--hole', '2000-4000']))
                for k in ks for np in (False, True)})
+# An 800's Axlon-type RAM card (sim.py's --axlon): good, a page of its own whatever bank it wakes in; a bit stuck in every
+# bank of the core's, and in the main RAM behind bank 0 of the Incognito's, which the dead test must bring in to test it;
+# BANK 1 bad, so the page itself lies in the card's window. v0.16.34 (no 0 to $CFFF): the core's all BANK 2 NO RAM, the
+# Incognito's stuck bit not found (bank $FF tested in its place)
+CHECKS.update({f'op-axlon-{n}-{x}': op_ram('800', r, '--axlon', x, *opt) for x, at in (('core', 'ax'), ('cfff', '4000-8000'))
+               for n, r, opt in (('good', {}, []), ('bit', {'B2': 8}, ['--stuck', at + ':4:1']),
+                                 ('store', {'ZP': 8, 'STACK': 8, 'B1': 8}, ['--stuck', '0000-4000:4:1']))})
 # (Half a bank 2 with no store, bank 1 bad: the same.)
 CHECKS.update({f'op-ram-24k-nostore{n}': op_ram('800', {'ZP': 8, 'STACK': 8, 'B1': 8, 'B2': r, 'B3': 'NONE'}, '--ram', '0x6000', '--stuck', '0000-4000:4:1', *opt)
                for n, r, opt in (('', '8K', []), ('-bit', 16, ['--stuck', '4000-6000:5:1']))})
@@ -3283,6 +3293,7 @@ CHECKS.update({
        for k, m, opt, t, res, own in (
            ('good-xl', XL3, [], 40, {'B4': 'OK'}, {}),
            ('good-800', [], [], 30, {'B4': 'NONE'}, {}),
+           ('axlon', [], ['--axlon', 'core'], 30, {'B4': 'NONE'}, {}),      # (an Axlon-type card: BANK 2 as any other)
            ('130xe', ['--xe', *XL3[1:]], [], 60, {'B4': '128K'}, {}),
            ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {'HELD': 'HELD: START'}),
            ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
@@ -5197,7 +5208,8 @@ def static_bus():
     latch $FE, the OS in; DDRB $FF, the latch $FE, out; DDRB $55, the
     latch $FF, in; DDRB $0F, the latch $00, PORTB reads $F0; a 130XE's
     DDRB $00 and latch $E3, main RAM at $4000 (bit 4 reads 1).
-    --pokeyt4dead --pokeyt4until 2: IRQST bit 2 never falls before 2 s
+    --axlon: which addresses take a bank, bank 0 the core's card's own or main RAM (cfff), and the RAM at $0FC0
+    keeps the byte. --pokeyt4dead --pokeyt4until 2: IRQST bit 2 never falls before 2 s
     (timer 4 set going at the start, P_TIMER's count), and does after.
     --pokeyt4from 2 (the flow-first plan's Task 10): it falls before 2 s
     and never from 2 s on, each count set going anew. --noantic (the fault
@@ -5297,6 +5309,18 @@ def static_bus():
         if not got:
             bad.append(f'port B on {"a 130XE" if xe else "an XL/XE"}: DDRB ${ddrb:02X}, '
                        f'the latch ${latch:02X}: not {want}')
+    for kind, card in (('core', ({0x0FC0, 0x0FFF, 0xCFC0, 0xCFFF}, 0x33)), ('cfff', ({0xCFFF}, 0x11))):     # --axlon
+        hw = atari(ram=0xC000)
+        hw.axlon, hw.ext = kind, bytearray(256 * 0x4000)
+        hw.ram[0x4000], hw.ext[0], hw.ext[7 * 0x4000] = 0x11, 0x33, 0x77
+        got = set()
+        for a in (0x0FBF, 0x0FC0, 0x0FFF, 0x1FFF, 0x4FC0, 0x8FFF, 0xCFBF, 0xCFC0, 0xCFFF):
+            hw.axbank = 0
+            hw[a] = 7
+            got |= {a} if hw[0x4000] == 0x77 else set()
+        hw[0xCFFF] = 0
+        if (got, hw[0x4000]) != card or hw[0x0FC0] != 7:
+            bad.append(f'--axlon {kind}: bank 7 in by a write to {sorted(map(hex, got))}, bank 0 ${hw[0x4000]:02X}, $0FC0 ${hw[0x0FC0]:02X}')
     hw = atari()                                     # --pokeyt4until 2: timer 4 dead
     hw.pokeyt4dead = True                            # to 2 s, then working
     t2 = int(2 * 1000 * sim.LINES_PER_MS)

@@ -915,13 +915,13 @@ def rommap_tab():
     its name (mkromid's screen name); etab: every chip's pages in order, a
     page's CRC-16 (crc16) each, low byte first; and the CRC-16 table.
     BASIC isn't read there: not in it. Committed, as mkromid's tables are,
-    so a build needs the dumps only to make it again: without them (the
-    share offline) the committed file is used."""
+    so a build needs the dumps only to make it again: without every one of
+    them (the share offline, a listed ROM not on it) the committed file is used."""
     import mkromid
-    if not mkromid.SYSROMS.is_dir():
-        print(f'rommap_tab: no {mkromid.SYSROMS}: {PAGETAB.name} as committed')
+    roms, missing = mkromid.resolve(mkromid.SYSROMS)
+    if missing:
+        print(f'rommap_tab: {PAGETAB.name} as committed ({missing[0]})')
         return
-    roms = mkromid.load()
     chips = [(int(s, 16), c.rom.screen, c.data) for s in ('D8', 'E0', 'F0')
              for c in mkromid.socket(roms, s)]
     chips += [(0, r.screen, r.data) for r in roms if r.fit == 'xl']
