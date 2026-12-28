@@ -1,7 +1,7 @@
 # A8 Atari Diag Suite: changes
 
 Every release, newest first. Each release file has its version in its
-name, and every screen shows it at the right of the title bar.
+name, and the dead test's screen shows it at the right of its bottom line.
 
 - **0.16** (in work on branch `rom-id`; not yet released), against 0.15.
   The first entry is what the dead test and the pages are now. The entries
@@ -9,6 +9,22 @@ name, and every screen shows it at the right of the title bar.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
+  - **After v0.16.35:** after Mike's run of v0.16.35 on the MiSTer ("Nothing indicates or tests the
+    incognito. the long ram test doeesn't even say how much ram it's testing"). In the simulator only.
+    - **No screen has a title line.** The top line is the verdict; the bottom two are the keys, with the
+      screen's name at their right edge. Every part's line is one to three higher than before, the same on
+      every screen. Zero page, the stack and bank 1 share one line (`ZP OK  STACK OK  BANK 1 OK`): still
+      three tests, three results, three phrases and bank 1's code.
+    - **The machine and all its RAM** stand at the right of the menu's last line: `400/800 48K`,
+      `XL/XE 128K`. The size is counted bank by bank, an Axlon-type card's, an Incognito's and a bigger
+      XL/XE board's banks too (`800 INCOGNITO 1072K`); the count puts back every byte it turns over.
+    - **An Incognito is named** there and on the dead test's bottom line (`INCOGNITO V0.16.N`), found by
+      two reads, never a write.
+    - Test 1's CRC32 lines are under `BASIC`'s line now.
+    - Not yet: a line each for a 130XE's four banks and for an expansion's, tested bank by bank; the long
+      memory test's size; an MMU line. The guide says what FREDDIE's faults look like (it has no line).
+    - Fixed on the way: on a test's screen a result of zero page, the stack or bank 1 no longer wipes the
+      other two; the menu shows `CAN'T TEST: PIA BAD` again, with the part.
   - **After v0.16.34:** RAM expansions. In the simulator only, not yet on the MiSTer or a machine.
     - A good Axlon-type RAM card in an 800 (the MiSTer core's 4MB setting)
       no longer reads `BANK 2     BAD: NO RAM` in the dead test. Such a card also takes

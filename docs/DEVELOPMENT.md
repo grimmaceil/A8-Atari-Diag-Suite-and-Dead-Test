@@ -953,6 +953,67 @@ about 3,200 bytes for its texts alone; they have 411 and 847 free).
   `-{good,new,pia,three}-{800,xl}` and one machine each of `notall`, `os`, `own`, `banks`, `antic`, `basic`, `gtia` and `items` (whole runs: the page at every look
   against `mkrows.page()`, the end's sound once and no other menu's), `-skip-800` (START a quarter of a second after a skipped test 1's page comes), `-kept-*` (after a test, a skip, the RAM test and the long memory test), `-tape`.
 
+#### The room, the board's name and the count (2026-12-28)
+
+Mike on v0.16.35: "the top line isn't needed and the machine type can be incorporated in the bottom two lines with
+complete control information", then "zero page stack and bank one should be checked and spoken as they are but the
+line could show all three together". The design and what of it is built: `.superpowers/results/ram-expansions/`
+(`design-every-bank.md`, `build-every-bank-diag-report.md`). Built: the room, the board's name, the count for the
+menu's total. Not built: lines 12 and 13 (`BANKS 5-8`, `EXP. RAM`) and their tests, the long test's size, an MMU line
+(branch `every-bank-lines-wip` has the first of these written; the cartridge's bank 0 is 518 bytes too small for it).
+
+- **No title line.** Row 0 is the verdict on every screen, rows 22 and 23 the keys, a part's line one to three
+  higher than at v0.16.35 (`rows.txt`'s LINE: PIA 1, the three of row 2, BANK 2 3, BANK 3 4, the OS's 5 to 7,
+  ANTIC 8, GTIA 9, POKEY 10, BANK 4 11, 12 and 13 kept free, BASIC 14, KEYBOARD 15 to PICTURE 20, 21 empty).
+- **A line of fields** (`rows.txt`'s FIELD: the short name, its column, its result's width): ZP, STACK and BANK 1
+  share row 2. A field's result is the short form, `mkrows.ftext`: `OK`, `OK 8K`, `NO RAM`, `UNSTBL`, `BAD` and the
+  bad bits as digits, with more than fit the first and a `+` (ZP two digits, the others three: 40 columns, column 38
+  blank before the menu's 0). The dead test's rows are still 14 with their own tests, phrases and codes: `ROW_*`
+  doesn't move. With a store `STPUT` writes a field's columns alone (`RFCOL`, `RFLEN`) and the line's colour: red at
+  once with any field bad, green with the last one's result (`RFLAST`) and none bad, so the line is black while
+  bank 1 is marched. With no store the row's ROM line has the other two names and no result for them. In the suite
+  `BD_<row>` is the line plus 32 x the field's place on it, `bline`'s and `bfault`'s X; `bd_tab` is 9 bytes a row
+  (the field's column and its columns in all, $80 on the line's last), `bd_menu` as long (one index for both), and
+  a field's bad bits are the mark `$FC, n` in its text. `FAULT:` names the part in full (the field's second name).
+- **A screen's name** (`rows.txt`'s [screens] NAME) is at the right edge of row 22, in its key lines' texts, which
+  `mkrows.keys()` makes whole (the menu's, the machine and its RAM, on row 23: its row 22 is full; a name that fits
+  neither is a build error, and so is a dead test's name that reaches NO GO ON's 21 columns). The dead test's is
+  `{machine} V{version}`. A test not yet on the board (2 to 7, the long test, the 8K tapes' pages, `menu8.asm`)
+  calls `header` (`screen.asm`), which writes its name there in inverse with an inverse blank before it and keeps
+  it in `HDT` ($03C7): `clrrow` of row 22 writes it again (and so uses SPTR and moves CUR). The 8K RAM tape's
+  summary fills row 22 with its keys, the name gone; test 7's modes page, whose row 22 is a bitmap, has its name on
+  its own first line. Test 1's own lines are under BASIC's now: the CRC32s on 16 to 18 (an XL/XE's game 19), its
+  own copy on 20.
+- **The board's name** (`rows.txt`'s [boards], `common/boardid.asm`'s `BOARDID`): an Incognito, by two reads of
+  bytes its logic always drives (`incognito.vhd`'s `q` in the fault core: $D383 bits 4-0 = 00001, $D384 =
+  1x0C0000, C its 800 map), with PBCTL's own mirror ruled out; never a write to $D380-$D3FF. The dead test's page
+  with a store puts `INCOGNITO V..` over the machine's name (`vd_bINCOG`, from `VDB_COL`); with no store the lists
+  are ROM, two machines'. The menu prints `bm_tab`'s name by `BOARDID`, right-aligned before the size.
+  An Ultimate 1MB is not named: its document gives only zeros to read.
+- **The count** (`common/xr.asm`, 115 bytes copied to $0600 and run there, in a one-load image's library: `XR`,
+  with `ONE16`): `xcount` at every start, after `ucsize`, so the menu has the total when the RAM test is skipped.
+  A value of the bank register (an XL/XE's port B with bit 0 high and bit 4 low; a 400/800's $CFFF, every value) is
+  a real bank when it is not main RAM and no value with one more bit set is the same bank; "the same" is asked with
+  the cell $7FFF, turned over through one value and read through the other, put back at once (rule 1 on an XL/XE
+  with bits 3 and 2 made 01: a 256K Rambo's main group). `X4` ($0361) counts $E3 $E7 $EB $EF, `NXB` ($0362) every
+  other; they are in the OS's IOCB page beside `DTRES`, kept to the menu, and a tape's or disk's start zeroes them
+  (`dprereq`). The menu's total: `RAMK` + 64 with `X4` = 4 + 16 x `NXB`; `RAMK` no longer holds a 130XE's 64K where
+  `XR` is (boot.asm's probe of it is the 8K formats' alone), and a 400/800 with RAM at $C000 adds 4. No walk: an
+  XL/XE's PIA bad, no RAM at $7FFF, the 32k+ tape on a 400/800 (its program is in the window, in a bank that $CFFF
+  can't tell). It ends on main RAM's value: 0 on a 400/800, where a 52K board's byte at $CFFF is left 0. The
+  cartridge's bank 0 has 23 bytes left.
+- **The simulator** (`sim.py`): the PIA again at $D304-$D3FF (reads and writes); `--incog colleen|colleen-axlon|
+  xl1088` ($D383 $A1, $D384 $90 or $80, the rest of $D380-$D3FF the empty bus; a write there prints `incog: WRITE`
+  and fails the run; 64 banks by $CFFF, $40 and $80 bank 0, only 0 main RAM); `--axbanks N` (a card of N banks,
+  the register's higher bits not decoded, bank 0 main RAM); `--xram rambo256|rambo320|compy320|rambo576|compy576|
+  meg1088` (the MiSTer core's `address_decoder.vhdl`: the bank bits, ANTIC by bit 5 or with the CPU, no self-test
+  in a window whose bit 7 is a bank's; the 256K's $8x group main RAM's four blocks); `--pbstuck BIT:LEVEL` (port B
+  as the bank decoder sees it); `--snapram A:B` ($4000-$7FFF of main RAM and every bank at A s against B s).
+- **Checks** (`deadtest.py`): every page check has the new rows (`mkrows.kinds`, the lines' colours; `mkrows.states`,
+  a line as its fields come); `op-name-incog-{800,axlon,xl}` the dead test's page with the board's name and no
+  write to its registers; `op-join-incog-{800,xl}`, `op-join-xe` and every `op-join-*` the menu's row 23;
+  `xr-count-*` (18 machines: `X4`, `NXB`, `--snapram`'s "the same" over the walk).
+
 ### The ROM map
 
 `src/rommap/main.asm` (design

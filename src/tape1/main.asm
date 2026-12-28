@@ -74,6 +74,7 @@ S2B	= 1			; (report.asm: its summary's four functions)
 	.endif
 	.ifdef ONE16		; a one-load image: its later parts use this
 SHLIB	= 1			; part's library (lib.asm)
+XR	= 1			; and it finds and tests every extra bank (xr.asm; ramrow.asm's lines 12 and 13)
 RAMBOARD = 1			; and its page is the board's (ramrow.asm; the 8K
 	.elseif .def DISK	; RAM8's two pieces (above)
 	.ifdef SUM8
@@ -198,6 +199,18 @@ sm_sh
 	.ifdef ROM
 	jsr ucsize		; the RAM under the cartridge, in the RAM count
 	.endif			; (even when the RAM test is skipped)
+	.ifdef XR
+	jsr xcount		; the extra banks too: X4, NXB (the menu's total)
+	lda MACHINE
+	bne st_52
+	lda #$C0		; and a 400/800's RAM at $C000 (a 52K board): 4K more
+	jsr ramat
+	bcs st_52
+	lda RAMK
+	adc #4			; (C clear)
+	sta RAMK
+st_52
+	.endif
 	.ifdef SKIPKEY		; (the keyboard latch is on: boot.asm)
 	.ifdef BACKMK
 	lda $07FE		; back from the long memory test (tape2's

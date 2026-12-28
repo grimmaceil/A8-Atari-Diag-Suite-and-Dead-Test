@@ -6,10 +6,10 @@ the credit when you pass it on.
 
 Version 0.16. Every file has its version in its name
 (`diag-disk-v0.16.N.atr`), and the dead test's screen shows it at the right
-of its title bar (`V0.16.N`). N is the build number: it goes up by one with
+of its bottom line, after the machine (`XL/XE V0.16.N`). N is the build number: it goes up by one with
 every test build of 0.16, so the newest file has the highest. This guide leaves the
 `-v0.16.N` out of the names. (The pictures here come from earlier builds:
-their title bars show an older number, and where a screen has changed since,
+they still have a title bar along the top, which no screen has any more, and where a screen has changed since,
 the guide shows it as text.)
 
 These programs test any Atari 8-bit computer: the 400, 800, 1200XL, 600XL,
@@ -311,9 +311,12 @@ dead test and on the tests' own screens, each with its result.
    1 the ROM test, 2 to 7 the rest. The chosen test's first line is inverse.
 4. **The keys.** SPACE, START or a stick's right runs the chosen test; SELECT or down
    and OPTION or up move it; 0 to 7 run a test at once; 9 is the long memory test
-   (16K or more), and moving gets there too, between 7 and 0 (`9=LONG RAM TEST` is
+   (16K or more), and moving gets there too, between 7 and 0 (`9=LONG RAM` is
    then inverse): so it can be run with no keyboard. After a test the next one is chosen, so START again and
    again runs them all.
+5. **The machine and all its RAM**, at the right of the last line: `400/800 48K`,
+   `XL/XE 128K`, `800 INCOGNITO 1072K`. How the size adds up:
+   [The top and the bottom of every screen](#the-top-and-the-bottom-of-every-screen).
 
 A test run again replaces its own result and no other; left with X, it keeps the one
 it had. The RAM test and the long memory test leave every other line as it was.
@@ -402,11 +405,11 @@ only once the machine is warm shows in a later round.
    work. If a key, a button or a stick is held down you hear three short
    "pew" beeps, a friendly warning (see
    [A key or button held down](#a-key-or-button-held-down)).
-2. **The page fills in.** The part names come up with `TESTING` on line 1,
+2. **The page fills in.** The part names come up with `TESTING` on the top line,
    and each result appears as its part is tested. There are no colours yet.
    This takes about 7 seconds.
 3. **The result.** All lines take their colour at once: green is `OK`, red
-   is `BAD`, grey is `NONE` or `CAN'T TEST`. Line 1 and the border turn
+   is `BAD`, grey is `NONE` or `CAN'T TEST`. The top line and the border turn
    green for a pass, red for a fault.
 4. **The sound.** After 3 seconds:
    - on a pass, "dead test pass", on the TV and then on the console
@@ -425,12 +428,9 @@ little over a minute.
 This is a good XL/XE:
 
 ```
-DEAD TEST V0.16.N              XL/XE
 PASS
 PIA        OK
-ZERO PAGE  OK
-STACK      OK
-BANK 1     OK
+ZP OK     STACK OK      BANK 1 OK
 BANK 2     OK
 BANK 3     OK
 OS         OK   REV 2
@@ -442,18 +442,15 @@ POKEY      OK
 
 
 
-SPACE/START/→=GO ON
+SPACE/START/→=GO ON       XL/XE V0.16.N
 ```
 
 And a 400/800 with a bad bit in bank 2:
 
 ```
-DEAD TEST V0.16.N              400/800
 FAULT: BANK 2
 PIA        OK
-ZERO PAGE  OK
-STACK      OK
-BANK 1     OK
+ZP OK     STACK OK      BANK 1 OK
 BANK 2     BAD: BIT 3
 BANK 3     OK
 OS $D800   OK   REV A/B
@@ -465,15 +462,31 @@ POKEY      OK
 
 
 
-SPACE/START/→=GO ON
+SPACE/START/→=GO ON     400/800 V0.16.N
 T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
 
-Line 1 is the verdict: `PASS`, `FAULT:` and the bad part (the first one, if
+The top line is the verdict: `PASS`, `FAULT:` and the bad part (the first one, if
 there are two in the same part of the machine), or `MANY FAULTS: CHECK THE
 POWER SUPPLY` (see [Many faults at
 once](#many-faults-at-once-check-the-power-supply-first)). The same lines
-stand in the same places on the menu.
+stand in the same places on the menu. No screen has a title line: the bottom
+lines have the keys, and at their right edge the machine and the version.
+
+**Zero page, the stack and bank 1 share the third line.** They are still three
+tests, with three results, three spoken phrases and bank 1's beep code: only
+the line is one. `ZP` is zero page. Each has its own word: `OK`, `NO RAM`,
+or `BAD` and its bad bits as digits (`BANK 1 BAD 4`: bit 4; `BAD 047`: bits 0, 4
+and 7; a `+` at the end when there are more than fit: zero page has room for two,
+the others for three). The line is red when any of the three is bad, and green
+once the last of them is good; while bank 1 is still being tested it has no colour.
+`UNSTBL` is `BAD: UNSTABLE`. On an 8K machine bank 1 reads `OK 8K`.
+
+**An Incognito board is named** in place of the machine: `INCOGNITO V0.16.N`,
+in an 800's map or its XL/XE one (the OS lines show which: three of them, or
+`OS` and `SELF-TEST`). The dead test finds it by reading two bytes the board
+always answers with, $D383 and $D384; it never writes there. With no good
+RAM the page says `400/800` or `XL/XE` as on any machine.
 
 #### How to go on
 
@@ -557,7 +570,7 @@ Only then think of a new chip.
 | | `REGISTER SELECT` | one of its two address lines doesn't reach it (see [The PIA's register selects](#the-pias-register-selects)) |
 | | `REGISTERS` | it answers but doesn't keep what is written: its socket, then the chip |
 | | `UNSTABLE` | good in its own test, not when another part needed it: a loose contact |
-| `ZERO PAGE`, `STACK` | `BIT n` | the first two pages of bank 1, which everything needs: read it as `BANK 1` |
+| `ZP` (zero page), `STACK` | `BAD` and the bits' digits | the first two pages of bank 1, which everything needs: read it as `BANK 1`. The three share one line |
 | `BANK 1` to `BANK 3` | `BIT n`, `BITS 0 2 5` | these data bits read wrong in $0000-$3FFF, $4000-$7FFF or $8000-$9FFF. One bit is one RAM chip or one line to it: see [When something fails](#when-something-fails) and the [RAM chip map](design/ram-chip-map.md). Many bits: a RAM board's contacts, a RAM chip select, the supply |
 | | `NO RAM` | nothing answers where RAM must be. On an 800, reseat the RAM boards, the first slot's most of all |
 | | `UNSTABLE` | it passed one test and failed the next: contacts, then the supply |
@@ -634,7 +647,7 @@ chip on its own line, and a test that needs it says `CAN'T TEST`.
 
 #### Many faults at once: check the power supply first
 
-With two or more unrelated parts bad, line 1 says `MANY FAULTS: CHECK THE
+With two or more unrelated parts bad, the top line says `MANY FAULTS: CHECK THE
 POWER SUPPLY`, and after the beep code you hear "check the power supply"
 before the lines. The parts are the PIA, the RAM, the OS, ANTIC, GTIA and
 POKEY. Several bad banks are one part. An OS chip that is `UNKNOWN`,
@@ -676,12 +689,9 @@ tested, shown alone in its own place for about 3 seconds, spoken, and then
 the next one comes:
 
 ```
-DEAD TEST V0.16.N              400/800
 FAULT: RAM
 PIA
-ZERO PAGE
-STACK
-BANK 1
+ZP        STACK         BANK 1
 BANK 2     BAD: NO RAM
 BANK 3
 OS $D800
@@ -693,9 +703,12 @@ POKEY
 
 
 
-NO GO ON: BANK 1 BAD
+NO GO ON: BANK 1 BAD    400/800 V0.16.N
 T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
+
+(On zero page's, the stack's or bank 1's own turn the third line shows that one's
+result and the other two names: `ZP        STACK         BANK 1 NO RAM`.)
 
 The border is red all through. Bank 1's beep code plays on its turn, before
 its words. A round takes about a minute and a half. A name with nothing
@@ -785,16 +798,13 @@ or any serial terminal:
 5. Click Open, then switch the Atari on with the cartridge in.
 
 **What you get.** Once a round, as soon as the page has its result, the
-page itself, a line for each line that isn't blank (the bottom two, the
-keys, are left out):
+page itself, a line for each line that isn't blank, and after them the keys'
+first line, which has the machine and the version (the tones' keys are left out):
 
 ```
-DEAD TEST V0.16.N              400/800
 FAULT: BANK 2
 PIA        OK
-ZERO PAGE  OK
-STACK      OK
-BANK 1     OK
+ZP OK     STACK OK      BANK 1 OK
 BANK 2     BAD: BIT 3
 BANK 3     OK
 OS $D800   OK   REV A/B
@@ -803,11 +813,12 @@ OS $F000   OK   REV B
 ANTIC      OK
 GTIA       OK
 POKEY      OK
+SPACE/START/>=GO ON     400/800 V0.16.N
 ```
 
 Every line means what it means on the screen (see [What each line
 means](#what-each-line-means-and-what-to-check)). With no RAM there is no
-title and no verdict: each line is sent by itself, just before it is shown,
+verdict and no keys' line: each line is sent by itself, just before it is shown,
 all the way round and then again.
 
 **Good to know:**
@@ -862,9 +873,15 @@ Take other cartridges and boxes out first, as on any machine.
 it can draw anything or start a cartridge, so the dead test may never get
 its turn. It doesn't mean the cartridge is bad.
 
+**The name and the size.** An Incognito is named at the right of the dead test's
+bottom line (`INCOGNITO V0.16.N`) and of the menu's (`800 INCOGNITO 1072K`), with
+all the RAM that answers ([The top and the bottom of every
+screen](#the-top-and-the-bottom-of-every-screen)). `800 INCOGNITO 48K` means its
+extra RAM is off in its BIOS set-up.
+
 **The RAM lines.** An Incognito has all its main RAM on one chip: a bad bank
 or bit means that chip or the board, not a card you can swap. The page tests 64K of
-extra RAM at most, however much the board has.
+extra RAM at most, however much the board has; the menu's size counts all of it.
 
 **An Axlon-type RAM card in an 800** is bank 2, in many banks of its own.
 The dead test and the long memory test check its bank 0; the RAM test and
@@ -977,10 +994,36 @@ on its own (see [BASCRC](#bascrc-the-basic-check-on-its-own)).
 
 ## Reading the results
 
-### The top of every screen
+### The top and the bottom of every screen
 
-The bar along the top names **the screen** (`MENU`, `RAM TEST`,
-`2 KEYBOARD`) and, at the right, **the machine**: `400/800` or `XL/XE`.
+No screen has a title bar. **The top line is the verdict** (or empty, on a
+test that hasn't been put on the board yet). **The bottom two lines are the
+keys**, and at the right edge of the upper one stands **the screen's name**:
+`RAM TEST`, `TEST 1: ROM`; inverse (`2 KEYBOARD`) on a test's older screen. The dead test has
+**the machine and the version** there (`400/800 V0.16.N`), and the menu, at the
+right of its last line, **the machine and all its RAM**: `400/800 48K`,
+`XL/XE 128K`, `800 INCOGNITO 1072K`.
+
+**All its RAM** is counted, not looked up: the main RAM (48K, 52K with RAM at $C000,
+64K on an XL/XE with RAM under the OS), 64K more with a 130XE's four extra banks, and
+16K more for every other bank that can be switched in at $4000-$7FFF: an Axlon-type
+card's or an Incognito's in an 800 (by the byte at $CFFF), a bigger XL/XE board's (by
+port B). So a 130XE is 64 + 64 = `128K`, a 1088K XL/XE 64 + 64 + 60 x 16, an Incognito
+with its megabyte on 48 + 64 x 16 = `1072K`, the MiSTer's "4MB (Axlon)" 48 + 255 x 16 = `4128K`.
+A bank counts when it is not main RAM and no other value of the switch byte is the same
+bank, so a board of half the size, or one with a select line stuck, shows as the smaller
+size it really gives. An Incognito with its extra RAM off in its BIOS set-up counts
+`48K` (that is how the MiSTer core starts). The count writes one byte in each bank and
+puts it back; on a 52K 800 with no card the byte at $CFFF is left 0. It runs on the
+cartridge, the boot disk (16K and up) and the 16k and 32k+ tapes (the 32k+ tape on an
+XL/XE only), not with an XL/XE's PIA bad and not on a machine with under 32K.
+**These extra banks are not yet tested bank by bank**: the RAM test checks a 130XE's
+four with `BANK 4`, and of an expansion the bank that is in; lines of their own
+(`BANKS 5-8`, `EXP. RAM`) are the next step.
+
+**The machine** is `400/800` or `XL/XE`, or the board that it is: an Incognito,
+`800 INCOGNITO` in its 800 map and `INCOGNITO` in its XL/XE one. An Ultimate 1MB is
+not named (nothing it can be read by is sure), and shows as `XL/XE` with its size.
 
 The machine is told from the OS ROM's own bytes, not through the PIA, so a
 bad PIA can't name the wrong one. The PIA is checked next, the way the
@@ -1361,20 +1404,23 @@ right), and going on says you can see it.
 **One page**, on the cartridge, the boot disk (16K and up), the 16k and
 the 32k+ tape and the 8k tape's part 3: the same lines in the same places
 from the first second to the result. Each line fills in as its part is
-done, and `TESTING` on line 1 becomes the result:
+done, and `TESTING` on the top line becomes the result:
 
 ```
-RAM TEST                       XL/XE
 FAULT: BANK 2
 
-ZERO PAGE  OK
-STACK      OK
-BANK 1     OK
+ZP OK     STACK OK      BANK 1 OK
 BANK 2     BAD: BIT 4
 BANK 3     OK
 
 BANK 4     OK   64K
+
+SPACE/START/→=GO ON             RAM TEST
+T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
+
+(`BANK 4` is eight lines further down, on the line it has on every screen; the
+test's name is at the right of the keys.)
 
 - A good line is green, a bad one red; a line not tested has no colour.
 - `OK   8K`: half a bank, bank 1's on an 8K machine, bank 2's on a 24K one.
@@ -1497,27 +1543,25 @@ one line, the same on every screen, green for OK, red for BAD, grey for
 NONE and CAN'T TEST. A 400/800, and an XL/XE:
 
 ```
-TEST 1: ROM                    400/800      TEST 1: ROM                    XL/XE
 PASS                                        PASS
 
 OS $D800   OK   REV A/B                     OS         OK   REV 2
 OS $E000   OK   REV B                       SELF-TEST  OK
 OS $F000   OK   REV B
 
-CRC32 $D800     $6A5D766E                   CRC32 OS        $1F9CD270
-CRC32 $E000     $D818F3E8
-CRC32 $F000     $C1690A9B
 BASIC      NONE                             BASIC      OK   REV A
 
-CARTRIDGE  OK                               CARTRIDGE  OK
-                                            CRC32 SELF-TEST $F1EEEB9D
-                                            CRC32 BASIC     $4BEC4DE2
+CRC32 $D800     $6A5D766E                   CRC32 OS        $1F9CD270
+CRC32 $E000     $D818F3E8                   CRC32 SELF-TEST $F1EEEB9D
+CRC32 $F000     $C1690A9B                   CRC32 BASIC     $4BEC4DE2
 
-SPACE/START/→=GO ON                         SPACE/START/→=GO ON
+CARTRIDGE  OK                               CARTRIDGE  OK
+
+SPACE/START/→=GO ON          TEST 1: ROM    SPACE/START/→=GO ON          TEST 1: ROM
 T/SELECT/↓=TONES  F/OPTION/↑=FLASH          T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
 
-- **Line 1 is the verdict:** `TESTING` while it reads, then `PASS`,
+- **The top line is the verdict:** `TESTING` while it reads, then `PASS`,
   `FAULT:` and the first bad part, or `NOT ALL TESTED`.
 - **The OS lines** start with what the cartridge's dead test found, and
   this test can only add a fault to them. `BAD: UNKNOWN` matches no known
@@ -1929,7 +1973,7 @@ answered no).
 
 This picture is from version 0.9, when the video test was on the tape
 `diag-8k-05-av` (the simulator can't draw the moving sprites as they
-look); the title bar has changed since, and row 23's question now reads
+look); the title bar is gone since, and row 23's question now reads
 `LOOKS OK? Y/START/→=YES  N/SELECT/↓=NO`.
 
 1. The video standard, PAL or NTSC, as the machine reports it.
@@ -2091,8 +2135,8 @@ the refresh check.
 The border shows the state so far: green no errors, red solid errors only,
 yellow if anything intermittent has been seen.
 
-With the PIA bad the test reaches main RAM only (see [The top of every
-screen](#the-top-of-every-screen)); its border and summary are the RAM's
+With the PIA bad the test reaches main RAM only (see [The top and the bottom of every
+screen](#the-top-and-the-bottom-of-every-screen)); its border and summary are the RAM's
 alone.
 
 ![Memory test summary](img/memtest-02-summary.png)
@@ -2174,6 +2218,24 @@ blaming a chip.
   cartridge starts, as the OS's own start-up code runs from it (its
   $C000 part every time, its $F000 part at times). No program can run
   then; clean and reseat the OS chip and the cartridge first.
+
+### FREDDIE (65XE, 130XE, 800XE, XE Game System)
+
+FREDDIE has no register a program can read, so it has no line of its own and no
+result here ever names it. It does two jobs, and its faults look like this:
+
+- **The clock.** It buffers the crystal for the whole machine. With that side
+  dead nothing runs: a black screen, and no test can say so.
+- **The RAM's timing and addresses.** It makes the RAM chips' row and column
+  strobes and their multiplexed address. With that side bad every bank reads
+  `BAD` or `NO RAM`, pages answer for each other (the address test's
+  `ADDRESS LINE OR MIRROR`), or the RAM forgets after a while, which only the
+  long memory test's refresh check finds.
+
+So on an XE with every RAM line bad and the chips known good, or with a refresh
+fault, FREDDIE is the next thing to look at (one owner's 130XE lost a RAM chip
+first and FREDDIE weeks later). An XL and a 400/800 have 74LS158 multiplexers for
+the addresses instead; pages that answer for each other mean those there.
 
 ### The ROM map
 

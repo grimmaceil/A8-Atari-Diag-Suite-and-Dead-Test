@@ -230,7 +230,7 @@ pow10hi	.byte >10000,>1000,>100,>10,>1
 
 ; header: the screen's name, the text at A/Y: no screen has a title line (Mike, 2026-12-28; rows.txt's
 ; [screens]), so it stands at the right edge of row 22, the keys' row, and row 0 is the verdict's or
-; empty. HDT keeps it: clrrow writes it again whenever row 22 is blanked for new keys (scr_on forgets
+; empty; in inverse video with an inverse blank before it. HDT keeps it: clrrow writes it again whenever row 22 is blanked for new keys (scr_on forgets
 ; it: the board's screens have theirs in their keys' texts).
 HDT	= $03C7			; (2; after board.asm's BSCR, BSENT, BFLD: vars.asm's note on $03C0-$03E7)
 header	sta HDT
@@ -246,15 +246,21 @@ hd_l	iny
 	cmp #$FF
 	bne hd_l
 	sty SPTR
-	lda #40
+	lda #39			; (an inverse blank before it: inverse, as the title bar was, so it is no key's text)
 	sec
 	sbc SPTR
 	tax
 	lda #22
 	jsr at
+	lda #$80
+	sta INV
+	asl
+	jsr putc
 	lda HDT
 	ldy HDT+1
-	jmp puts
+	jsr puts
+	lda #0
+	sta INV
 hd_x	rts
 
 ; clrrow: blank row A; row 22 keeps the screen's name (header: then SPTR is used and CUR is left after

@@ -58,7 +58,7 @@ the fewer tapes.
 
 Version 0.16. Every file has its version in its name
 (`diag-disk-v0.16.N.atr`) and the dead test's screen shows it at the right
-of its title bar (`V0.16.N`). N is the build number: it goes up with every test
+of its bottom line (`XL/XE V0.16.N`). N is the build number: it goes up with every test
 build of 0.16. The names here leave the `-v0.16.N` out.
 
 ## Get started
@@ -217,6 +217,10 @@ longer made.
   the OSes an Incognito and an Ultimate 1MB come with are known by name
   (simulator only so far). What to set in their BIOS first:
   [On an upgraded machine](docs/USER-GUIDE.md#on-an-upgraded-machine).
+- **The machine and all its RAM** on the menu's last line (`XL/XE 128K`,
+  `800 INCOGNITO 1072K`): counted bank by bank, a RAM expansion's too, and
+  an Incognito named (simulator only so far). No screen has a title line
+  any more: the top line is the verdict, the bottom two the keys.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 

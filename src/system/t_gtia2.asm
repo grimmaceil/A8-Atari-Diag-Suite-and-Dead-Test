@@ -46,7 +46,18 @@ GM_N	= TSCR+$06		; gdlist: repeats left; gmodes: the text index
 gmodes	jsr scr_on		; a clean block, then ANTIC off while it fills
 	lda #0
 	sta DMACTL
-	PRINT 0, 0, s_t7m	; (its own page: the name on its first line, not header's row 22, which is a bitmap's here)
+	lda #$80		; its own page: the name on its first line, inverse as header's (whose row 22 is a
+	sta INV			; bitmap's here)
+	asl
+	tax
+	jsr at
+	lda #0
+	jsr putc
+	lda #<s_t7m
+	ldy #>s_t7m
+	jsr puts
+	lda #0
+	sta INV
 	ldx #0			; the text: each line at its place
 gm_tx	stx GM_N
 	lda gm_txt,x

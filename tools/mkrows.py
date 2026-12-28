@@ -557,7 +557,7 @@ def board(t):
         need = [chip.get(n, at[r['sym']]) for n in need] + [at[r['sym']]] * 2
         part = (1 << parts.index(r['part']) if r['part'] else 0) | 0x80 * ('NONE' in r['results'] and 'DEAD' not in r['screens'])
         out += when(menu, [f"\tdta {at[r['sym']]},{part},{r['only']},{need[0]},{need[1]},"
-                           f"{play.get(r['sym'], 0x84 if 'T1' in r['screens'] else 0)}\t; {r['sym']}"])
+                           f"{play.get(r['sym'], 0x84 if 'T1' in r['screens'] else 0)},0,0,0\t; {r['sym']} (as long as bd_tab's: one index for both)"])
     for k in ('TESTING', 'CART', 'MANY', 'FAULT', 'NOTALL', 'PASS'):      # (many: the menu's, no test has two parts' lines)
         who = set(OWN) if k == 'CART' else menu if k == 'MANY' else set(num) - menu if k == 'TESTING' else set(num)
         out += when(who, [f'bv_{k.lower()}\tdta ' + codes(t['lines'][k].replace('{}', ''))])

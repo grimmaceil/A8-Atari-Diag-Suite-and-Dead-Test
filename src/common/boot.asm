@@ -588,6 +588,7 @@ lw_c3	lda wlsrc-1,x		; WRLOW: every part's waitrel calls it there)
 	lda RAMK		; 64K
 	adc #15			; (C is set: the CMP matched)
 	sta RAMK
+	.ifndef XR		; (xr.asm counts every extra bank there: X4, NXB)
 	pla			; extended bank 0 in
 	pha
 	and #$E2
@@ -614,6 +615,7 @@ rk_xe	pla			; extended RAM: put its byte back
 	clc
 	adc #64
 	sta RAMK
+	.endif
 rk_x	pla
 	sta PORTB
 rk_end

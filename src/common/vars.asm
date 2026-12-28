@@ -179,6 +179,18 @@ DT_GTIA	= DTRES+12
 DT_POKEY	= DTRES+13
 DT_BASIC	= DTRES+15
 DT_OWN	= DTMASK+6
+; The extra banks, counted at every start (xr.asm's walk), beside the board's results: the menu's total.
+X4	= $0361			; how many of Atari's four ($E3 $E7 $EB $EF) are real banks: 4 a 130XE's, 0 none
+NXB	= $0362			; the expansion's banks: every other real bank, 16K each
+XRAT	= $0600			; xr.asm's copy in low RAM, its cell and its zero page (the start's alone)
+XRCELL	= $7FFF
+XRM	= $86			; main RAM's value
+XRV	= $87			; the bank's
+XRB	= $88			; rule 2's bit
+XRS	= $89			; xr_same's two values, its cell's byte and the other's before
+XRW	= $8A
+XRT	= $8B
+XRC	= $8C
 DT_T	= DTMASK+5		; +TEST: tests 2 to 7's rows, $0357-$035C (system/common.asm's tend); +1 DT_OWN
 	icl '../../build/results.asm'	; RS_*, the results' numbers, from rows.txt (mkrows.py): below RS_NONE every OK, from RS_BAD on every BAD
 WRLOW	= $0108		; the wait for release's time-out, in low RAM for the boot

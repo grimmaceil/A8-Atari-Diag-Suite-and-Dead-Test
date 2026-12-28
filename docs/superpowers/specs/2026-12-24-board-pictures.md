@@ -4,12 +4,18 @@ What each screen looks like, by "Mike's rules after v0.16.30" in `2026-12-23-one
 the same on every screen. `op-page-text` (`tools/deadtest.py`) reads these pictures in this order and compares them with
 what `src/deadtest/rows.txt` makes, so a line, a word or a key that changes in the table changes here too.
 
-Built, as of v0.16.34: pictures 1 to 25, the dead test, the menu, the RAM test and test 1. Pictures 26 to 37, tests 2 to 7, are
-what comes next: those tests still have their old screens.
+Built, as of the build after v0.16.35: pictures 1 to 25, the dead test, the menu, the RAM test and test 1. Pictures 26 to 37, tests 2 to 7, are
+what comes next: those tests still have their old screens (their name, inverse, at the right of row 22).
+
+Since 2026-12-28 (Mike: "the top line isn't needed and the machine type can be incorporated in the bottom two lines", "zero page stack and
+bank one ... the line could show all three together") no screen has a title line: row 0 is the verdict, rows 22 and 23 the keys with the
+screen's name at the right edge of row 22 (the menu's, the machine and all its RAM, on row 23; an Incognito's name stands for the machine's),
+and ZP, STACK and BANK 1 are three fields of row 2 (`BAD` and the bad bits as digits). Rows 12 and 13 are kept for `BANKS 5-8` and `EXP. RAM`.
 
 `>` and `<` are the arrows, `^` and `v` up and down, `$xxxxxxxx` a CRC32, `V0.16.xx` the version. On a test's screen, what stands on a line that the
 table leaves blank is the test's own drawing (in brackets where it stays as it is). A name with no result hasn't run yet.
-A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST, black else.
+A line is green when it is OK, red when it is BAD, grey for NONE and CAN'T TEST, black else; row 2 is red with any of its three bad and
+green with the last one's result.
 
 ## 1. Dead test, good, an XL/XE
 

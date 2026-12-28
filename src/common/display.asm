@@ -77,6 +77,8 @@ dt_lp	lda dt_bad,x
 	dex
 	bpl dt_lp
 	inx			; (0: OK)
+	stx X4			; (no extra bank counted: xr.asm's, where the image has it; the menu's total)
+	stx NXB
 	lda PIABAD
 	bne dt_pk
 	stx DT_PIA
