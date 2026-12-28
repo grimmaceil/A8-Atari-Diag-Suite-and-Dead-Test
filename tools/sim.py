@@ -771,7 +771,8 @@ class Atari:
         self.ext = bytearray(0x10000)
         self.xstuck = [] if xstuck is None else [xstuck] if isinstance(xstuck, tuple)             else list(xstuck)    # [(bank, andmask, ormask)] in extended RAM
         self.xealias = False
-        self.pband, self.pbor = 0xFF, 0      # --pbstuck: port B's bits as the bank decoder sees them
+        self.pband, self.pbor = 0xFF, 0      # --pbstuck: port B's bits as the MMU sees them (mpb)
+        self.mmufight = ()       # --mmufight: the ROMs that answer with the RAM beneath while they are out
         self.incogw = False
         self.axlon = None        # --axlon: core or cfff; the bank in; the writes to its register
         self.axbank = self.axn = 0
@@ -1541,6 +1542,8 @@ class Atari:
             if self.ramtop < 0xC000:
                 return 0xFF      # e.g. a 16K 600XL: nothing under the OS, and an
                                  # XL's data bus has pull-ups (the docstring)
+            if 'os' in self.mmufight:
+                return self.ram[a] & self.rom_byte(a)    # (--mmufight os: out, and still answering with the RAM)
         elif a >= 0xC000:
             if self.xl or a >= 0xD800:
                 if any(lo <= a < hi for lo, hi in self.nochip):
@@ -1554,19 +1557,22 @@ class Atari:
                 return random.randrange(256)
             return self.empty(a)   # 400/800: socket D selected, no chip answering
         if (self.xl and self.osrom is not None and len(self.osrom) == 0x4000
-                and 0x5000 <= a < 0x5800 and self.pins() & 0x81 == 0x01
+                and 0x5000 <= a < 0x5800 and (self.mpb() & 0x81 == 0x01 or 'self' in self.mmufight and self.mpb() & 1)
                 and not (self.xram and 7 in self.xram[0] and self._ext(a) is not None)     # (bit 7 a bank's: no self-test in the window)
                 and (0xD000, 0xD800) not in self.nochip):
-            return self.chip_byte(a + 0x8000)   # the self-test ROM (PORTB bit 7 = 0)
+            v = self.chip_byte(a + 0x8000)      # the self-test ROM (PORTB bit 7 = 0)
+            return v & self.ram[a] if self.mpb() & 0x80 else v      # (--mmufight self: out, and still answering with the RAM)
         if 0xA000 <= a < 0xC000:
             if self.caron:
                 return self.car[self.carbank * 0x2000 + a - 0xA000]
-            pb = self.pins()
-            if self.basic is not None and (not self.xl or self.slot or not pb & 0x02):
+            pb = self.mpb()
+            if self.basic is not None and (not self.xl or self.slot or not pb & 0x02 or 'basic' in self.mmufight):
                 v = self.basic[a - 0xA000]  # BASIC (XL/XE: PORTB bit 1 = 0) or a cartridge
                 for lo, hi, m in self.basicflaky:
                     if lo <= a < hi and self.romrand.random() < 0.5:
                         v ^= m
+                if self.xl and not self.slot and pb & 0x02:
+                    v &= self.ram[a]         # (--mmufight basic: out, and still answering with the RAM)
                 return v
             if self.game is not None and not pb & 0x40 and not self.slot:
                 return self.game[a - 0xA000]   # the XEGS's game (PORTB bit 6 = 0): below BASIC
@@ -1805,7 +1811,7 @@ class Atari:
         if self.axlon:
             return (self.axbank & self.axmask) * 0x4000 + a - 0x4000 if self.axbank & self.axsel or self.axlon == 'core' else None
         if self.xe or self.xram:
-            pb = self.pins() & self.pband | self.pbor
+            pb = self.mpb()
             bits, apart, main = self.xram or ((3, 2), True, False)
             if pb & (0x20 if antic and apart else 0x10):
                 return None
@@ -1818,7 +1824,11 @@ class Atari:
         return None
 
     def os_out(self):
-        return self.xl and not self.pins() & 1
+        return self.xl and not self.mpb() & 1
+
+    def mpb(self):
+        """Port B as the MMU sees it: the pins, with --pbstuck's bits."""
+        return self.pins() & self.pband | self.pbor
 
     def __len__(self):
         return 0x10000
@@ -2584,7 +2594,11 @@ def _main():
                     help='$4000-$7FFF of main RAM and every extra bank at A seconds against B seconds: one line, "snapram: the same" or '
                          '"snapram: DIFFER" with the first places (a walk of the banks puts every byte back)')
     ap.add_argument('--pbstuck', metavar='BIT:LEVEL', action='append', default=[],
-                    help='a port B bit as the bank decoder sees it (a select line stuck)')
+                    help="a port B bit as the MMU sees it (a select line stuck: the bank decoder's, and the OS's, bit 0, BASIC's, 1, "
+                         "the game's, 6, the self-test's, 7; a read of port B still gives the latch)")
+    ap.add_argument('--mmufight', action='append', default=[], choices=('os', 'self', 'basic'),
+                    help='that ROM switched out still answers, together with the RAM beneath it: each bit reads low if either '
+                         'has it low (the fault suite\'s N18); writes reach the RAM')
     ap.add_argument('--stuckat', metavar='SECS[:UNTIL]',
                     help="--stuck's bit (main RAM) sticks only from SECS seconds on (to UNTIL)")
     ap.add_argument('--mirror', action='store_true')
@@ -3171,6 +3185,7 @@ def _main():
             ap.error('--xram: with --xl')
         hw.xram = XRAM[a.xram]
         hw.ext = bytearray(random.Random(7).randbytes(0x4000 << len(hw.xram[0])))
+    hw.mmufight = tuple(a.mmufight)
     for b, lv in (x.split(':') for x in a.pbstuck):
         hw.pband, hw.pbor = hw.pband & ~(1 << int(b)), hw.pbor | int(lv) << int(b)
     if a.axlon:

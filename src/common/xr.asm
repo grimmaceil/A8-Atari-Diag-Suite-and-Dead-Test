@@ -230,6 +230,8 @@ xrun0	jsr xcount
 	ldx #0
 	stx XPH
 	stx XNO
+	stx XBV			; (no bad bank of the expansion yet: a test again starts new)
+	stx XMORE
 	lda NXB
 	bne xu_f
 	BOARDID
@@ -244,7 +246,7 @@ xstep	jsr XR_NEXT
 	bne xu_z
 	inc XPH
 	sta XNO
-	beq xstep		; (always)
+	bne xstep		; (always: XPH 1)
 xu_z	lda #0
 	rts
 xu_b	inc XNO
