@@ -302,9 +302,9 @@ CHECKS = {
     'mem-axlon': (real_disk, ['--osrom', OS800, '--axlon', 'core', '--axbanks', '8', '--auto', '--walk', '9', '--kb', '21:215:0.25'],
                   [(205, 'PASSES 2'), *((205, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B9', 'X$')), (470, ' 0 RAM              SKIPPED')]),
     # ... with 16K, no room for its copy B: the image's sum compared at every pass (carttest.py's mem-600xl), nothing red
-    # (looked at in a march: at 110 s the screen is off for the refresh check, but for a moment)
+    # (looked at in a march, 95.4 to 96.8 s with no card: at 110 s the screen is off for the refresh check, but for a moment)
     **{f'mem-16k{x}': (real_disk, m + ['--ram', '0x4000', '--auto', '--walk', '9'],
-                       [(t, f'PASSES {p}'), (t, '!B9 D')]) for x, m, t, p in (('', [], 90, 3), ('-xl', ['--xl'], 108, 4))},
+                       [(t, f'PASSES {p}'), (t, '!B9 D')]) for x, m, t, p in (('', [], 96, 3), ('-xl', ['--xl'], 108, 4))},
     # ... ruling FW-2: the long test's own BSS page (the page above its image: disk-mem's
     # BSS label) with a bit stuck from 75 s (after RAM16's RAM test: --stuckat; the screen
     # may be in that RAM, so the walk is by keys at their times, not --auto's reading:
@@ -353,13 +353,13 @@ CHECKS = {
                   [(150, '|NUMBERS AFTER FAIL = FAILED ITEMS'), (150, '0 RAM, BANKS      PASS')]),
     # test 1 only on RAM the RAM test passed (t_rom.asm's ramstate; the
     # disk has no dead test: the fault straight away), an XL with OS rev 2.
-    # t1-ramfault: bank 2 D4; its summary is up by 24 s, START at 26: test
+    # t1-ramfault: bank 2 D4; its summary is up by 26.5 s, START at 27: test
     # 1 reads no ROM, every line NOT JUDGED, row 20 the dead test's line,
     # the result line not a pass, yellow; START at 44: the menu, test 1 not
     # run; 8 at 52: the results (the RESULTS piece), the same lines and the
     # RAM's fault, red
     't1-ramfault': (real_disk, ['--xl', '--osrom', OSXL, '--stuck', '2:5:0',
-                                '--con', 'START:26,START:44', '--kb', '35:52:0.3'],
+                                '--con', 'START:27,START:44', '--kb', '35:52:0.3'],
                     [(42, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
                      (42, 'DIAG DISK  NOT JUDGED: RAM FAULT'),
                      (42, 'BASIC      NOT JUDGED: RAM FAULT'),
@@ -383,7 +383,7 @@ CHECKS = {
     # with the chirp, 0.15 s at each piece's start: RAM16's at 7.95 s);
     # START at 30 the menu, 8 at 36 the results: line 0 SKIPPED and row 20
     # there too
-    't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:10:1,35:36:0.3',
+    't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:10.4:1,35:36:0.3',
                                '--con', 'START:30'],
                    [(28, 'OS XL/XE   REV 2             $1F9CD270'), (28, 'RAM NOT TESTED'),
                     (28, '22|SPACE/START/]=MENU               #1#roms\n'),  # (the result is another piece's: the name its own text)
@@ -393,15 +393,15 @@ CHECKS = {
     # test 1 run again after the RAM test, run again from the menu through
     # the RAM piece (0: xram), found a fault: NOT JUDGED, and its earlier
     # run's PASS gone, on its line and the menu's (carttest.py's t1-rerun,
-    # the cartridge's). S at 10 s (t1-skipram's: the flow-first plan's Task
+    # the cartridge's). S at 10.4 s (t1-skipram's: the flow-first plan's Task
     # 19), test 1 judged (its result from 21.1 s
     # since 0.16's Task 5b; the presses after it were set for Task 5's
     # 26.9 s, which stays inside them); START at 29 the menu (up at 35 s: the pieces are longer); 0 at 35 the RAM test again, bank 2
-    # D4 (its summary by 59 s); START at 61 the menu; 1 at 71 test 1;
+    # D4 (its summary by 62.2 s); START at 63 the menu; 1 at 71 test 1;
     # START at 85 the menu
     't1-rerun': (real_disk, ['--xl', '--osrom', OSXL, '--stuck', '2:5:0',
-                             '--kb', 'BE:10:1,32:35:0.3,1F:71:0.3',
-                             '--con', 'START:29,START:61,START:85'],
+                             '--kb', 'BE:10.4:1,32:35:0.3,1F:71:0.3',
+                             '--con', 'START:29,START:63,START:85'],
                  [(16, 29, 'TEST 1 PASS'), (29, 36, ' 1 ROMS             PASS'),
                   (61, 71, ' 0 RAM              fail 2'),
                   (83, 'OS XL/XE   NOT JUDGED: RAM FAULT'),
@@ -472,8 +472,8 @@ CHECKS = {
                 [(110, ' 0 RAM              CART IN WAY'), (110, '|SPACE/START/]=RUN')]),
     'cartres': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--walk', '8'],
                 [(40, 70, '0 RAM, BANKS      CART IN WAY')]),
-    # (cartskip: S at 10 s, t1-skipram's: the flow-first plan's Task 19)
-    'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:10:1'],
+    # (cartskip: S at 10.4 s, t1-skipram's: the flow-first plan's Task 19)
+    'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:10.4:1'],
                  [(110, ' 0 RAM              SKIPPED')]),
     # a 130XE (--xe; --xejunk: its extended RAM full of random bytes, as at
     # power-on): found as 128K, the four extended banks tested (BANK 4's
