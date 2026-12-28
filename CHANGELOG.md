@@ -9,6 +9,13 @@ name, and the dead test's screen shows it at the right of its bottom line.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
+  - **After v0.16.36:** after Mike's run of v0.16.36 ("Short ram test did not recognize the incognito but long test
+    did. The menu shows incognito"). In the simulator only.
+    - **The machine and all its RAM** stand at the right of the keys on the RAM test's and test 1's screens too,
+      as on the menu: `800 INCOGNITO 1072K`, `XL/XE 128K`. The test's name has moved up a line, to the right edge
+      of the `HELD:` line; where the held keys' names reach it, it gives way. The short test had tested the
+      Incognito's banks all along (`EXP. RAM   OK   1024K`); only the name was missing.
+    - The 8k RAM tape's part 3 has the machine's name there without a size: it has no count.
   - **After v0.16.35:** after Mike's run of v0.16.35 on the MiSTer ("Nothing indicates or tests the
     incognito. the long ram test doeesn't even say how much ram it's testing"). In the simulator only.
     - **No screen has a title line.** The top line is the verdict; the bottom two are the keys, with the

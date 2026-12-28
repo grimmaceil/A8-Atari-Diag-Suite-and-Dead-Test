@@ -547,7 +547,7 @@ def judge(n, labels, marker, eff, nxt, dead, nothing, early, screens, events, ou
         # flashed or ran the test again took the text away too, and passed (the final review's
         # I5; a flash: DMA off; the test again: the same title). (Where a go-on's own way is
         # through a dark screen, the long test's summary's, check asks the next step itself.)
-        bar = lambda sc: next((ln for ln in sc.splitlines() if ln.startswith('22|')), '')       # (the keys' row: a screen's name is at its right)
+        bar = lambda sc: [ln for ln in sc.splitlines() if ln[:3] in ('21|', '22|')]       # (a screen's name: at the right of row 21, a test's not on the board yet of row 22)
         went = 'DMA off' not in b and (bool(nxt) and new(nxt) or 'LOADING' in b
                                        or not up(b) and bar(a) != bar(b))
         la, lb = _line(a), _line(b)
@@ -793,10 +793,10 @@ PEEK = ['--peek', 'CE-D7']
 # suite's RAM test's row 21 (ruling T2b-2: every group INSTAT dropped is named there, let go
 # or not; the console keys', with none of them down now, as CONSOLE: the dead test's row 13
 # said which, START, SELECT or OPTION, ruling FR-1, and hands over the group's bit alone)
-HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06, r'^21\|HELD: KEY *$'),
-           'con': (('--con', 'START:0:8'), ('gtia',), 'con', 'key', 0x2D, 0x05, r'^21\|HELD: CONSOLE *$'),
-           'stick1': (('--joy', 'DOWN:0:8'), (), 's1', 's2', 0x4B, 0x07, r'^21\|HELD: STK1 *$'),
-           'stick2': (('--joy', 'S2DOWN:0:8'), (), 's2', 's1', 0x87, 0x07, r'^21\|HELD: STK2 *$')}
+HANDOFF = {'key': (('--kb', '21:0:8'), ('pokey',), 'key', 'con', 0x1E, 0x06, r'^21\|HELD: KEY +RAM TEST$'),
+           'con': (('--con', 'START:0:8'), ('gtia',), 'con', 'key', 0x2D, 0x05, r'^21\|HELD: CONSOLE +RAM TEST$'),
+           'stick1': (('--joy', 'DOWN:0:8'), (), 's1', 's2', 0x4B, 0x07, r'^21\|HELD: STK1 +RAM TEST$'),
+           'stick2': (('--joy', 'S2DOWN:0:8'), (), 's2', 's1', 0x87, 0x07, r'^21\|HELD: STK2 +RAM TEST$')}
 # the images with the start test (the walks' names): where the BSS label is (build/NAME.lab;
 # None: $0800, the boot disk's results page), the seconds its start test is over by.
 # PARTED: the 8K tapes in parts (the three-ways plan's Task 8) and their disk-set copies: the
@@ -931,7 +931,8 @@ def status(suite):
                                 [(F, secs, functools.partial(_status, 0x4B, 0x07, 0, False, None))])
         if key == '32k':                # every group held, the row's longest: the two longer
             # console keys (all three down is GTIA's port not answering: P_GTIA's rule, none of
-            # them read), fire, a key and both sticks: row 21 names them all in 38 of its 40 columns
+            # them read), fire, a key and both sticks: row 21 names them all in 38 of its 40 columns, and
+            # the screen's name, which they reach, is gone whole
             C['3w-start-32k-allheld'] = (
                 image, peek + ['--kb', '3F:0:999', '--con', 'SELECT:0:999,OPTION:0:999',
                                '--joy', 'FIRE:0:999,DOWN:0:999,S2DOWN:0:999'],

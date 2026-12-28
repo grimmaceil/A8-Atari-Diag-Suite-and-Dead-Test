@@ -289,16 +289,18 @@ def named(machine, r):
 
 
 def keys(machine, screen, ks, size=None, board=None):
-    """Rows 22 and 23: the [lines] ks, and at the right edge of the first with the room the screen's name: the
-    dead test's the machine and the version, the menu's the machine and its RAM; board ([boards]): its name for the machine's."""
-    t = table()
-    name = t['screens'][screen]['name'].format(t['version'], size=size or SIZE.get(machine, ''),
-                                               machine=t['boards'][board]['DEAD' if screen == 'DEAD' else machine] if board else machine)
-    out = [t['lines'].get(k, k) for k in (list(ks) + ['', ''])[:2]]
-    i = int(screen == 'MENU' and len(out[0]) + len(name) >= 40)     # (row 22 on every screen, where header and clrrow write
-    if len(out[i]) + len(name) >= 40:                               # it; the menu's RUN line is 40 wide: its row 23 alone)
-        sys.exit(f'mkrows: {screen}: no room for {name!r} beside {out[i]!r}')
-    out[i] = out[i].ljust(40 - len(name)) + name
+    """Rows 21 to 23: a test's name at the right edge of the first; the [lines] ks, and at the right edge of row 22 (the menu's
+    23) the machine and its RAM (size '': the 8K RAM tape's part 3 has no count), the dead test's the machine and the version;
+    board ([boards]): its name for the machine's."""
+    t, dead = table(), screen == 'DEAD'
+    who = t['boards'][board]['DEAD' if dead else machine] if board else machine
+    out = [t['lines'].get(k, k) for k in (['', *ks, '', ''])[:3]]
+    for i, name in ((0, '' if dead else t['screens'][screen]['name']),
+                    (1 + (screen == 'MENU'), t['screens'][screen]['name'].format(t['version'], machine=who) if dead else
+                     f'{who} {SIZE[machine] if size is None else size}'.rstrip())):
+        if len(out[i]) + len(name) >= 40:
+            sys.exit(f'mkrows: {screen}: no room for {name!r} beside {out[i]!r}')
+        out[i] = (out[i].ljust(40 - len(name)) + name).rstrip()
     return out
 
 
@@ -336,7 +338,7 @@ def page(machine, results, screen='DEAD'):
     if screen == 'DEAD':
         ks = [ln['NOGO'].format(stop) if k == 'GO' and stop else k for k in ks if k != 'TONES' or bad or not store]
     nopb = machine == 'XL/XE' and any(r['sym'] == 'PIA' and num >= BAD for r, _, num, *_ in results_of(machine, results, 'DEAD'))
-    out[22:] = keys(machine, screen, ks, results.get('SIZE') or '48K' * nopb, results.get('BOARD'))     # (an XL/XE's PIA bad: no port B, the 48K it reaches)      # (TONES, its code's keys: a fault's page alone)
+    out[21:] = keys(machine, screen, ks, results.get('SIZE', '48K' if nopb else None), results.get('BOARD'))     # (an XL/XE's PIA bad: no port B, the 48K it reaches)      # (TONES, its code's keys: a fault's page alone)
     return out
 
 
@@ -469,8 +471,8 @@ def asm(t):
         out += ['\tdta ' + dd(ln.ljust(40)) for ln in names[p][a:b]]
     out += ['\t.endif', '\t.ifdef ROWVERD']
     ln, b1 = t['lines'], row('B1')
-    go = [(f'vd_go{k}', keys(m, 'DEAD', ['GO'])[0]) for k, m in zip('8x', MACHINES.values())]
-    go += [(f'vd_b{k}', keys('', 'DEAD', ['GO'], board=k)[0]) for k in t['boards']]      # (a board's name for the machine's)
+    go = [(f'vd_go{k}', keys(m, 'DEAD', ['GO'])[1]) for k, m in zip('8x', MACHINES.values())]
+    go += [(f'vd_b{k}', keys('', 'DEAD', ['GO'], board=k)[1]) for k in t['boards']]      # (a board's name for the machine's)
     bcol = min(len(g) - len(g[len(ln['GO']):].lstrip()) for _, g in go[2:])
     for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY'])] + [
             (f'vd_f{n}', ln['FAULT'].format(r['name'])) for n, r in enumerate(rows)] + go + [
@@ -497,9 +499,9 @@ def board(t):
       BL_ROW, BL_COL, BL_LEN where the menu's PICK has the long memory test, its 9= on;
       RC_* the colours. The results, RS_* (RS_CANT to RS_BAD-1 the two CAN'T TESTs), are build/results.asm's,
       which vars.asm includes: every image of the suite has them, with the board or without.
-      bs_tab  the screens here: BS_*, then the texts' addresses: row 22 and 23 while a line
-              has no result, row 22 and 23 after, each whole with the screen's name at its right edge (the
-              menu's, the machine and its RAM, is menu.asm's to print). $FF ends it
+      bs_tab  the screens here: BS_*, the column of row 21 where its name starts (40, row 22's start: the menu, no
+              name), then the texts' addresses: row 22, the name before it, and 23 while a line has no result, the same
+              after. $FF ends it. (The machine and its RAM: machine.asm's, from machine_names())
       bd_tab  the rows here, in the board's order: BDLEN bytes each: the line, with BDF_800 or
               BDF_XL (on that machine alone) and BDF_KEY (its test's first line: the menu's
               digit); its test's number, 8 none (a chip's: the menu's alone); its name; its
@@ -534,13 +536,16 @@ def board(t):
     out += [f"BD_{r['sym']}\t= {bid(r)}" for r in rows] + [f'BS_{k}\t= {n}' for k, n in num.items()]
     pick, row = t['lines']['PICK'], 22 + t['screens']['MENU']['done'].index('PICK')
     out += [f'BL_ROW\t= {row}', f"BL_COL\t= {pick.index('9=')}", f"BL_LEN\t= {len(pick) - pick.index('9=')}"]
+    out += [f"BN_RAM\t= {40 - len(t['screens']['RAM']['name'])}\t; the RAM test's name's column on row 21 (held.asm)"]
     out += [f'RC_{k}\t= {v}' for k, v in t['colours'].items()]
     out += ['BDF_800\t= $80', 'BDF_XL\t= $40', 'BDF_KEY\t= $20', 'BDLEN\t= 9', 'bs_tab']
     for k, n in num.items():
         s = t['screens'][k]
-        ks = [x for st in (s['work'][1:], s['done']) for x in                       # (the menu's name is the machine's: menu.asm's)
-              ((list(st) + ['', ''])[:2] if '{' in s['name'] else keys('', k, st))]
-        out += when({k}, [f"\tdta {n},a({','.join(text(t['lines'].get(x, x), {k}) for x in ks)})"])
+        for m, b in [(m, b) for m in MACHINES.values() for b in (None, *t['boards'])]:
+            keys(m, k, s['done'], '1088K', b), keys(m, k, s['work'][1:], '1088K', b)    # (the longest machine has its room)
+        ks = [x for st in (s['work'][1:], s['done']) for x in (list(st) + ['', ''])[:2]]
+        ks = [s['name'] * (i % 2 == 0) + t['lines'].get(x, x) for i, x in enumerate(ks)]
+        out += when({k}, [f"\tdta {n},{40 - len(s['name'])},a({','.join(text(x, {k}) for x in ks)})"])
     out += ['\tdta $FF', 'bd_tab']
     lists, shared, first = [], {}, {(m, k): shown(m, k)[0]['sym'] for m in MACHINES.values() for k in set(tests.values()) - {None}}
     for r in rows:
@@ -566,11 +571,6 @@ def board(t):
         if at == f'br_{sym}':
             lists += when(who, [at] + lst + ['\tdta $FF'])
     out += ['\tdta $FF'] + lists
-    mn = list(MACHINES.values()) + [b[m] for b in t['boards'].values() for m in reversed(MACHINES.values())]
-    out += when(menu, ['bm_tab\t; the machine at the right edge of row 23, 3 bytes each: its column with a size of two digits, its name:',
-                       '\t; a 400/800, an XL/XE, then a board (boardid.asm) in its XL/XE map and in its 800 map']
-                + [f"\tdta {40 - len(n) - 4},a(bm_{i})" for i, n in enumerate(mn)]
-                + [f"bm_{i}\tdta d'{n}',$FF" for i, n in enumerate(mn)])
     parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
     at = {r['sym']: n if n < 16 else n + 7 for n, r in enumerate(q for q in rows if q['sym'] not in AT)} | AT      # (tests 2 to 7's: DT_T, by the test)
     chip = {r['name']: at[r['sym']] for r in rows}
@@ -596,6 +596,15 @@ def board(t):
     return '\n'.join(out) + '\n'
 
 
+def machine_names(t):
+    """build/machines.asm: bm_tab, 3 bytes each: the machine's column at the right edge with a size of two digits, its name's
+    address: a 400/800, an XL/XE, then a board (boardid.asm) in its XL/XE map and in its 800 map. Then the names."""
+    mn = list(MACHINES.values()) + [b[m] for b in t['boards'].values() for m in reversed(MACHINES.values())]
+    return '\n'.join(['; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit', 'bm_tab']
+                     + [f'\tdta {40 - len(n) - 4},a(bm_{i})' for i, n in enumerate(mn)]
+                     + [f"bm_{i}\tdta d'{n}',$FF" for i, n in enumerate(mn)]) + '\n'
+
+
 def codes(s, end=True):
     """A text's dta arguments: ^ and v, < and > the font's arrows (up, down, left, right from ARB); $FF after it, or the mark it has;
     MARKS' in-line ones as their bytes."""
@@ -612,10 +621,11 @@ def codes(s, end=True):
 
 
 def make(version, recorded):
-    """build/rows.json, then build/rows.asm and build/board.asm from it. recorded: words.txt's words, in order."""
+    """build/rows.json, then build/rows.asm, build/board.asm and build/machines.asm from it. recorded: words.txt's words, in order."""
     (BUILD / 'rows.json').write_text(json.dumps(build_table(version, recorded)), encoding='utf-8')
     table.cache_clear()
     (BUILD / 'rows.asm').write_text(asm(table()), encoding='latin-1')
     (BUILD / 'board.asm').write_text(board(table()), encoding='latin-1')
+    (BUILD / 'machines.asm').write_text(machine_names(table()), encoding='latin-1')
     (BUILD / 'results.asm').write_text('; made by tools/mkrows.py from src/deadtest/rows.txt: do not edit\n'
                                        + '\n'.join(results_eq(table()['rows'])) + '\n', encoding='latin-1')

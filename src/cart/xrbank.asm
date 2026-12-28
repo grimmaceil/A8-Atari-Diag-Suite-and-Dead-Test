@@ -25,13 +25,14 @@ xb_do	lda xb_t+1,y
 	lda xb_t,y
 	pha
 	rts
-xb_t	.word xcount-1,xrun0-1,xstep-1,mmu-1,ucsize-1,undercart-1
+xb_t	.word xcount-1,xrun0-1,xstep-1,mmu-1,ucsize-1,undercart-1,bmach-1
 	.if xb_do<>$A00F
 	.error "xrbank: XBGO's ten bytes are bank 0's too (tape1/main.asm)"
 	.endif
 	icl '../common/screen.asm'
 	icl '../common/xr.asm'
 	icl '../common/ramat.asm'
+	icl '../common/machine.asm'	; (the machine and its RAM at the right of the page's row 22: the same)
 	icl 'undercart.asm'		; (the RAM under the cartridge: here too, for bank 0's room)
 CODEEND
 	.if *>SFONT

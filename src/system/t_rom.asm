@@ -417,7 +417,7 @@ td_x	rts
 t1_page	lda #BS_T1
 	jsr bpage
 	.ifndef ROM
-	PRINT 22, 0, s_t1bl	; (nothing to skip on a tape: the key's 15 columns alone, the screen's name at the row's right stays)
+	PRINT 22, 0, s_t1bl	; (nothing to skip on a tape: the key's 15 columns alone, the machine at the row's right stays)
 	.endif
 	jsr t1_fst
 tg_l	jsr t1_draw

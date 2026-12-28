@@ -8,9 +8,13 @@ Built, as of the build after v0.16.35: pictures 1 to 25, the dead test, the menu
 what comes next: those tests still have their old screens (their name, inverse, at the right of row 22).
 
 Since 2026-12-28 (Mike: "the top line isn't needed and the machine type can be incorporated in the bottom two lines", "zero page stack and
-bank one ... the line could show all three together") no screen has a title line: row 0 is the verdict, rows 22 and 23 the keys with the
-screen's name at the right edge of row 22 (the menu's, the machine and all its RAM, on row 23; an Incognito's name stands for the machine's),
-and ZP, STACK and BANK 1 are three fields of row 2 (`BAD` and the bad bits as digits). Rows 12 and 13 are kept for `BANKS 5-8` and `EXP. RAM`.
+bank one ... the line could show all three together") no screen has a title line: row 0 is the verdict, rows 22 and 23 the keys
+(the dead test's name, the machine and the version, at the right edge of row 22), and ZP, STACK and BANK 1 are three fields
+of row 2 (`BAD` and the bad bits as digits). Rows 12 and 13 are kept for `BANKS 5-8` and `EXP. RAM`.
+After v0.16.36 (Mike of it: "short ram test did not recognize the incognito but long test did. The menu shows incognito") every screen of the
+suite has the machine and all its RAM at the right edge of row 22 (the menu's row 23: its row 22 is full), an Incognito's name for the
+machine's, and a test's name stands above it, at the right edge of row 21. The menu has no name. `HELD:` on row 21 keeps its place;
+what is held wins where it reaches the name (38 columns: every key and both sticks), and the name is gone whole.
 
 `>` and `<` are the arrows, `^` and `v` up and down, `$xxxxxxxx` a CRC32, `V0.16.xx` the version. On a test's screen, what stands on a line that the
 table leaves blank is the test's own drawing (in brackets where it stays as it is). A name with no result hasn't run yet.
@@ -420,8 +424,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |HELD: START                             |
-22 |S/SELECT/<=SKIP                 RAM TEST|
+21 |HELD: START                     RAM TEST|
+22 |S/SELECT/<=SKIP                XL/XE 64K|
 23 |                                        |
 ```
 
@@ -449,8 +453,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -478,8 +482,8 @@ green with the last one's result.
 18 |ONE BIT: ONE RAM CHIP                   |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -507,8 +511,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -536,8 +540,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON          400/800 48K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -565,8 +569,8 @@ green with the last one's result.
 18 |CRC32 $F000     $xxxxxxxx               |
 19 |                                        |
 20 |CARTRIDGE  OK                           |
-21 |                                        |
-22 |SPACE/START/>=GO ON          TEST 1: ROM|
+21 |                             TEST 1: ROM|
+22 |SPACE/START/>=GO ON          400/800 48K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -594,8 +598,8 @@ green with the last one's result.
 18 |CRC32 $F000     $xxxxxxxx               |
 19 |                                        |
 20 |CARTRIDGE  OK                           |
-21 |                                        |
-22 |SPACE/START/>=GO ON          TEST 1: ROM|
+21 |                             TEST 1: ROM|
+22 |SPACE/START/>=GO ON          400/800 48K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -623,8 +627,8 @@ green with the last one's result.
 18 |CRC32 BASIC     CAN'T TEST              |
 19 |                                        |
 20 |CARTRIDGE  OK                           |
-21 |                                        |
-22 |SPACE/START/>=GO ON          TEST 1: ROM|
+21 |                             TEST 1: ROM|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -652,8 +656,8 @@ green with the last one's result.
 18 |CRC32 BASIC     CAN'T TEST              |
 19 |                                        |
 20 |CARTRIDGE  OK                           |
-21 |                                        |
-22 |SPACE/START/>=GO ON          TEST 1: ROM|
+21 |                             TEST 1: ROM|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -681,8 +685,8 @@ green with the last one's result.
 18 |CRC32 $F000     CAN'T TEST              |
 19 |                                        |
 20 |CARTRIDGE  OK                           |
-21 |                                        |
-22 |SPACE/START/>=GO ON          TEST 1: ROM|
+21 |                             TEST 1: ROM|
+22 |SPACE/START/>=GO ON          400/800 48K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -710,8 +714,8 @@ green with the last one's result.
 18 |CRC32 $F000     $xxxxxxxx               |
 19 |                                        |
 20 |CARTRIDGE  BAD                          |
-21 |                                        |
-22 |SPACE/START/>=GO ON          TEST 1: ROM|
+21 |                             TEST 1: ROM|
+22 |SPACE/START/>=GO ON          400/800 48K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -739,8 +743,8 @@ green with the last one's result.
 18 |CRC32 BASIC     $xxxxxxxx               |
 19 |                                        |
 20 |CARTRIDGE  BANK 12 OF 35                |
-21 |                                        |
-22 |S/SELECT/<=SKIP              TEST 1: ROM|
+21 |                             TEST 1: ROM|
+22 |S/SELECT/<=SKIP                XL/XE 64K|
 23 |                                        |
 ```
 
@@ -768,8 +772,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON     TEST 2: KEYBOARD|
+21 |                        TEST 2: KEYBOARD|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -797,8 +801,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON     TEST 2: KEYBOARD|
+21 |                        TEST 2: KEYBOARD|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -826,8 +830,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON      TEST 3: CONSOLE|
+21 |                         TEST 3: CONSOLE|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -855,8 +859,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON      TEST 3: CONSOLE|
+21 |                         TEST 3: CONSOLE|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -884,8 +888,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON    TEST 4: JOYSTICKS|
+21 |                       TEST 4: JOYSTICKS|
+22 |SPACE/START/>=GO ON          400/800 48K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -913,8 +917,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON    TEST 4: JOYSTICKS|
+21 |                       TEST 4: JOYSTICKS|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -942,8 +946,8 @@ green with the last one's result.
 18 |PADDLES    OK                           |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON      TEST 5: PADDLES|
+21 |                         TEST 5: PADDLES|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -971,8 +975,8 @@ green with the last one's result.
 18 |PADDLES    CAN'T TEST                   |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON      TEST 5: PADDLES|
+21 |                         TEST 5: PADDLES|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1000,8 +1004,8 @@ green with the last one's result.
 18 |                                        |
 19 |SOUND      OK                           |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON        TEST 6: SOUND|
+21 |                           TEST 6: SOUND|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1029,8 +1033,8 @@ green with the last one's result.
 18 |                                        |
 19 |SOUND      CAN'T TEST                   |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON        TEST 6: SOUND|
+21 |                           TEST 6: SOUND|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1058,8 +1062,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |PICTURE                                 |
-21 |                                        |
-22 |                         TEST 7: PICTURE|
+21 |                         TEST 7: PICTURE|
+22 |                               XL/XE 64K|
 23 |COLORS RIGHT?  Y/START  X/<             |
 ```
 
@@ -1087,8 +1091,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |PICTURE    CAN'T TEST                   |
-21 |                                        |
-22 |SPACE/START/>=GO ON      TEST 7: PICTURE|
+21 |                         TEST 7: PICTURE|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1117,8 +1121,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON  800 INCOGNITO 1072K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1147,8 +1151,8 @@ green with the last one's result.
 18 |ONE BIT: ONE RAM CHIP                   |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON  800 INCOGNITO 1072K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1177,8 +1181,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON    800 INCOGNITO 48K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1207,8 +1211,8 @@ green with the last one's result.
 18 |ONE BIT: ONE RAM CHIP                   |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON           XL/XE 128K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1237,8 +1241,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 
@@ -1267,8 +1271,8 @@ green with the last one's result.
 18 |                                        |
 19 |                                        |
 20 |                                        |
-21 |                                        |
-22 |SPACE/START/>=GO ON             RAM TEST|
+21 |                                RAM TEST|
+22 |SPACE/START/>=GO ON            XL/XE 64K|
 23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
 ```
 

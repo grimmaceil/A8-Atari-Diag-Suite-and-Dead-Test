@@ -63,11 +63,13 @@ PICTURE   | both    | 20   |             | PICTURE   | T7       |           |   
 # A part's name after CAN'T TEST shows on the dead test and the menu alone.
 # The dead test's TONES is its fault's code again: only on a page with a fault (a good one
 # has no code, and its T and F do nothing: no row 23).
-# NAME: no screen has a title line (Mike, 2026-12-28): its name stands at the right edge of row 22 (row 23 where 22 is
-# full). The dead test's is the machine and the version, the menu's the machine and its RAM.
+# NAME: no screen has a title line (Mike, 2026-12-28): a test's name stands at the right edge of row 21, and the machine, or
+# its board's name, with all its RAM under it at the right edge of row 22, on every screen of the suite alike (Mike, v0.16.36:
+# "short ram test did not recognize the incognito"). The menu has no name, and the machine on row 23: its row 22 is full. The dead
+# test's, on row 22, is the machine and the version.
 # SYM | NAME            | KEY | WORKING         | DONE
 DEAD  | {machine} V{}   |     | TESTING GO      | GO TONES
-MENU  | {machine} {size} |    | NOTALL RUN PICK | RUN PICK
+MENU  |                 |     | NOTALL RUN PICK | RUN PICK
 RAM   | RAM TEST        | 0   | TESTING SKIP    | GO TONES
 T1    | TEST 1: ROM     | 1   | TESTING SKIP    | GO TONES
 T2    | TEST 2: KEYBOARD | 2  | TESTING         | GO TONES
@@ -79,7 +81,7 @@ T7    | TEST 7: PICTURE | 7   | TESTING         | GO TONES
 
 [boards]
 # A board that the machine's name says (Mike, 2026-12-28: "nothing indicates the Incognito"), at the right edge of
-# the menu's row 23 with all the RAM, and of the dead test's row 22 with the version (DEAD: the 800 is left out there,
+# the suite's row 22 (the menu's 23) with all the RAM, and of the dead test's row 22 with the version (DEAD: the 800 is left out there,
 # the keys leave 21 columns; its OS lines say which map). Found by reads alone (common/boardid.asm), never a write:
 # an Incognito drives $D383 (bits 4-0 00001) and $D384 (1x0C0000, C its 800 map) always; a stock machine has the
 # PIA there again. An Ultimate 1MB is not named: its papers give no byte a dead port can't read.

@@ -14,7 +14,7 @@
 
 ramstart lda #BS_RAM
 	jsr bpage
-	.ifndef SKIPKEY		; (no skip here: the table's key for it off, the screen's name left)
+	.ifndef SKIPKEY		; (no skip here: the table's key for it off, the machine left)
 	PRINT 22, 0, s_rtbl
 	.endif
 	ldx #1
@@ -280,11 +280,9 @@ rd_3	lda #<bv_notall
 rd_w	jsr bverd
 rd_k	lda DISPOK
 	beq rd_x
-	lda #BK_DONE
+	lda #BK_DONE		; (and HELD's row, 21, has the name alone)
 	jsr bkeys
-	lda #21			; (HELD's)
-	jsr clrrow
-	.ifndef SKIPKEY		; a tape's end: nothing to go on to (over GO's 19 columns: the name stays)
+	.ifndef SKIPKEY		; a tape's end: nothing to go on to (over GO's 19 columns: the machine stays)
 	PRINT 22, 0, s_rt22
 	PRINT 20, 0, s_next
 	.endif
@@ -309,8 +307,8 @@ rd_f	inx			; (none: only an earlier test found it bad)
 	beq rd_f
 	icl '../common/detail.asm'
 	.ifndef SKIPKEY
-s_rt22	dta d'R/START/',ARB+3,d'=RETEST'
-s_rtbl	dta d'               ',$FF	; (15 blanks: over SKIP alone, the screen's name at the row's right stays)
+s_rt22	dta d'R/START/',ARB+3,d'=RETEST   ',$FF	; (GO's 19 columns)
+s_rtbl	dta d'               ',$FF	; (15 blanks: over SKIP alone, the machine at the row's right stays)
 	.ifdef ONE16
 s_next	dta d'NEXT: DIAG-16K-02-SYSTEM',$FF
 	.else

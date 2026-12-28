@@ -876,8 +876,8 @@ it can draw anything or start a cartridge, so the dead test may never get
 its turn. It doesn't mean the cartridge is bad.
 
 **The name and the size.** An Incognito is named at the right of the dead test's
-bottom line (`INCOGNITO V0.16.N`) and of the menu's (`800 INCOGNITO 1072K`), with
-all the RAM that answers ([The top and the bottom of every
+bottom line (`INCOGNITO V0.16.N`), and at the right of the RAM test's, test 1's and
+the menu's (`800 INCOGNITO 1072K`) with all the RAM that answers ([The top and the bottom of every
 screen](#the-top-and-the-bottom-of-every-screen)). `800 INCOGNITO 48K` means its
 extra RAM is off in its BIOS set-up.
 
@@ -1011,15 +1011,17 @@ on its own (see [BASCRC](#bascrc-the-basic-check-on-its-own)).
 
 No screen has a title bar. **The top line is the verdict** (or empty, on a
 test that hasn't been put on the board yet). **The bottom two lines are the
-keys**, and at the right edge of the upper one stands **the screen's name**:
-`RAM TEST`, `TEST 1: ROM`; inverse (`2 KEYBOARD`) on a test's older screen. The dead test has
-**the machine and the version** there (`400/800 V0.16.N`), and the menu, at the
-right of its last line, **the machine and all its RAM**: `400/800 48K`,
-`XL/XE 128K`, `800 INCOGNITO 1072K`. The boot disk's older menu has the same at the
+keys**. At the right edge of the upper one the RAM test and test 1 have
+**the machine and all its RAM**: `400/800 48K`, `XL/XE 128K`, `800 INCOGNITO 1072K`;
+the menu has it at the right of its last line. The test's name (`RAM TEST`,
+`TEST 1: ROM`) stands just above it. A test's older screen has its name, inverse
+(`2 KEYBOARD`), at the right of the keys and no machine; the dead test has
+**the machine and the version** there (`400/800 V0.16.N`). The boot disk's older menu has the same at the
 left of the line with its name (`800 INCOGNITO 1072K` ... `MENU`); the 16k system
 tape's the machine or the board alone (it is a load of its own and has no count). The
 long memory test has it on a line of its own with the sum written out
-(`800 INCOGNITO 1072K: 48K + EXP. 1024K`). The 8k tapes' screens don't show the machine.
+(`800 INCOGNITO 1072K: 48K + EXP. 1024K`). The 8k tapes' screens don't
+show the machine, but the RAM tape's part 3 has its name, without a size.
 
 **All its RAM** is counted, not looked up: the main RAM (48K, 52K with RAM at $C000,
 64K on an XL/XE with RAM under the OS), 64K more with a 130XE's four extra banks, and
@@ -1443,12 +1445,14 @@ BANK 4     OK   64K
 BANKS 5-8  OK   64K
 EXP. RAM   OK   960K
 
-SPACE/START/→=GO ON             RAM TEST
+                                RAM TEST
+SPACE/START/→=GO ON          XL/XE 1088K
 T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
 
 (Each line is where it is on every screen: `MMU` on line 7, an XL/XE's alone,
-`BANK 4` to `EXP. RAM` on 11 to 13; the test's name is at the right of the keys.)
+`BANK 4` to `EXP. RAM` on 11 to 13; the test's name is at the right above the keys, and
+the machine with all its RAM at the right of them: `800 INCOGNITO 1072K` on an Incognito.)
 
 - A good line is green, a bad one red; a line not tested has no colour.
 - `OK   8K`: half a bank, bank 1's on an 8K machine, bank 2's on a 24K one.
@@ -1634,7 +1638,8 @@ CRC32 $F000     $C1690A9B                   CRC32 BASIC     $4BEC4DE2
 
 CARTRIDGE  OK                               CARTRIDGE  OK
 
-SPACE/START/→=GO ON          TEST 1: ROM    SPACE/START/→=GO ON          TEST 1: ROM
+                             TEST 1: ROM                                 TEST 1: ROM
+SPACE/START/→=GO ON          400/800 48K    SPACE/START/→=GO ON            XL/XE 64K
 T/SELECT/↓=TONES  F/OPTION/↑=FLASH          T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
 

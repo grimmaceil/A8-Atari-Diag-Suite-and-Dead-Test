@@ -1,9 +1,13 @@
 ; The board (docs/DEVELOPMENT.md, "The board"): the one routine that draws every line of the
 ; suite's screens, from the table, build/board.asm. The includer sets IN_<screen> = 1 for each
 ; screen it has, and ARB; it has screen.asm, and low RAM has passed.
-;   bpage  A = the screen (BS_*): cleared, TESTING, its lines' names, its keys while at work (the
-;          screen's name is at their right edge: no title line). Nothing without a display
-;   bkeys  A = BK_WORK or BK_DONE: the keys, rows 22 and 23
+;   bpage  A = the screen (BS_*): cleared, TESTING, its lines' names, its keys while at work.
+;          Nothing without a display
+;   bkeys  A = BK_WORK or BK_DONE: rows 21 to 23: the screen's name (no title line: at the right edge of row 21, HELD's row on the
+;          RAM test, which goes), the keys, and at the right edge of row 22 the machine, or its board's name, with all its RAM
+;          (Mike, v0.16.36: "short ram test did not recognize the incognito"): 400/800 48K, 800 INCOGNITO 1072K. The menu has
+;          no name, and the machine on row 23. The sizes are the start's (RAMK, X4, NXB), before any screen;
+;          the 8K RAM tape's part 3 has none: the name alone
 ;   bline  X = the row (BD_*: its line, and from bit 5 which of the line's fields), A = its result
 ;          (RS_*), a RAM row's bad bits in MTMP: name, text, colour. A field's (ZP, STACK and BANK 1
 ;          share line 2): its own columns alone, the line red with any field bad, green with the
@@ -23,7 +27,7 @@ BSCR	= $03C4			; the screen shown (BS_*); after vars.asm's DLANY, away from what
 BSENT	= BSCR+1		; its entry in bs_tab
 BFLD	= BSCR+2		; bline's row: bd_tab's field byte (0: a whole line)
 BMY	= BSCR+5		; bl_j: the text's place kept ($03C9, after screen.asm's HDT)
-BSLEN	= 9			; (an entry: its number, four texts)
+BSLEN	= 10			; (an entry: its number, its name's column, four texts)
 BK_WORK	= 0			; the keys' places in it
 BK_DONE	= 4
 
@@ -60,21 +64,43 @@ bp_n	jsr bname
 	jmp bp_r
 bp_x	rts
 
-bkeys	clc
+bkeys	pha
+	lda #21
+	jsr brow
+	lda #22
+	jsr brow
+	ldx BSENT
+	lda bs_tab+1,x
+	tax
+	lda #21			; (the name, and on from row 21's end into row 22 the keys: one text)
+	jsr at
+	pla
+	clc
 	adc BSENT
 	tax
-	lda #22
 	jsr btext
 	lda #23
-; btext: row A blanked, then bs_tab's text at X (from an entry's first); X to the next.
-btext	stx DVAL+1
+	stx DVAL+1
 	jsr brow
 	ldx DVAL+1
-	lda bs_tab+1,x
-	ldy bs_tab+2,x
+	jsr btext
+	ldx #22
+	.ifdef IN_MENU
+	lda BSCR
+	cmp #BS_MENU
+	bne *+3
+	inx
+	.endif
+	jmp bmach
+; btext: bs_tab's text at X (from an entry's first), at CUR; X to the next.
+btext	lda bs_tab+2,x
+	ldy bs_tab+3,x
 	inx
 	inx
 	jmp puts
+	.if [.not .def IN_RAM] .or [.not .def ROM]	; (the cartridge's RAM test: in the extra banks' bank, by lib.asm's bmach: no room)
+	icl 'machine.asm'
+	.endif
 
 ; brow: row A blank, CUR at its start, RROW it.
 brow	sta RROW

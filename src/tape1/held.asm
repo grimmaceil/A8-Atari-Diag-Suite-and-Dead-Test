@@ -16,7 +16,8 @@
 ; now CONSOLE (the dead test names which, its row 13; only the group's bit
 ; is handed over). The row's longest is 38 columns (HELD: SELECT OPTION
 ; FIRE KEY STK1 STK2: all three console keys down is P_GTIA failing, none
-; of them read, and no press to waitrel). None
+; of them read, and no press to waitrel); the board's name of the
+; screen, at the row's right edge, goes under one that reaches it. None
 ; held: nothing. Uses A, X, Y and INB (inputs' byte: none is read
 ; meanwhile).
 held	lda INOK
@@ -61,6 +62,16 @@ hh_lp	lsr INB
 hh_n	inx
 	cpx #hh_hi-hh_lo
 	bne hh_lp
+	.ifdef RAMBOARD
+hh_e	lda CUR			; into the screen's name: the names of what is held win, the rest of the row blank (CUR's low
+	cmp #<[21*40+BN_RAM]	; byte is the block's place: SCRPG is a 1K block's)
+	bcc hh_x
+	cmp #<[22*40]
+	bcs hh_x
+	lda #0
+	jsr putc
+	bne hh_e		; (always: putc's INC of CUR)
+	.endif
 hh_x	rts
 	.ifdef ROM
 hh_lo	.byte <s_hst, <s_hse, <s_hop, <s_hfi, <s_hke, <s_hsk, <s_hs2, <s_hsf

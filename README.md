@@ -217,9 +217,9 @@ longer made.
   the OSes an Incognito and an Ultimate 1MB come with are known by name
   (simulator only so far). What to set in their BIOS first:
   [On an upgraded machine](docs/USER-GUIDE.md#on-an-upgraded-machine).
-- **The machine and all its RAM** on the menu's last line (`XL/XE 128K`,
-  `800 INCOGNITO 1072K`) and in the long memory test, with the bank it is
-  in: counted bank by bank, a RAM expansion's too, and an Incognito named
+- **The machine and all its RAM** on the RAM test's, test 1's and the menu's
+  screens (`XL/XE 128K`, `800 INCOGNITO 1072K`) and in the long memory test,
+  with the bank it is in: counted bank by bank, a RAM expansion's too, and an Incognito named
   (simulator only so far). No screen has a title line any more: the top
   line is the verdict, the bottom two the keys.
 - **Every extra bank tested**, on three lines: `BANK 4` (the main RAM's

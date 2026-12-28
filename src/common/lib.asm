@@ -29,6 +29,8 @@ mmu	ldy #6
 ucsize	ldy #8			; (cart/undercart.asm: there too, for the room here)
 	.byte $2C
 undercart ldy #10
+	.byte $2C
+bmach	ldy #12			; (common/machine.asm: board.asm's, there for the room)
 	jmp XBGO
 	.else
 	icl '../common/xr.asm'		; (every extra bank: the walk and the test's two passes; an XL/XE's MMU)

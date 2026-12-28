@@ -877,30 +877,8 @@ MMODE	= BSS+$EF		; nonzero: running all of them in order (no
 	.ifndef MENUBANK
 s_toggle3 dta d'SPACE/START/',AR_RT,d'=MENU',$FF
 	.endif
-	.if [.def MENUPG] .or [[.def MENUCODE] .and [.def DISK]]
-; mtotal: all the machine's RAM in K, in DVAL: the menu's, on the board (menu.asm's row 23) and the boot disk's older
-; one (menu8.asm's row 22): the main RAM (RAMK), 64K with all four of Atari's banks, 16K a bank of an expansion
-; (xr.asm's count at the start: X4, NXB). Uses A and X.
-mtotal	lda NXB
-	sta DVAL
-	lda #0
-	ldx #4
-mt_x	asl DVAL
-	rol
-	dex
-	bne mt_x
-	sta DVAL+1
-	lda X4
-	cmp #4
-	lda RAMK
-	bcc *+4
-	adc #63			; (C set)
-	clc
-	adc DVAL
-	sta DVAL
-	bcc *+5
-	inc DVAL+1
-	rts
+	.if [.def MENUCODE] .and [.def DISK]	; (the boot disk's older menu; the board has its own: board.asm)
+	icl '../common/mtotal.asm'
 	.endif
 	.ifdef BMENU
 	.ifdef MENUPG

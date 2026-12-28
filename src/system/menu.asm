@@ -187,43 +187,6 @@ mdraw	jsr mclr
 	sta MNOT
 	lda #BS_MENU
 	jsr bpage
-	BOARDID			; row 23's right edge: the machine, or the board that it is, and all its RAM:
-	beq md_bm		; 400/800 48K, 800 INCOGNITO 1072K
-	and #$10
-	beq *+4
-	lda #3
-	adc #5			; (C set, BOARDID's match: bm_tab's 6 its XL/XE map, 9 an 800's)
-	bne md_bn
-md_bm	lda MACHINE
-	asl
-	adc MACHINE
-md_bn	sta MROW
-	tay			; (bm_tab: its column with a size of two digits; one left for each more)
-	jsr mtotal		; all its RAM, in K (common.asm: the older menu's too)
-	ldx bm_tab,y
-	lda DVAL
-	cmp #100
-	lda DVAL+1
-	sbc #0
-	bcc md_bc
-	dex
-	lda DVAL
-	cmp #<1000
-	lda DVAL+1
-	sbc #>1000
-	bcc md_bc
-	dex
-md_bc	lda #23
-	jsr at
-	ldx MROW
-	lda bm_tab+1,x
-	ldy bm_tab+2,x
-	jsr puts
-	lda #0
-	jsr putc
-	jsr putdec
-	lda #$2B		; K
-	jsr putc
 	.ifdef LONGT
 	lda RAMTOP
 	cmp #$40

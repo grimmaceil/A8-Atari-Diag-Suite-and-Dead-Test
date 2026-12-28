@@ -840,7 +840,7 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
 8k RAM tape's part 3. There is no summary page.
 
 - **`ramstart`** the page at work, with ZERO PAGE and STACK (low RAM passed, or nothing gets here); row 21 is
-  `HELD:`. **`ramrow`** (X = the row's place in `DTRES`) a row's result and its line: a bank's as its march
+  `HELD:` and, at its right edge, the page's name (what is held wins where it reaches the name: `held.asm`). **`ramrow`** (X = the row's place in `DTRES`) a row's result and its line: a bank's as its march
   ends. **`ramdone`** every row again (the address test, the loader area and bank 4 come after the banks), the
   verdict (`RVERD`, BSS+$DB: 0 a pass, 27 not all tested, 30 a fault: the ending's sound and border follow it),
   the keys, and with a fault rows 16 to 18 (`detail.asm`): the first error, count and hint of the bank the verdict
@@ -982,11 +982,14 @@ a beep code for the expansion's and the MMU's faults.
   `BD_<row>` is the line plus 32 x the field's place on it, `bline`'s and `bfault`'s X; `bd_tab` is 9 bytes a row
   (the field's column and its columns in all, $80 on the line's last), `bd_menu` as long (one index for both), and
   a field's bad bits are the mark `$FC, n` in its text. `FAULT:` names the part in full (the field's second name).
-- **A screen's name** (`rows.txt`'s [screens] NAME) is at the right edge of row 22, in its key lines' texts, which
-  `mkrows.keys()` makes whole (the menu's, the machine and its RAM, on row 23: its row 22 is full; a name that fits
-  neither is a build error, and so is a dead test's name that reaches NO GO ON's 21 columns). The dead test's is
-  `{machine} V{version}`. A test not yet on the board (2 to 7, the long test, the 8K tapes' pages, `menu8.asm`)
-  calls `header` (`screen.asm`), which writes its name there in inverse with an inverse blank before it and keeps
+- **A screen's name** (`rows.txt`'s [screens] NAME) is at the right edge of row 21 on the board's pages (on row 22
+  up to v0.16.36: the short test on an Incognito didn't say so, the menu did); the menu has none. `bs_tab` has its
+  column, and its text runs on into row 22's keys. **The machine and all its RAM** are at the right edge of row 22, on the
+  menu's 23 (its row 22 is full): `common/machine.asm`'s `bmach`, called by `bkeys`, so on every page of the board. The
+  cartridge's bank 0 has no room for it and calls the extra banks' bank by `XBGO`. The 8K RAM tape's part 3 has no count:
+  the name alone. `mkrows.keys()` makes the three rows; what doesn't fit is a build error, and so is a dead test's name
+  that reaches NO GO ON's 21 columns. The dead test's, on row 22, is `{machine} V{version}`. A test not yet on the board (2 to 7, the long test, the 8K tapes' pages, `menu8.asm`)
+  calls `header` (`screen.asm`), which writes its name on row 22 in inverse with an inverse blank before it and keeps
   it in `HDT` ($03C7): `clrrow` of row 22 writes it again (and so uses SPTR and moves CUR), only with a display
   (`DISPOK`: with none nothing clears `HDT`, and its text's end is looked for; the 32k+ tape with GTIA out hung there). `HDT`
   never outlives its text: `scr_on` forgets it, and so does every load of the next piece or part (dload.asm's
@@ -1000,7 +1003,8 @@ a beep code for the expansion's and the MMU's faults.
   bytes its logic always drives (`incognito.vhd`'s `q` in the fault core: $D383 bits 4-0 = 00001, $D384 =
   1x0C0000, C its 800 map), with PBCTL's own mirror ruled out; never a write to $D380-$D3FF. The dead test's page
   with a store puts `INCOGNITO V..` over the machine's name (`vd_bINCOG`, from `VDB_COL`); with no store the lists
-  are ROM, two machines'. The menu prints `bm_tab`'s name by `BOARDID`, right-aligned before the size.
+  are ROM, two machines'. The suite's pages print `bm_tab`'s name
+  (`build/machines.asm`) by `BOARDID`, right-aligned before the size.
   An Ultimate 1MB is not named: its document gives only zeros to read.
 - **The extra banks** (`common/xr.asm`; in a one-load image's library, `XR`; the cartridge has it in a bank of its
   own, below). A value of the bank register (an XL/XE's port B with bit 0 high and bit 4 low; a 400/800's $CFFF,
@@ -1052,9 +1056,9 @@ a beep code for the expansion's and the MMU's faults.
   xr.asm, undercart.asm with ramat.asm, screen.asm for line 13's progress, the font at `SFONT` (the RAM test's page
   is up while the bank is in). Bank 0 calls it by `XBGO` ($A006: `sta $D500+XRBK`; the bank has `jsr` its entry
   and `sta $D500` at the next addresses, and bank 0's `rts` follows): lib.asm's `xcount`, `xrun0`, `xstep`, `mmu`,
-  `ucsize`, `undercart` are `ldy #n` and a jump there. A, X, Y and the flags come back. Bank 0 has 136 bytes
-  left, the menu's 40.
-- **Both menus' total** is `mtotal` (system/common.asm): `RAMK` + 64 with `X4` = 4 + 16 x `NXB`; `RAMK` no longer
+  `ucsize`, `undercart`, `bmach` are `ldy #n` and a jump there. A, X, Y and the flags come back. Bank 0 has 137 bytes
+  left, the menu's 7.
+- **The total** is `mtotal` (common/mtotal.asm; the board's pages and the boot disk's older menu): `RAMK` + 64 with `X4` = 4 + 16 x `NXB`; `RAMK` no longer
   holds a 130XE's 64K where `XR` is (boot.asm's probe of it is the 8K formats' alone), and a 400/800 with RAM at
   $C000 adds 4. menu8.asm (the boot disk, the 16k system tape) names the board by `BOARDID`; the total on the
   disk alone (the 16k system tape is a load of its own, with no count).

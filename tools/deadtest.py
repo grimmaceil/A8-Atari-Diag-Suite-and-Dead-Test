@@ -695,11 +695,11 @@ CHECKS = {
     # and an XL with a bit stuck in the RAM under its OS are XL/XEs. No instruction from the OS ROM.
     'go-board-mike': ('diag-cart-8mbit.car', ['--sockets', 'D=E,E=FP,F=F', '--emptyread', 'noise',
                                               '--fight', 'flaky', '--kb', '21:10', '--romtrap'],
-                      [ever(r'^22\|.* 400/800 V[\d.]+$', 60), ever(r'^22\|.* RAM TEST$', 60), never(r'XL/XE', 60),
+                      [ever(r'^22\|.* 400/800 V[\d.]+$', 60), ever(r'^21\|.* RAM TEST\n22\|.* 400/800 48K$', 60), never(r'XL/XE', 60),
                        *(('ev', 12, 60, 0xD301, v, 'max', 0) for v in (0xFE, 0xE3, 0x7F)),
                        ('out', 'hand-over at', 12), ('out', '!romtrap:', 60)]),
     **{f'go-{x}': ('diag-cart-8mbit.car', ['--xl', *opt, '--kb', '21:10', '--romtrap'],
-                   [ever(r'^22\|.* XL/XE V[\d.]+$', 60), ever(r'^ 7\|MMU[\s\S]*^22\|.* RAM TEST$', 60), never(r'400/800', 60), *more,
+                   [ever(r'^22\|.* XL/XE V[\d.]+$', 60), ever(r'^ 7\|MMU[\s\S]*^21\|.* RAM TEST\n22\|.* XL/XE \d+K$', 60), never(r'400/800', 60), *more,
                     ('out', 'hand-over at', 12), ('out', '!romtrap:', 60)])
        for x, opt, k, more in (
            ('xl-flaky', ['--romflaky', 'C000-C0FF:1'], 64, []),
@@ -945,7 +945,7 @@ CHECKS = {
     # dropped with it, fire then never read: TEST 4 PASS
     'st-t4-fire-stuck': ('diag-cart-8mbit.car',
                          ['--joy', 'FIRE:0:999', '--kb', f'{GO8M_KEY},21:110,18:116,21:126'],
-                         [ever(r'^21\|HELD: FIRE$', 60), ever('TEST 4 fail', 135), never('TEST 4 PASS', 135)]),
+                         [ever(r'^21\|HELD: FIRE +RAM TEST$', 60), ever('TEST 4 fail', 135), never('TEST 4 PASS', 135)]),
     # (covers) a good machine trusts all three (Review Focus 2)
     **{f'si-good{x}': ('diag-cart-8mbit.car', m + SUITEPEEK + GO8M, [suitebss(60, {'INOK': 0x07})])
        for x, m in (('', []), ('-xl', XL3))},
@@ -1164,8 +1164,8 @@ OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
     ('400/800', OP8, 'T4'), ('XL/XE', OPNOPIA, 'T4'), ('XL/XE', OPX, 'T5'), ('XL/XE', OPNOPOKEY, 'T5'), ('XL/XE', OPX, 'T6'),
     ('XL/XE', OPNOPOKEY, 'T6'), ('XL/XE', {}, 'T7'), ('XL/XE', {'PICTURE': 'CANT2'}, 'T7'),
     # every extra bank and the MMU (Mike, 2026-12-28): the RAM test's lines 7, 12 and 13, the menu's total
-    ('400/800', {**OP8, 'XRAM': 'OK', 'XK': '1024'}, 'RAM'), ('400/800', {**OP8, 'XRAM': 'BAD:10:E5', 'XK': '1024'}, 'RAM'),
-    ('400/800', {**OP8, 'BOARD': 'INCOG'}, 'RAM'), ('XL/XE', {**OPX, 'B58': 'BANK7:04'}, 'RAM'),
+    *(('400/800', {**OP8, 'XRAM': x, 'XK': '1024', 'BOARD': 'INCOG', 'SIZE': '1072K'}, 'RAM') for x in ('OK', 'BAD:10:E5')),
+    ('400/800', {**OP8, 'BOARD': 'INCOG'}, 'RAM'), ('XL/XE', {**OPX, 'B58': 'BANK7:04', 'SIZE': '128K'}, 'RAM'),
     ('XL/XE', {**OPX, 'MMU': 'OSIN', 'B4': 'CANT2', 'B58': 'CANT2', 'XRAM': 'CANT2'}, 'RAM'),
     ('XL/XE', {**OPX, 'MMU': 'SWITCH', 'B4': 'CANT2', 'B58': 'CANT2', 'XRAM': 'CANT2'}, 'RAM'),
     ('XL/XE', {**OPX, 'B58': 'OK', 'XRAM': 'OK', 'XK': '960', 'SIZE': '1088K'}, 'MENU'),
@@ -1197,7 +1197,7 @@ def op_page_text(screens, events, out):
     *pics, listed = [b.splitlines() for b in OPDOC.read_text(encoding='utf-8').replace('\r', '').split('```\n')[1::2]]
     pics = [[r[4:44].rstrip() for r in p] for p in pics]
     for n, (want, (m, res, screen)) in enumerate(zip(pics, OPPICS, strict=True), 1):
-        want = [w.replace('V0.16.xx', v) for w in want]         # (the dead test's name, at the right edge of its keys' row)
+        want = [re.sub(r'^HELD: \w+', lambda h: ' ' * len(h[0]), w.replace('V0.16.xx', v)) for w in want]      # (the dead test's name; HELD:, the RAM test's own)
         got = mkrows.page(m, res, screen)
         miss += [f'picture {n}: {len(got)} and {len(want)} lines'] * (not len(got) == len(want) == 24)
         miss += [f'picture {n} line {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(got, want))
@@ -1266,7 +1266,7 @@ def op_page_text(screens, events, out):
             ('XL/XE', {**OPX, 'SOUND': 'MORE', 'KEYBOARD': 'STUCK'}, 'MENU', 0, ln['FAULT'].format(mkrows.row('KEYBOARD')['name'])),
             ('XL/XE', {**OPX, 'B2': 1, 'BASIC': 'CANT2'}, 'T1', 0, ln['NOTALL'])):
         got = mkrows.page(m, res, screen)[line]
-        got = got.split('  ')[0] if line == 22 else got         # (the keys alone: the screen's name stands at the row's right edge)
+        got = got.split('  ')[0] if line == 22 else got         # (the keys alone: the machine stands at the row's right edge)
         miss += [f'{m} {screen} {res}: {got!r}, not {want!r}'] * (got != want)
     return miss[:20]
 
@@ -1365,8 +1365,8 @@ def op_rows_asm(screens, events, out):
     b1 = mkrows.row('B1')
     verd = {'VD_TEST': ln['TESTING'], 'VD_PASS': ln['PASS'], 'VD_MANY': ln['MANY'], 'VD_UNST': b1['results']['UNSTABLE'][1],
             'VD_UNSF': mkrows.ftext(b1['results']['UNSTABLE'][1], b1['field'][2]),
-            'VD_GO8': mkrows.keys('400/800', 'DEAD', ['GO'])[0], 'VD_GOX': mkrows.keys('XL/XE', 'DEAD', ['GO'])[0],
-            **{f'VD_B{k}': mkrows.keys('', 'DEAD', ['GO'], board=k)[0] for k in t['boards']},
+            'VD_GO8': mkrows.keys('400/800', 'DEAD', ['GO'])[1], 'VD_GOX': mkrows.keys('XL/XE', 'DEAD', ['GO'])[1],
+            **{f'VD_B{k}': mkrows.keys('', 'DEAD', ['GO'], board=k)[1] for k in t['boards']},
             **{f'VD_NO{n}': ln['NOGO'].format(mkrows.short(name[n])) for n in (1, 2, 3)}, **{f'VD_F{n}': ln['FAULT'].format(k) for n, k in enumerate(name)}}
     miss += [f'{k}: {text(b, lab[k]).rstrip()!r}' for k, v in verd.items() if text(b, lab[k]).rstrip() != v]
     # the store: a result a row, and beside it a RAM row's whole mask (all bits: the results page)
@@ -1412,12 +1412,12 @@ def op_board_asm(screens, events, out):
             return [e[i] | e[i + 1] << 8 for i in range(0, len(e), 2)]
         own = tests if name == 'ALL' else [name]
         rows = [(f, e[0], *addrs(e[1:5]), *e[5:8]) for f, e in table(lab['BD_TAB'], lab['BDLEN'])]     # (..., BD_*, a field's column, its columns)
-        tabs = {n: addrs(e) for n, e in table(lab['BS_TAB'], 9)}
+        tabs = {n: (e[0], addrs(e[1:])) for n, e in table(lab['BS_TAB'], 10)}
         miss += [f'{name}: the screens {list(tabs)}'] * (list(tabs) != [lab[f'BS_{k}'] for k in own])
         for m, no in (('400/800', lab['BDF_XL']), ('XL/XE', lab['BDF_800'])):
             for screen in own:
                 num, menu = lab[f'BS_{screen}'], screen == 'MENU'
-                keys = [text(a) for a in tabs[num]]
+                keys = [text(a) for a in tabs[num][1]]
                 mine = {bd: (f, k, text(n), res, col, fl) for f, k, n, res, bd, col, fl in rows if not f & no and (menu or k == num)}
                 want = mkrows.shown(m, screen)
                 if [f & 31 for f, *_ in mine.values()] != [r['line'] for r in want] or [lab[f"BD_{r['sym']}"] for r in want] != list(mine):
@@ -1428,7 +1428,8 @@ def op_board_asm(screens, events, out):
                     miss.append(f"{name} {m} {screen}: the fields' columns {[fl for *_, fl in mine.values()]}")
 
                 def drawn(res, done):   # the page as the suite will draw it, its verdict left out
-                    p = [''] * 22 + keys[2 * done:][:2]
+                    s = ' ' * tabs[num][0] + keys[2 * done]        # (the name at its column of row 21, and on into row 22 the keys)
+                    p = [''] * 21 + [s[:40].rstrip(), s[40:], keys[2 * done + 1]]
                     for r in want:
                         f, k, nm, at, col, fl = mine[lab[f"BD_{r['sym']}"]]
                         got = ''
@@ -1449,15 +1450,15 @@ def op_board_asm(screens, events, out):
                                                         if m in r['cant'].get(sym, m)]:
                     got, exp = drawn(res, done), mkrows.page(m, res, screen)
                     exp[0] = ''
-                    if menu:            # (the machine and its RAM at the right of row 23: menu.asm prints them, by bm_tab)
-                        exp[23] = exp[23][:len(t['lines']['PICK'])]
+                    at, k = 22 + menu, len(t['lines']['PICK' if menu else 'GO'])       # (the machine and its RAM at the right of row 22, the
+                    exp[at] = exp[at][:k].rstrip()                                      # menu's 23: machine.asm prints them, by bm_tab)
                     miss += [f'{name} {m} {screen}: {g!r}, not {w!r}' for g, w in zip(got, exp) if g != w]
         verd = {'TESTING': name != 'MENU', 'CART': name in ('MENU', 'T1', 'ALL'), 'MANY': name in ('MENU', 'ALL'), 'FAULT': 1, 'NOTALL': 1, 'PASS': 1}
         miss += [f'{name}: BV_{k}' for k, on in verd.items() if on != (f'BV_{k}' in lab) or on and text(lab[f'BV_{k}']) != t['lines'][k].format('')]
-        if 'BM_TAB' in lab:             # the menu's names for the machine: its column with a size of two digits, the text
-            got = [(e[0], text(addrs(e[1:3])[0])) for e in (b[lab['BM_TAB'] - 0xA000 + 3 * n:][:3] for n in range(2 + 2 * len(t['boards'])))]
-            names = ['400/800', 'XL/XE'] + [bd[m] for bd in t['boards'].values() for m in ('XL/XE', '400/800')]
-            miss += [f'{name}: the machines {got}'] * (got != [(36 - len(n), n) for n in names])
+        # the names for the machine: its column with a size of two digits, the text
+        got = [(e[0], text(addrs(e[1:3])[0])) for e in (b[lab['BM_TAB'] - 0xA000 + 3 * n:][:3] for n in range(2 + 2 * len(t['boards'])))]
+        names = ['400/800', 'XL/XE'] + [bd[m] for bd in t['boards'].values() for m in ('XL/XE', '400/800')]
+        miss += [f'{name}: the machines {got}'] * (got != [(36 - len(n), n) for n in names])
         if 'BD_MENU' in lab:            # (the bits' values are free: the same part, the same bit; the needs' rows: op-suite-menu-rows)
             got = [(b[at + 1] & 127, b[at + 2]) for at in (lab['BD_MENU'] - 0xA000 + lab['BDLEN'] * n for n in range(len(t['rows'])))]
             same = {(r['part'], g[0]) for r, g in zip(t['rows'], got)}
@@ -2075,7 +2076,7 @@ def _op_page(m, res, fl, after, blind, low, pace, screens, events, out):
     first = plays[0][0] if plays else first             # (the first look's end)
     page = [(s, [r[3:].replace('\\', 'v') for r in sc.splitlines()[1:] if not r.startswith('font: $3C')]) for s, sc in sorted(screens.items()) if sw[new][0] / LPS + 0.1 <= s < stop / LPS - 0.05]
     page = [(s, p) for s, p in page if len(p) > 1]
-    go = mkrows.keys(m, 'DEAD', ['GO'])[0]
+    go = mkrows.keys(m, 'DEAD', ['GO'])[1]
     if blind:
         miss += [f'{len(page)} pictures with no ANTIC'] * bool(page)
     else:
@@ -2495,7 +2496,7 @@ def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
     got = [[int(x, 16) for x in m.split()] for m in re.findall(r'^BSSB? .*?: (.*)$', out, re.M)]
     miss += [f'handed over {got[0]}, not {want}'] * (got[0][:14] + got[0][16:] != want) + notrun(out)
     miss += [f'INSTAT ${got[1][0]:02X}, not ${ways:02X}'] * (got[1][0] != ways)
-    return miss + (_ever(r'^22\|.* RAM TEST$', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' and ways & 0x22 else [])      # (GTIA out: no picture)
+    return miss + (_ever(r'^21\|.* RAM TEST$', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' and ways & 0x22 else [])      # (GTIA out: no picture)
 
 
 def op_alone(k, res, ways):
@@ -2737,8 +2738,8 @@ def op_join(k, res, screens, events, out):
     for title, screen in (('RAM TEST', 'RAM'), ('TEST 1', 'T1')):
         p = mkrows.page(m, res, screen)
         looks = [lk for lk in board_looks(title, screens) if lk[1][0] != 'TESTING' and lk[1][23]]       # (finished: its verdict and its keys)
-        miss += [f'{title}, line {r["line"]}: {looks[-1][1][r["line"]]!r}, not {p[r["line"]]!r}' for r in rows
-                 if screen in r['screens'] and looks[-1][1][r['line']] != p[r['line']]] if looks else [f'no {title}']
+        miss += [f'{title}, line {n}: {looks[-1][1][n]!r}, not {p[n]!r}' for n in [r['line'] for r in rows if screen in r['screens']] + [21, 22]
+                 if looks[-1][1][n][19 * (n > 21):] != p[n][19 * (n > 21):]] if looks else [f'no {title}']     # (21, 22: its name; the machine, or its board, past the keys)
     menu = [[r.replace('#', ' ').upper() for r in p] for t, p in board_looks('MENU', screens)]
     last = mkrows.page(m, res, 'MENU')[23]              # (the machine, or the board that it is, and all its RAM: SIZE, BOARD)
     return miss + ([f'the menu, line {n}: {menu[-1][n][:39].rstrip()!r}, not {want[n]!r}' for n in sorted({r['line'] for r in rows})
@@ -2908,9 +2909,13 @@ class SuiteRun:
     def draw(self, screen, res):
         """The page with results res, as the suite will draw it; the 24 lines wanted, their colours."""
         machine, lab, t = '400/800 XL/XE'.split()[self.hw.xl], self.lab, mkrows.table()
+        k, xk = 64 if self.hw.xl else 48, int(res.get('XK', 0))
+        res = {'SIZE': f'{k + xk}K'} | res                  # (the start's count, before any screen; the board by its two bytes)
+        self.put(RAMK=k, X4=0, NXB=xk // 16)
+        self.hw.incog = (0x80 if self.hw.xl else 0x90) * bool(res.get('BOARD')) or None
         self.call('BPAGE', lab[f'BS_{screen}'])
-        want, cols = mkrows.page(machine, res and {'OWN': 'OK', **res}, screen), [0] * 24
-        self.put(NXB=int(res.get('XK', 0)) // 16, XNOFF=bool(res.get('BOARD')) and machine == '400/800')      # (lines 12 and 13's runtime parts)
+        want, cols = mkrows.page(machine, res if len(res) == 1 else {'OWN': 'OK', **res}, screen), [0] * 24
+        self.put(XNOFF=bool(res.get('BOARD')) and machine == '400/800')      # (lines 12 and 13's runtime parts)
         for r in mkrows.shown(machine, screen):
             if r['sym'] in res:
                 sym, *a = str(res[r['sym']]).split(':')        # ('SYM:its bad bits:the bank', hex: mkrows.results_of)
@@ -2919,8 +2924,6 @@ class SuiteRun:
                 self.call('BLINE', num, lab[f"BD_{r['sym']}"])
         for n, k in mkrows.kinds(machine, res, screen).items():        # (a line of fields: red with any bad, else its last one's)
             cols[n] = int(t['colours'][k][1:], 16)
-        if screen == 'MENU':            # (the machine and its RAM at the right of row 23 are menu.asm's to print)
-            want[23] = want[23][:len(t['lines']['PICK'])]
         kind = next((k for k in ('CART', 'MANY', 'FAULT', 'NOTALL', 'PASS') if want[0] and want[0].startswith(t['lines'][k].format(''))), None)
         if kind:
             num = {'PASS': 0, 'NOTALL': mkrows.NONE}.get(kind, mkrows.BAD)
@@ -3142,7 +3145,7 @@ def op_suite_work(t0, last, screens, events, out):
 
 def op_suite_page(machine, screens, events, out):
     """Every screen of the suite: no title line (row 0 the verdict's or empty, never an inverse bar), a name or keys on row 22
-    or 23; the menu's row 23 ends with the machine and its RAM; no FOUND line, no CHAR ROM
+    or 23; the menu's row 23, and row 22 of every other page of the board, ends with the machine and its RAM; no FOUND line, no CHAR ROM
     line, and no chip named but on the menu, at any look. (The run's final screen, printed under the last look, is another moment's.)"""
     miss, n, menus = [], 0, 0
     for t, sc in sorted(screens.items()):
@@ -3152,10 +3155,11 @@ def op_suite_page(machine, screens, events, out):
             continue                    # (no screen, a page being drawn, the dead test, test 7's own pictures)
         n, chips = n + 1, r'|(PIA|GTIA|POKEY|ANTIC) BAD'
         miss += [f'{t} s: a title bar: {ln!r}' for ln in rows if re.match(r' 0\|#', ln)]
-        if keys.get('23', '').startswith(mkrows.table()['lines']['PICK'][:8]):
-            menus, chips = menus + 1, ''
-            if not re.search(rf' {re.escape(machine)} \d+K$', keys['23']):
-                miss.append(f"{t} s: {keys['23']!r}: no {machine} and its RAM")
+        menu = keys.get('23', '').startswith(mkrows.table()['lines']['PICK'][:8])
+        if menu or re.search(r'^21\|.* (RAM TEST|TEST \d: \w+)$', sc, re.M):     # (the board's: the menu, and a test's page with its name on row 21)
+            menus, chips, at = menus + menu, '' if menu else chips, '23' if menu else '22'
+            if not re.search(rf' {re.escape(machine)} \d+K$', keys.get(at, '')):
+                miss.append(f"{t} s: {keys.get(at)!r}: no {machine} and its RAM")
         elif keys.get('22', '').rstrip().endswith('#menu'):     # (the old menu, the boot disk's and the 16k system tape's: the machine at its row's left)
             menus += 1
             miss += [f"{t} s: {keys['22']!r}: no {machine}"] * (not keys['22'].startswith(machine + ' '))
@@ -3331,7 +3335,7 @@ def board_looks(title, screens):
     first to the next screen's or the end, the page there or not. The last run of it, if there are more."""
     t = mkrows.table()
     mark = ((lambda p: p[22].endswith(' V' + t['version'])) if title.startswith('DEAD') else
-            (lambda p: p[23].startswith(t['lines']['PICK'][:8])) if title == 'MENU' else (lambda p: title.strip() in p[22][19:]))
+            (lambda p: p[23].startswith(t['lines']['PICK'][:8])) if title == 'MENU' else (lambda p: title.strip() in p[21][19:]))
     seen, on = [], False
     for at, sc in sorted(screens.items()):
         rows = {int(m[1]): m[2].rstrip() for m in re.finditer(r'(?m)^([ \d]\d)\|(.*)$', sc)}
@@ -3354,7 +3358,7 @@ def board_still(seen, done, late=()):
             miss.append(f'{t} s, no page: {p[0]!r}')
         elif over:      # (the keys follow the verdict in the same millisecond: the look that has the verdict first may be before
             miss += [f'{t} s, finished, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, done))   # them, or in one)
-                     if g != w and not (first and n >= 22 and (not g or not g[:19].strip() or w.startswith(g)))]
+                     if g != w and not (first and n >= 21 and (not g or not g[:19].strip() or w.startswith(g)))]
         else:
             blank += [f'{t} s, line {n} blank' for n in sorted(up) if i and done[n] and not p[n]]
         up |= {n for n in range(24) if p[n]}
@@ -3383,11 +3387,11 @@ def op_suite_ram(machine, res, own, screens, events, out):
         prog = re.fullmatch(r'(EXP\. RAM)   (?:WRITE|READ ) \d+ OF \d+', rows[13])      # (line 13 at work in an expansion: its name alone)
         rows = rows[:13] + [prog[1]] + rows[14:] if prog else rows
         done = {r['sym']: res[r['sym']] for r in mkrows.shown(machine, 'RAM') if row_done(r, rows[r['line']])}
-        want = [w.rstrip() for w in mkrows.page(machine, done | {k: res[k] for k in ('XK', 'BOARD') if k in res}, 'RAM')]
+        want = [w.rstrip() for w in mkrows.page(machine, done | {k: res[k] for k in ('XK', 'BOARD', 'SIZE') if k in res}, 'RAM')]
         work.append(t)
         phases.add('start' if 'B1' not in done else 'half way')
-        if 'half way' in phases or rows[21]:                # (drawn right after the page)
-            want[21] = own.get('HELD', '')
+        if 'half way' in phases or rows[21].startswith('H'):        # (drawn right after the page, over the name's row)
+            want[21] = own.get('HELD', '').ljust(32)[:32] + want[21][32:]
         miss += [f'{t} s, row {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(rows, want)) if not w.startswith(g)]
         part += [f'{t} s, row {i} half written: {g!r}' for i, (g, w) in enumerate(zip(rows, want)) if g != w and w.startswith(g)]
         miss += [f'{t} s: gone again: {k}' for k in sorted(had - done.keys())]
@@ -3436,6 +3440,17 @@ def ramx(xl, res):
     return ({'MMU': k or 'OK'} if xl else {}) | {'B58': k or 'NONE', 'XRAM': k or 'NONE'}
 
 
+def ramsize(opt):
+    """The machine's total, row 22's (Mike, v0.16.36: the machine on the RAM test's screen too), from the simulator's options alone:
+    the RAM below the cartridge and under it, an XL/XE's under the OS, 52K's 4K, and every extra bank. (A check with a fault that
+    takes RAM from the count gives its own SIZE: a ROM that stays in, no four banks, a bank gone, the RAM under the OS bad.)"""
+    val, xl = lambda k, d: opt[opt.index(k) + 1] if k in opt else d, bool({'--xl', '--xe', '--xegs'} & {*opt})
+    k = min([int(val('--ram', '0xC000'), 0)] + [int(h.split('-')[0], 16) for i, h in enumerate(opt) if opt[i - 1] == '--hole']) >> 10
+    k += (k == 48 and xl and '--nopia' not in opt) * 16 + 4 * ('--ramc000' in opt) + 64 * ('--xe' in opt)
+    k += {'core': 255, 'cfff': int(val('--axbanks', 256)) - 1}.get(val('--axlon', ''), 0) * 16
+    return f"{k + {'colleen-axlon': 1024, 'xl1088': 1024}.get(val('--incog', ''), 0) + int(re.sub('[a-z]+', '', val('--xram', '64'))) - 64}K"
+
+
 # The extra banks' value for the simulator's bank n of an expansion (xr.asm: the highest of a bank's values): an Incognito's
 # or an Axlon-type card's the register's byte, a port B board's its bank bits with every other bit high but 4
 XV = lambda bits, n: f'{0xEF & ~sum(1 << b for b in bits) | sum((n >> i & 1) << b for i, b in enumerate(reversed(bits))):02X}'
@@ -3447,7 +3462,7 @@ RAMPEEK = ['--bss', '0x0384', '--peek', '0-18']
 BANKAT = {1: r' 2\|.*BANK 1 ', 2: r' 3\|BANK 2     ', 3: r' 4\|BANK 3     '}      # (a bank's place on the board: 1 is line 2's last field)
 CHECKS.update({
     **{f'op-suite-ram-{k}': ('diag-cart-8mbit.car', m + SUITE + RAMPEEK + opt,
-                             [('fn', t, functools.partial(op_suite_ram, 'XL/XE' if m else '400/800', {**RAMOK, **ramx(m, res), **res}, own))])
+                             [('fn', t, functools.partial(op_suite_ram, 'XL/XE' if m else '400/800', {**RAMOK, **ramx(m, res), 'SIZE': ramsize(m + opt), **res}, own))])
        for k, m, opt, t, res, own in (
            ('good-xl', XL3, [], 40, {'B4': 'OK'}, {}),
            ('good-800', [], [], 30, {'B4': 'NONE'}, {}),
@@ -3455,11 +3470,11 @@ CHECKS.update({
            # every extra bank (Mike, 2026-12-28: three lines). An 800's RAM at $C000 is its BANK 4; an Incognito's 1 MB and an
            # Axlon-type card's banks the expansion's, 16K each; off in the Incognito's set-up: said so, grey
            ('x-52k', [], ['--ramc000'], 30, {'B4': '52K'}, {}),
-           ('x-incog-on', [], ['--incog', 'colleen-axlon'], 44, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '1024'}, {}),
+           ('x-incog-on', [], ['--incog', 'colleen-axlon'], 44, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '1024', 'BOARD': 'INCOG'}, {}),
            ('x-incog-off', [], ['--incog', 'colleen'], 30, {'B4': 'NONE', 'XRAM': 'NONE', 'BOARD': 'INCOG'}, {}),
            ('x-axlon8', [], ['--axlon', 'cfff', '--axbanks', '8'], 30, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '112'}, {}),
            # a bit of one bank: the bank's value and the bit; of two banks: the first found, the highest, and a +
-           ('x-incog-bit', [], ['--incog', 'colleen-axlon', '--stuck', 'x37:5:1'], 42, {'B4': 'NONE', 'XRAM': 'BAD:10:E5', 'XK': '1024'},
+           ('x-incog-bit', [], ['--incog', 'colleen-axlon', '--stuck', 'x37:5:1'], 42, {'B4': 'NONE', 'XRAM': 'BAD:10:E5', 'XK': '1024', 'BOARD': 'INCOG'},
             {16: 'FIRST $4000  WROTE $A5  READ $B5', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('x-axlon-two', [], ['--axlon', 'cfff', '--axbanks', '8', '--stuck', 'x3:1:0', '--stuck', 'x3:7:0', '--stuck', 'x5:2:1'], 30,
             {'B4': 'NONE', 'XRAM': 'MORE:02:FD', 'XK': '112'}, {16: 'FIRST $4000  WROTE $BD  READ $BF', 17: 'ERRORS 20480', 18: 'ONE BIT: ONE RAM CHIP'}),
@@ -3467,7 +3482,7 @@ CHECKS.update({
            ('x-rambo256', XL3, ['--xram', 'rambo256'], 32, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '128'}, {}),
            ('x-compy576', XL3, ['--xram', 'compy576'], 40, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '448'}, {}),
            ('x-meg1088', XL3, ['--xram', 'meg1088'], 48, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '960'}, {}),
-           ('x-incog-xl', XL3, ['--incog', 'xl1088'], 48, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '960'}, {}),
+           ('x-incog-xl', XL3, ['--incog', 'xl1088'], 48, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '960', 'BOARD': 'INCOG'}, {}),
            ('x-meg-bit', XL3, ['--xram', 'meg1088', '--stuck', 'x37:7:0'], 46, {'B4': 'OK', 'B58': 'OK', 'XRAM': f'BAD:40:{XV(XMEG, 37)}', 'XK': '960'},
             {16: 'FIRST $4000  WROTE $CB  READ $8B', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
            # one of Atari's four on such a board is line 12's, by its number
@@ -3476,21 +3491,21 @@ CHECKS.update({
            # an XL/XE's MMU, line 7 (sim.py's --pbstuck: a port B bit as the MMU sees it; --mmufight: a ROM that answers with the
            # RAM beneath): the OS's faults keep BANK 4 from being tested, the self-test's and the banks' the extra banks
            # (a fault's page goes on by itself after its code's three rounds, the doom alone here: looked at to 30 s)
-           ('mmu-os-in', XL3, ['--pbstuck', '0:1'], 30, {'MMU': 'OSIN', **MMUBAD}, {}),
-           ('mmu-os-ram', XL3, ['--mmufight', 'os'], 30, {'MMU': 'OSRAM', **MMUBAD}, {}),
+           ('mmu-os-in', XL3, ['--pbstuck', '0:1'], 30, {'MMU': 'OSIN', **MMUBAD, 'SIZE': '48K'}, {}),
+           ('mmu-os-ram', XL3, ['--mmufight', 'os'], 30, {'MMU': 'OSRAM', **MMUBAD, 'SIZE': '48K'}, {}),
            # (the self-test in the window is BANK 2's every bit wrong somewhere: its line red too, as on the dead test)
-           ('mmu-self-in', XL3, ['--pbstuck', '7:0'], 50, {'B2': 'NORAM', 'MMU': 'SELFIN', **MMUBAD}, {}),
-           ('mmu-self-ram', XL3, ['--mmufight', 'self'], 50, {'B2': 'NORAM', 'MMU': 'SELFRAM', **MMUBAD}, {}),
+           ('mmu-self-in', XL3, ['--pbstuck', '7:0'], 50, {'B2': 'NORAM', 'MMU': 'SELFIN', **MMUBAD, 'SIZE': '36K'}, {}),
+           ('mmu-self-ram', XL3, ['--mmufight', 'self'], 50, {'B2': 'NORAM', 'MMU': 'SELFRAM', **MMUBAD, 'SIZE': '36K'}, {}),
            ('mmu-basic-ok', XL3, ['--basic', '@BASIC'], 30, {'B4': 'OK'}, {}),
-           ('mmu-basic-in', XL3, ['--basic', '@BASIC', '--pbstuck', '1:0'], 30, {'MMU': 'BASIN', **MMUBAD}, {}),
-           ('mmu-basic-ram', XL3, ['--basic', '@BASIC', '--mmufight', 'basic'], 30, {'MMU': 'BASRAM', **MMUBAD}, {}),
+           ('mmu-basic-in', XL3, ['--basic', '@BASIC', '--pbstuck', '1:0'], 30, {'MMU': 'BASIN', **MMUBAD, 'SIZE': '56K'}, {}),
+           ('mmu-basic-ram', XL3, ['--basic', '@BASIC', '--mmufight', 'basic'], 30, {'MMU': 'BASRAM', **MMUBAD, 'SIZE': '56K'}, {}),
            ('mmu-xegs', XEGS3, [], 30, {'B4': 'OK'}, {}),
-           ('mmu-game-in', XEGS3, ['--pbstuck', '6:0'], 30, {'MMU': 'BASIN', **MMUBAD}, {}),
+           ('mmu-game-in', XEGS3, ['--pbstuck', '6:0'], 30, {'MMU': 'BASIN', **MMUBAD, 'SIZE': '56K'}, {}),
            # a 130XE's bank select stuck: banks 7 and 8 are one, three of the four: the MMU's fault, no bank tested
-           ('mmu-switch', ['--xe', *XL3[1:]], ['--xealias'], 30, {'MMU': 'SWITCH', **MMUBAD}, {}),
-           ('mmu-pb2', ['--xe', *XL3[1:]], ['--pbstuck', '2:1'], 30, {'MMU': 'SWITCH', **MMUBAD}, {}),
+           ('mmu-switch', ['--xe', *XL3[1:]], ['--xealias'], 30, {'MMU': 'SWITCH', **MMUBAD, 'SIZE': '64K'}, {}),
+           ('mmu-pb2', ['--xe', *XL3[1:]], ['--pbstuck', '2:1'], 30, {'MMU': 'SWITCH', **MMUBAD, 'SIZE': '64K'}, {}),
            # the window open with PB4 high (the walk finds no bank then: every value's one with bit 4 set is the same bank)
-           ('mmu-pb4', ['--xe', *XL3[1:]], ['--pbstuck', '4:0'], 30, {'MMU': 'SWITCH', **MMUBAD}, {}),
+           ('mmu-pb4', ['--xe', *XL3[1:]], ['--pbstuck', '4:0'], 30, {'MMU': 'SWITCH', **MMUBAD, 'SIZE': '64K'}, {}),
            ('axlon', [], ['--axlon', 'core'], 110, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '4080'}, {}),      # (the MiSTer's 4MB (Axlon): 255 banks)
            ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {'HELD': 'HELD: START'}),
            ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
@@ -3520,7 +3535,7 @@ CHECKS.update({
            # a board gone since the dead test passed it: BAD, red; the bank above the gap, out of this test's reach, keeps its OK
            ('b3-gone', [], ['--ram', '0x8000'], 30, {'B3': 'NORAM', 'B4': 'NONE'}, {}),
            ('b2-gone', [], ['--hole', '4000-8000'], 30, {'B2': 'NORAM', 'B4': 'NONE'}, {}),
-           ('b2-gone-xl', XL3, ['--hole', '4000-8000'], 40, {'B2': 'NORAM', 'B4': 'OK'}, {}),
+           ('b2-gone-xl', XL3, ['--hole', '4000-8000'], 40, {'B2': 'NORAM', 'B4': 'OK', 'SIZE': '32K'}, {}),
            # ... and half a bank, one of an 800's 8K boards (BANK 3's: 4K of the 8K below the cartridge)
            ('b1-half', [], ['--ram', '0x2000'], 30, {'B1': 'NORAM', 'B4': 'NONE'}, {}),
            ('b2-half', [], ['--ram', '0x6000'], 30, {'B2': 'NORAM', 'B4': 'NONE'}, {}),
@@ -3543,7 +3558,7 @@ CHECKS.update({
             {'B2': 'NONE', 'B3': 'NONE', 'B4': 'NONE'}, {}),
            # a 130XE's main BANK 2 with its first bit stuck: the extra banks are found all the same (gone: no walk, the count's
            # cell is in it: BANK 2's fault first). And no banks on a 64K XL whose BANK 2 has one good bit left (D0): it says the RAM changed
-           ('130xe-b2-gone', ['--xe', *XL3[1:]], ['--hole', '4000-8000'], 60, {'B2': 'NORAM', 'B4': 'OK'}, {}),
+           ('130xe-b2-gone', ['--xe', *XL3[1:]], ['--hole', '4000-8000'], 60, {'B2': 'NORAM', 'B4': 'OK', 'SIZE': '32K'}, {}),
            ('130xe-b2-bit', ['--xe', *XL3[1:]], ['--stuck', '2:1:1'], 50, {'B2': 1, 'B4': 'OK', 'B58': 'OK'},
             {16: 'FIRST $4000  WROTE $00  READ $01', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('b2-7bits-xl', XL3, [x for b in range(2, 9) for x in ('--stuck', f'2:{b}:{b % 2}')], 60, {'B2': 254, 'B4': 'OK'},
@@ -3573,7 +3588,7 @@ CHECKS.update({
                                                                '--on', '~RAM TEST&&TESTING', '-', '--on', 'RAM TEST&&=GO ON', 'KB:21', '--on', '~|0-7=TEST@0.8', '-', '--onend', '0.1'],
                               [handed(5, 7), ('fn', 150, functools.partial(op_suite_ramkept, None, {b: (v, 0) for b, v in want.items()})),
                                never('BAD:|FAULT', 150), *(ever(rf'^{BANKAT[b]}{w} *0?$[\s\S]*^2{page}', 150)      # (0: the menu's digit, line 2's)
-                                                           for page in (r'2\|.* RAM TEST$', r'3\|0-7=TEST') for b, w in zip((1, 2, 3), words))])
+                                                           for page in (r'1\|.* RAM TEST$', r'3\|0-7=TEST') for b, w in zip((1, 2, 3), words))])
        for k, top, want, words in (('8k', '0x2000', {'B1': '8K', 'B2': 'NONE', 'B3': 'NONE'}, ('OK 8K', 'NONE', 'NONE')),
                                    ('24k', '0x6000', {'B1': 'OK', 'B2': '8K', 'B3': 'NONE'}, ('OK', 'OK   8K', 'NONE')),
                                    ('40k', '0xA000', {'B1': 'OK', 'B2': 'OK', 'B3': 'OK'}, ('OK', 'OK', 'OK')))},
@@ -3631,7 +3646,7 @@ def op_suite_rom(machine, res, own, given, last, screens, events, out):
         if x[0] == '^' and re.fullmatch(x, got[n]):
             want[n] = got[n]
     miss = board_still(seen, want, [19]) + ['never finished'] * (got[0] != want[0])
-    work, had = mkrows.page(machine, {}, 'T1'), mkrows.page(machine, given, 'T1')
+    work, had = (mkrows.page(machine, r | {'SIZE': res['SIZE']}, 'T1') for r in ({}, given))
     early = [(t, p) for t, p in seen if p[0] == work[0]]
     if len(early) < 6:
         miss.append(f'at work in {len(early)} looks')
@@ -3724,7 +3739,7 @@ def op_suite_roms():
                         # under the OS); an XEGS, and a byte of its game changed; a 600XL (no RAM at $A000, so
                         # no game is looked for on its empty bus, which isn't steady: R35)
                     ('basic', good | {'BASIC': 'UNSTABLE'}, crc | {18: f'^{crc[18][:16]}\\$[0-9A-F]{{8}}'}, {}, ['--basicflaky', 'A000-C000:1'], 0x34),
-                    ('ramfault', good | b2, none, {}, ['--stuck', '4:3:0', '--con', 'START:40'], 0x1C),
+                    ('ramfault', good | b2 | {'SIZE': '48K'}, none, {}, ['--stuck', '4:3:0', '--con', 'START:40'], 0x1C),
                     ('xegs', good | {'XOS': 'K3', 'BASIC': 'REVC'}, t1_crcs(machine, xegs=True), {'XOS': 'K3'}, XEGS, 0xC8),
                     ('gamebad', good | {'XOS': 'K3', 'BASIC': 'GAME'}, t1_crcs(machine, xegs=True) | {19: r'^CRC32 GAME      \$(?!BDCA01FB).{8}'},
                      {'XOS': 'K3', 'BASIC': 'REVC'}, XEGS + ['--gamepoke', 'B000=00'], 0x34),
@@ -3736,7 +3751,7 @@ def op_suite_roms():
             out[f'op-suite-rom-{k}-{x}'] = (
                 'diag-cart-8mbit.car', (opt if '--xegs' in opt else m + opt) + SUITE + ROMPEEK + ['--dtres', dtres(**{n: v for n, v in {**GOODDT[x], **given}.items() if n != 'BASIC'}) + '0000001000' * (given.get('B2') == mkrows.BAD)] + ['--kb', '21:18']
                 + (opt if '--carpoke' in opt else []),
-                [stack_low(t), ('fn', t, functools.partial(op_suite_rom, machine, res, CARTOK | own,
+                [stack_low(t), ('fn', t, functools.partial(op_suite_rom, machine, {'SIZE': ramsize(m + opt), **res}, CARTOK | own,
                                              {n: v for n, v in {**GOODDT[x], **given}.items() if n in ('OD8', 'OE0', 'OF0', 'XOS', 'SELF', 'BASIC') and v != 0xFF}, last))])
     return out
 

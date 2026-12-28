@@ -926,6 +926,12 @@ CHECKS = {
     'ram8k-again': ('diag-8k-01-ram.cas', ['--kb', '21:17.6:0.3,28:129.6:0.3'],
                     [(130.1, 136.6, ' 0|TESTING'), (130.1, 136.6, ' 0|PASS'),
                      (129.6, 139.6, '!XL/XE'), (129.6, 139.6, '!FAULT')]),
+    # the machine at the right of row 22, whole beside a tape's own keys (R/START/>=RETEST, written over GO's): the longest name;
+    # the 8K tape's part 3 has no count, so no size
+    'ram16k-machine': ('diag-16k-01-ram.cas', BUS800 + ['--incog', 'colleen-axlon'],
+                       [(70, ' 0|PASS'), (70, '21|                                RAM TEST'), (70, '=RETEST     800 INCOGNITO 1072K')]),
+    'ram8k-machine': ('diag-8k-01-ram.cas', BUS800 + ['--incog', 'colleen', '--kb', '21:20:0.25'],
+                      [(140, ' 0|PASS'), (140, '21|                                RAM TEST'), (140, '=RETEST           800 INCOGNITO\n')]),
     # part-alone-*: a later part's own file booted by itself (its header is a boot's: the OS
     # loads it). The block in low RAM is not there: the bad load's code, one long beep and
     # the closer, round after round (p2entry.asm; the three-ways plan's Task 8, the review's
