@@ -1150,6 +1150,7 @@ OE0 SWAP2             | BAD: SWAPPED, REV B           | os e bad swap
 OE0 SWAP3             | BAD: SWAPPED, REV B PAL       | os e bad swap
 OE0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os e bad swap
 OE0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os e bad swap
+OE0 SWAP6             | BAD: SWAPPED, OS-B FOR XL     | os e bad swap
 OE0 CANT              | CAN'T TEST: RAM BAD           | os e cant_test
 OF0 GONE              | BAD: NOT THERE                | os f bad not_there
 OF0 UNKNOWN           | BAD: UNKNOWN                  | os f bad unknown
@@ -1172,6 +1173,7 @@ OF0 SWAP2             | BAD: SWAPPED, REV B           | os f bad swap
 OF0 SWAP3             | BAD: SWAPPED, REV B PAL       | os f bad swap
 OF0 SWAP4             | BAD: SWAPPED, NEWELL OSN 6.01 | os f bad swap
 OF0 SWAP5             | BAD: SWAPPED, ALTIRRAOS 3.44  | os f bad swap
+OF0 SWAP6             | BAD: SWAPPED, OS-B FOR XL     | os f bad swap
 OF0 CANT              | CAN'T TEST: RAM BAD           | os f cant_test
 XOS GONE              | BAD: NOT THERE                | os bad not_there
 XOS UNKNOWN           | BAD: UNKNOWN                  | os bad unknown

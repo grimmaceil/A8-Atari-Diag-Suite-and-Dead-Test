@@ -3926,9 +3926,10 @@ def op_suite_menu_checks():
     out['op-suite-menu-tape'] = ('diag-32k-xl-xe.cas', XL3 + ['--basic', '@BASIC'] + end,
                                  [('fn', 330, functools.partial(op_suite_menus, 'XL/XE', menus_of(good), (0xC8, sig_notes(3) * 2),
                                                                 {23: '0-7=RUN THAT TEST'}))])
-    # (its own fault: D4 from the end of the program up, but for the last screen block, $BC00: the screen there, never at
+    # (its own fault: D4 from the end of the program up (IMGEND, the build's: a page of the program itself with it is
+    # a tape not loaded right, one long, before any test), but for the last screen block, $BC00: the screen there, never at
     # $3C00, in the program itself; no ROM is read by a program in bad RAM)
-    out['op-suite-menu-tape-banks'] = ('diag-32k-xl-xe.cas', XL3 + ['--basic', '@BASIC', '--stuck', '5800-BC00:5:0'] + end,
+    out['op-suite-menu-tape-banks'] = ('diag-32k-xl-xe.cas', XL3 + ['--basic', '@BASIC', '--stuck', f"{carttest.imgbss('diag-32k-xl-xe', 'IMGEND'):04X}-BC00:5:0"] + end,
                                        [('fn', 330, functools.partial(op_suite_menus, 'XL/XE', menus_of(
                                            {**good, 'B2': 16, 'B3': 16, 'XOS': 'CANT2', 'SELF': 'CANT2', 'BASIC': 'CANT2', 'OWN': 'CANT'}),
                                            (0x34, sig_items(31, [dict(n=2), dict(n=3)])), {23: '0-7=RUN THAT TEST'}))])

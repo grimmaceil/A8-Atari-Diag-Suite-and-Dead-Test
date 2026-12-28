@@ -726,8 +726,8 @@ def _rcleared(screens, events, out):
             + ', '.join(bad[:12]) + (' ...' if len(bad) > 12 else '')] if bad else []
 
 
-def imgbss(stem):
-    """An image's BSS page from the build's labels (the 32k+ tape: in its
+def imgbss(stem, sym='BSS'):
+    """An image's BSS page (or its label sym) from the build's labels (the 32k+ tape: in its
     image, ONE32's BSS label); 0 with no build yet (a check then peeks the
     wrong page and fails), as membss()."""
     path = BUILD / f'{stem}.lab'
@@ -735,7 +735,7 @@ def imgbss(stem):
         return 0
     lab = {p[2]: int(p[1], 16) for p in (ln.split() for ln in
            path.read_text(encoding='latin-1').splitlines()) if len(p) == 3}
-    return lab.get('BSS', 0)
+    return lab.get(sym, 0)
 
 
 def inok(t, want):
@@ -1410,8 +1410,9 @@ CHECKS = {
     # pin: sig_span, sig_audf). rep-closer: the RAM code there (bank 3,
     # D4: the 32K tape's RAM-fault checks keep to bank 3) ends with the
     # closer at 1.2 s (220 Hz), and doom has 1.4 s of quiet after it: the
-    # doom from 21.13 s (25.84 s), the closer from 30.07 s (34.78 s), the
-    # second round's doom from 35.3 s (40.0 s), measured. v0.16: the closer
+    # doom from 20.99 s (25.70 s), the closer from 31.23 s (35.94 s),
+    # measured; 16 ms sooner for each page the tape's program grows (IMGEND:
+    # bank 2's march is a page shorter), so the window opens 0.5 s before. v0.16: the closer
     # 0.6 s, 0.41 s after doom. rep-notice: "not complete" plays the
     # notice, long, short, long at one level pitch (C5, 523 Hz, the
     # charge's second note's), never the start-up chirp (which says
@@ -1439,7 +1440,7 @@ CHECKS = {
                           [notes(t, round(t + 1 + sig_span(20, 'suite', n=3, d=4), 2),
                                  sig_notes(20, 'suite', n=3, d=4)),
                            notegap(t, t + 10, 2, sig_notes(20, 'suite', n=3, d=4)[2][2])])
-       for x, m, t in (('', [], 21), ('-xl', XL3, 25.5))},
+       for x, m, t in (('', [], 20.5), ('-xl', XL3, 25.2))},
     'rep-notice': ('diag-cart-8mbit.car', ['--con', f'START:40,SELECT:{T1SK},START:{T1SK + 7}',
                                            '--kb', f'{GO8M_KEY},35:{T1SK + 11}:0.3'],
                    [('ev', T1SK, T1SK + 7, 0xD200, 79, 'min', 1)] if sig_sound(7) else
