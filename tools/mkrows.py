@@ -67,6 +67,10 @@ LAST = {'OK': NONE, 'NONE': CANT, 'BAD:': 128}
 # the sets of bad bits that are said, in their numbers' order: one bit, two, three, a x4 chip's
 PARTS = (0, 60, 126, 191, 256)              # a RAM row's banks: each one's first mask (part 0 has the test and the words too)
 NOGOLEN = 21                            # NO GO ON's columns of row 22 (the longest name after them: INCOGNITO V0.16.99)
+AT = {'B58': 31, 'XRAM': 32}            # a row's result outside DTRES's first 16 and the tests' six: vars.asm's DT_B58, DT_XRAM
+NONE8 = ('B58', 'BASIC')                # a 400/800 has none of these, run or not (the menu: NONE with no test)
+OFF = ': OFF IN SET-UP'                 # [results]' {off}
+MARKS = {'{off}': '\xF8', '{size}': '\xF9', '{bank}': '\xFA', '{bits}': '\xFB'}      # a text's runtime parts: board.asm's in-line marks
 OWN = ('MENU', 'T1')                    # the screens whose verdict has the cartridge's own CRC32
 SAID = [m for n in (1, 2, 3) for m in range(255) if m.bit_count() == n] + [0x0F, 0xF0]
 
@@ -158,7 +162,7 @@ def build_table(version, recorded):
         found = dict(sorted(found.items(), key=lambda f: out(f[0])))
         cant, nxt, res, many = {}, dict(FIRST), {}, None
         for rs, (text, words) in found.items():
-            k = text.split()[0]         # (a fifth kind of result: a KeyError here)
+            k = text.split()[0].split('{')[0]       # (a fifth kind of result: a KeyError here)
             if many is None or not rs.isdigit():
                 r, nxt[k] = nxt[k], nxt[k] + 1
                 if r >= LAST[k]:
@@ -195,13 +199,28 @@ def shown(machine, screen):
     return [r for r in table()['rows'] if machine in r['on'] and (screen == 'MENU' or screen in r['screens'])]
 
 
+def bitsd(mask):
+    """A bad bank's bits after BIT, as lines 12 and 13 have them: ' 4', 'S 06'."""
+    return 'S ' * (mask.bit_count() > 1) + ' ' * (mask.bit_count() == 1) + ''.join(map(str, bits(mask)))
+
+
 def results_of(machine, results, screen='DEAD'):
-    """[(the row, its result's sym, r, text, words)] for screen's rows with a result, in the board's order."""
+    """[(the row, its result's sym, r, text, words)] for screen's rows with a result, in the board's order. A result with
+    runtime parts ([results]' {bits}, {bank}): 'SYM:its bad bits, hex:the bank's value, hex'; {size} is results' XK, and
+    {off} shows with its BOARD on a 400/800."""
     for r in table()['rows']:
         if str(results.get(r['sym'])) in ('CANT', 'CANT2') and machine not in r['cant'].get(results[r['sym']], ()):
             raise KeyError(f"{r['sym']}: no CAN'T TEST on the {machine}")
-    return [(r, str(results[r['sym']]), *r['results'][str(results[r['sym']])])
-            for r in shown(machine, screen) if r['sym'] in results]
+    out = []
+    for r in shown(machine, screen):
+        if r['sym'] in results:
+            sym, *a = str(results[r['sym']]).split(':')
+            num, text, ws = r['results'][sym]
+            if '{' in text:
+                text = text.format(bits=bitsd(int(a[0], 16)) if a else '', bank=a[1] if a[1:] else '', size=results.get('XK', ''),
+                                   off=OFF * (bool(results.get('BOARD')) and machine == '400/800'))
+            out.append((r, sym, num, text, ws))
+    return out
 
 
 def judge(machine, results, screen='DEAD'):
@@ -229,9 +248,10 @@ def states(machine, results, line, screen='DEAD'):
     """A line's texts as its rows' results come, in the table's order: its name or names alone first."""
     rows = [r for r in shown(machine, screen) if r['line'] == line]
     out = [named(machine, rows[0])] if rows else ['']
+    text = {r['sym']: t for r, _, _, t, _ in results_of(machine, results, screen)}
     for r in rows:
-        if r['sym'] in results:
-            out.append(put(out[-1], r, r['results'][str(results[r['sym']])][1]))
+        if r['sym'] in text:
+            out.append(put(out[-1], r, text[r['sym']]))
     return out
 
 
@@ -527,7 +547,7 @@ def board(t):
         flags = 0 if len(r['on']) == 2 else 0x80 if r['on'] == ['400/800'] else 0x40
         flags |= 0x20 * any(first.get((m, k)) == sym for m in r['on'])
         fld = r['field']
-        name, lst, last = text(fld[0] + '\xFB' + r['name'] if fld else r['name'], who), [], None      # (a field's: both names)
+        name, lst, last = text(fld[0] + '\x00' + r['name'] if fld else r['name'], who), [], None      # (a field's: both names)
         for n, s in sorted((n, s) for n, s, _ in r['results'].values()):
             if s[:8] == 'BAD: BIT' and fld:
                 s = 'BAD \xFC' + chr(fld[2] - 4)                 # (a field's: its mask as digits, so many at most)
@@ -550,14 +570,14 @@ def board(t):
                 + [f"\tdta {40 - len(n) - 4},a(bm_{i})" for i, n in enumerate(mn)]
                 + [f"bm_{i}\tdta d'{n}',$FF" for i, n in enumerate(mn)])
     parts = [p for p in dict.fromkeys(r['part'] for r in rows) if p]
-    at = {r['sym']: n if n < 16 else n + 7 for n, r in enumerate(rows)}        # (tests 2 to 7's: DT_T, by the test)
+    at = {r['sym']: n if n < 16 else n + 7 for n, r in enumerate(q for q in rows if q['sym'] not in AT)} | AT      # (tests 2 to 7's: DT_T, by the test)
     chip = {r['name']: at[r['sym']] for r in rows}
     play = {'ZP': 1, 'STACK': 1, 'B1': 1, 'B2': 2, 'B3': 4, 'B4': 8, 'BASIC': 0x82}     # (a RAM bank; $80: test 1's item)
     out += when(menu, ['bd_menu'])
     for r in rows:
         need = [] if 'DEAD' in r['screens'] else [re.search(r': (.*) BAD', r['results'][k][1])[1] for k in r['cant']]
         need = [chip.get(n, at[r['sym']]) for n in need] + [at[r['sym']]] * 2
-        part = (1 << parts.index(r['part']) if r['part'] else 0) | 0x80 * ('NONE' in r['results'] and 'DEAD' not in r['screens'])
+        part = (1 << parts.index(r['part']) if r['part'] else 0) | 0x80 * (r['sym'] in NONE8)
         out += when(menu, [f"\tdta {at[r['sym']]},{part},{r['only']},{need[0]},{need[1]},"
                            f"{play.get(r['sym'], 0x84 if 'T1' in r['screens'] else 0)},0,0,0\t; {r['sym']} (as long as bd_tab's: one index for both)"])
     for k in ('TESTING', 'CART', 'MANY', 'FAULT', 'NOTALL', 'PASS'):      # (many: the menu's, no test has two parts' lines)
@@ -567,15 +587,21 @@ def board(t):
         head, cant, part = s.partition(': ') if s[:5] == "CAN'T" else (s, '', '')
         out += when(who, [f'bt_{i}\tdta ' + codes(head, not cant)] + when(menu, ['\tdta $FD,' + codes(cant + part)])
                     * bool(cant) + ['\tdta $FF'] * bool(cant))
+    if marked := {k for s, who in pool.items() if any(m in s for m in MARKS) for k in who}:
+        out += when(marked, ['BMARKS\t= 1\t; a text here has an in-line mark ($F8-$FB: board.asm\'s bl_j)', 'bt_off\tdta ' + codes(OFF)])
     return '\n'.join(out) + '\n'
 
 
 def codes(s, end=True):
-    """A text's dta arguments: ^ and v, < and > the font's arrows (up, down, left, right from ARB); $FF after it, or the mark it has."""
-    if '\xFB' in s:
-        return ','.join(codes(p) for p in s.split('\xFB'))
+    """A text's dta arguments: ^ and v, < and > the font's arrows (up, down, left, right from ARB); $FF after it, or the mark it has;
+    MARKS' in-line ones as their bytes."""
+    if '\x00' in s:
+        return ','.join(codes(p) for p in s.split('\x00'))
+    for k, c in MARKS.items():
+        s = s.replace(k, c)
     mark, s = '$FE' if s[-1:] == '\xFE' else f'$FC,{ord(s[-1])}' if s[-2:-1] == '\xFC' else '$FF', re.sub('\xFE$|\xFC.$', '', s)
-    parts = [f"ARB+{'^v<>'.index(p)}" if p in '^v<>' else "d'" + p.replace("'", "''") + "'" for p in re.split('([\\^v<>])', s) if p]
+    parts = [f'${ord(p):02X}' if p in MARKS.values() else f"ARB+{'^v<>'.index(p)}" if p in '^v<>' else "d'" + p.replace("'", "''") + "'"
+             for p in re.split('([\\^v<>\xF8-\xFB])', s) if p]
     return ','.join(parts + [mark] * end)
 
 

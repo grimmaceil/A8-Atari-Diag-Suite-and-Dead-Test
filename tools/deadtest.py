@@ -1143,8 +1143,8 @@ OPROWS = {r[0]: int(r[2]) for r in mkrows.sections()['rows'] if 'DEAD' in r[5]} 
 OPRAM = tuple(r[0] for r in mkrows.sections()['rows'] if 'DEAD' in r[5] and r[8] == 'RAM')
 OPOS = tuple(r[0] for r in mkrows.sections()['rows'] if r[8][0] == '@')
 # A good machine's whole board (OS rev B NTSC; rev 2, BASIC C); what a chip out keeps from being tested
-OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'BASIC': 'NONE', 'OWN': 'OK'}
-OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS': 'K1', 'BASIC': 'REVC', 'OWN': 'OK'}
+OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'B58': 'NONE', 'XRAM': 'NONE', 'BASIC': 'NONE', 'OWN': 'OK'}
+OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS': 'K1', 'B58': 'NONE', 'XRAM': 'NONE', 'BASIC': 'REVC', 'OWN': 'OK'}
 OPNOPIA = dict.fromkeys(('SELF', 'B4', 'BASIC', 'JOYSTICKS'), 'CANT') | {'PADDLES': 'CANT2'}
 OPNOPOKEY = dict.fromkeys(('KEYBOARD', 'PADDLES', 'SOUND'), 'CANT')
 OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen

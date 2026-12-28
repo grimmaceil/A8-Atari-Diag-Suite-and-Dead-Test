@@ -22,6 +22,7 @@
 BSCR	= $03C4			; the screen shown (BS_*); after vars.asm's DLANY, away from what PAINT reads (defs.asm)
 BSENT	= BSCR+1		; its entry in bs_tab
 BFLD	= BSCR+2		; bline's row: bd_tab's field byte (0: a whole line)
+BMY	= BSCR+5		; bl_j: the text's place kept ($03C9, after screen.asm's HDT)
 BSLEN	= 9			; (an entry: its number, four texts)
 BK_WORK	= 0			; the keys' places in it
 BK_DONE	= 4
@@ -226,10 +227,74 @@ bverd	stx DVAL
 bl_p	ldy #0
 bl_t	lda (SPTR),y
 	iny
+	.ifdef BMARKS
+	cmp #$F8
+	bcc bl_q
+	cmp #$FC
+	bcc bl_j
+	jmp bl_e
+bl_q
+	.else
 	cmp #$FC
 	bcs bl_e
+	.endif
 	jsr putc
 	jmp bl_t
+	.ifdef BMARKS
+; An in-line mark, lines 12 and 13's (rows.txt's {off}, {size}, {bank}, {bits}), then on with the text:
+;   $F8  ": OFF IN SET-UP" on an Incognito in its 800 map (XNOFF): no expansion found, its extra RAM is off
+;   $F9  the expansion's size, 16K a bank (NXB)
+;   $FA  its first bad bank's value, two hex digits (XBV)
+;   $FB  after BIT: the bad bits in MTMP, " 4" or "S 06"
+bl_j	sty BMY
+	cmp #$FA
+	beq bj_h
+	bcs bj_b
+	lsr
+	bcs bj_k
+	ldx XNOFF		; (0: no such board; else 1, stage2.asm's xrun)
+	beq bj_x
+	dex
+bj_o	lda bt_off,x
+	bmi bj_x		; ($FF)
+	jsr putc
+	inx
+	bne bj_o
+bj_k	lda NXB
+	sta DVAL
+	lda #0
+	ldx #4
+bj_m	asl DVAL
+	rol
+	dex
+	bne bj_m
+	sta DVAL+1
+	jsr putdec
+	jmp bj_x
+bj_h	lda XBV
+	jsr puthex
+	jmp bj_x
+bj_b	lda MTMP
+	tax
+	dex
+	txa
+	and MTMP
+	beq bj_1
+	lda #$33		; S
+	jsr putc
+bj_1	lda #0
+	jsr putc
+	ldx #$10
+bj_d	lsr MTMP
+	bcc bj_n
+	txa
+	jsr putc
+bj_n	inx
+	cpx #$18
+	bne bj_d
+bj_x	ldy BMY
+	jmp bl_t
+	.endif
 bl_e	cmp #$FC		; $FC, n: a field's bad bits, as digits alone, n at most: with more the
 	bne bl_d		; last is a +
 	lda (SPTR),y
@@ -257,8 +322,8 @@ bl_d
 	bne bl_m
 	lda BSCR
 	cmp #BS_MENU
-	beq bl_t
 	bne bl_c
+	jmp bl_t
 bl_m
 	.endif
 	lsr			; $FE: a RAM row's bad bits
