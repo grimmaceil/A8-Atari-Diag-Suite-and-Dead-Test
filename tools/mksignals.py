@@ -118,7 +118,8 @@ DEAD_STD = [('T_ALONG', 'long', None), ('T_BSHORT', 'short', None), ('T_END', 'c
 # code's own start, the same for every m (16 notes at most: code.asm's place); from it on
 # a string that only m picks, shared by every code with the same ones.
 CODES = [('B1', '20', {'n': 1}), ('B2', '20', {'n': 2}), ('B3', '20', {'n': 3}), ('PIA', '26', {}),
-         ('POKEY', '27', {}), ('ANTIC', '28', {}), ('GTIA', '29', {}), ('OS', '25', {})]
+         ('POKEY', '27', {}), ('ANTIC', '28', {}), ('GTIA', '29', {}), ('OS', '25', {}),
+         ('MMU', '32', {})]      # (the MMU's: no number in the scheme, doom alone, as the suite plays it)
 NOBIT = '21'
 WHAT = ('short', 'rshort')
 CYCLES = 105                    # the CPU's cycles a scan line with the screen off (ANTIC's

@@ -152,7 +152,7 @@ cd_r	ldx #DEADBK
 	jmp XBANK
 
 st_m	dta $A9,$3C,$E6,$51	; (store.asm's mark)
-cd_16	dta 0,16,32,48,64,80,96,112
+cd_16	dta 0,16,32,48,64,80,96,112,128	; (by the code, CD_*: nine; by a table of ends: eight at most)
 cs_pre	SG_CODE_PRE
 cs_wt	SG_CODE_WT
 cs_wh	SG_CODE_WH

@@ -4,7 +4,7 @@ What each screen looks like, by "Mike's rules after v0.16.30" in `2026-12-23-one
 the same on every screen. `op-page-text` (`tools/deadtest.py`) reads these pictures in this order and compares them with
 what `src/deadtest/rows.txt` makes, so a line, a word or a key that changes in the table changes here too.
 
-Built, as of the build after v0.16.35: pictures 1 to 25, the dead test, the menu, the RAM test and test 1. Pictures 26 to 37, tests 2 to 7, are
+Built, as of the build after v0.16.37: pictures 1 to 25 and 38 to 48, the dead test, the menu, the RAM test and test 1. Pictures 26 to 37, tests 2 to 7, are
 what comes next: those tests still have their old screens (their name, inverse, at the right of row 22).
 
 Since 2026-12-28 (Mike: "the top line isn't needed and the machine type can be incorporated in the bottom two lines", "zero page stack and
@@ -31,7 +31,7 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |OS         OK   REV 2                   |
  6 |SELF-TEST  OK                           |
- 7 |                                        |
+ 7 |MMU        OK                           |
  8 |ANTIC      OK                           |
  9 |GTIA       OK                           |
 10 |POKEY      OK                           |
@@ -62,7 +62,7 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |OS         OK   REV 2                   |
  6 |SELF-TEST  CAN'T TEST: PIA BAD          |
- 7 |                                        |
+ 7 |MMU        CAN'T TEST: PIA BAD          |
  8 |ANTIC      OK                           |
  9 |GTIA       OK                           |
 10 |POKEY      OK                           |
@@ -91,7 +91,7 @@ green with the last one's result.
  4 |BANK 3     OK                           |
  5 |OS         OK   REV 2                   |
  6 |SELF-TEST  OK                           |
- 7 |                                        |
+ 7 |MMU        OK                           |
  8 |ANTIC      OK                           |
  9 |GTIA       OK                           |
 10 |POKEY      BAD: NOT THERE               |
@@ -1336,6 +1336,99 @@ green with the last one's result.
 23 |0-7=TEST 9=LONG RAM  800 INCOGNITO 1072K|
 ```
 
+## 46. Dead test, an XL/XE whose OS ROM stays in
+
+```
+ 0 |FAULT: MMU                              |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                   |
+ 6 |SELF-TEST  OK                           |
+ 7 |MMU        BAD: OS STAYS IN             |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |                                        |
+12 |                                        |
+13 |                                        |
+14 |                                        |
+15 |                                        |
+16 |                                        |
+17 |                                        |
+18 |                                        |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON       XL/XE V0.16.xx|
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
+```
+
+(The MMU's line is the dead test's too: the one test, `common/mmu.asm`. Its code is the fail tune alone; "M M U bad O S"; the round goes on.)
+
+## 47. Dead test, the self-test stays in, in bank 2's place
+
+```
+ 0 |FAULT: MMU                              |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK       |
+ 3 |BANK 2     CAN'T TEST: MMU BAD          |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                   |
+ 6 |SELF-TEST  OK                           |
+ 7 |MMU        BAD: SELF-TEST STAYS IN      |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |                                        |
+12 |                                        |
+13 |                                        |
+14 |                                        |
+15 |                                        |
+16 |                                        |
+17 |                                        |
+18 |                                        |
+19 |                                        |
+20 |                                        |
+21 |                                        |
+22 |SPACE/START/>=GO ON       XL/XE V0.16.xx|
+23 |T/SELECT/v=TONES  F/OPTION/^=FLASH      |
+```
+
+(What bank 2's test read at $5000 was the ROM: the page's judge makes its line CAN'T TEST, grey, and the verdict the MMU's.)
+
+## 48. Menu, after that dead test, the RAM test skipped
+
+```
+ 0 |FAULT: MMU                              |
+ 1 |PIA        OK                           |
+ 2 |ZP OK     STACK OK      BANK 1 OK      0|
+ 3 |BANK 2     OK                           |
+ 4 |BANK 3     OK                           |
+ 5 |OS         OK   REV 2                  1|
+ 6 |SELF-TEST  OK                           |
+ 7 |MMU        BAD: OS STAYS IN             |
+ 8 |ANTIC      OK                           |
+ 9 |GTIA       OK                           |
+10 |POKEY      OK                           |
+11 |BANK 4     CAN'T TEST: MMU BAD          |
+12 |BANKS 5-8  CAN'T TEST: MMU BAD          |
+13 |EXP. RAM   CAN'T TEST: MMU BAD          |
+14 |BASIC                                   |
+15 |KEYBOARD                               2|
+16 |CONSOLE                                3|
+17 |JOYSTICKS                              4|
+18 |PADDLES                                5|
+19 |SOUND                                  6|
+20 |PICTURE                                7|
+21 |                                        |
+22 |SPACE/START/>=RUN SELECT/v OPTION/^=MOVE|
+23 |0-7=TEST 9=LONG RAM            XL/XE 64K|
+```
+
+(The hand-over carries the MMU's line, so the menu has it before the RAM test ran; what a bad MMU switches is not tested.)
+
 ## The results
 
 Every result but the RAM rows' bits and the known OSes' names: its row and symbol in the table (and the machine, where only
@@ -1363,6 +1456,7 @@ B2 UNSTABLE           | BAD: UNSTABLE                 | bank d2 bad unstable
 B2 NONE               | NONE                          | bank d2 none
 B2 8K                 | OK   8K                       | bank d2 pass
 B2 CANT, XL/XE        | CAN'T TEST: PIA BAD           | bank d2 cant_test
+B2 CANT2, XL/XE       | CAN'T TEST: MMU BAD           | bank d2 cant_test
 B3 OK                 | OK                            | bank d3 pass
 B3 NORAM              | BAD: NO RAM                   | bank d3 bad no_ram
 B3 UNSTABLE           | BAD: UNSTABLE                 | bank d3 bad unstable
@@ -1462,6 +1556,16 @@ SELF GONE             | BAD: NOT THERE                | self_test bad not_there
 SELF UNKNOWN          | BAD: UNKNOWN                  | self_test bad unknown
 SELF CANT             | CAN'T TEST: PIA BAD           | self_test cant_test
 SELF CANT2            | CAN'T TEST: RAM BAD           | self_test cant_test
+MMU OK                | OK                            | mmu pass
+MMU OSIN              | BAD: OS STAYS IN              | mmu bad os
+MMU OSRAM             | BAD: OS AND RAM               | mmu bad os
+MMU SELFIN            | BAD: SELF-TEST STAYS IN       | mmu bad self_test
+MMU SELFRAM           | BAD: SELF-TEST AND RAM        | mmu bad self_test
+MMU SWITCH            | BAD: BANK SWITCH              | mmu bad
+MMU BASIN             | BAD: BASIC STAYS IN           | mmu bad
+MMU BASRAM            | BAD: BASIC AND RAM            | mmu bad
+MMU CANT              | CAN'T TEST: PIA BAD           | mmu cant_test
+MMU CANT2             | CAN'T TEST: BANK 1 BAD        | mmu cant_test
 ANTIC OK              | OK                            | antic pass
 ANTIC VCOUNT          | BAD: VCOUNT                   | antic bad
 ANTIC UNSTABLE        | BAD: UNSTABLE                 | antic bad unstable
@@ -1492,15 +1596,6 @@ B4 52K                | OK   52K
 B4 NONE               | NONE
 B4 CANT, XL/XE        | CAN'T TEST: PIA BAD
 B4 CANT2, XL/XE       | CAN'T TEST: MMU BAD
-MMU OK                | OK
-MMU OSIN              | BAD: OS STAYS IN
-MMU OSRAM             | BAD: OS AND RAM
-MMU SELFIN            | BAD: SELF-TEST STAYS IN
-MMU SELFRAM           | BAD: SELF-TEST AND RAM
-MMU SWITCH            | BAD: BANK SWITCH
-MMU BASIN             | BAD: BASIC STAYS IN
-MMU BASRAM            | BAD: BASIC AND RAM
-MMU CANT              | CAN'T TEST: PIA BAD
 B58 OK                | OK   64K
 B58 NONE              | NONE
 B58 BANK5             | BAD: BANK 5 BIT{bits}

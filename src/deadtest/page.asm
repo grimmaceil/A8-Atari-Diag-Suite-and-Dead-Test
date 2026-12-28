@@ -424,6 +424,8 @@ je_a	cpy RES+ROW_B2
 	cpy RES+ROW_XOS
 	beq je_p
 	cpy RES+ROW_SELF
+	beq je_p
+	cpy RES+ROW_MMU
 	bne je_q
 je_p	UNSTAB PIA
 je_q
@@ -435,6 +437,26 @@ je_q
 	UNSTAB B2
 je_x
 	.endif
+	.endif
+	.if STORE=0
+; BANK 2's fault with the self-test in its place (the MMU's line: SELF-TEST STAYS IN, or AND RAM) is not the RAM's
+; to answer for: CAN'T TEST: MMU BAD, its bits forgotten (a line never blames a part that a bad part explains;
+; the RAM test's page the same: tape1/ramrow.asm). In this bank alone: with another store the MMU isn't tested.
+	lda RES+ROW_MMU
+	lsr
+	cmp #RS_MMU_SELFIN/2
+	bne je_m
+	lda RES+ROW_B2
+	cmp #RS_BAD
+	bcc je_m
+	lda #RS_CANT+1
+	sta RES+ROW_B2
+	lda #0
+	sta B+SB_RES+ST_MASK+ROW_B2
+	lda #RC_CANT
+	sta COL+LINE_B2
+	COPY vd_cmmu,B+40*LINE_B2+11,29
+je_m
 	.endif
 	ldy #ROW_GOOD
 	ldx #ROW_POKEY
@@ -596,8 +618,12 @@ ps_0	cpy #$40
 	jmp pg_code
 	lda #0
 	cpy #ROW_GOOD
-	bcs ps_1
-	lda RES,y
+	bcc ps_r
+	beq ps_1
+	dey			; ROW_SUPPLY: the second phrase (r 1) of the verdicts' bank, the row after the last
+	lda #1			; (Y's four bits: 16 rows; row.asm brings its own number back)
+	bne ps_1		; (always)
+ps_r	lda RES,y
 	bpl ps_1
 	iny			; (not on this machine; never the last)
 	bne pg_say
@@ -686,7 +712,7 @@ pa_1	iny
 	jmp pg_look
 
 ; On to the suite, with no OS ROM routine: every row's result and the RAM rows' bad bits at
-; DTRES and DTMASK, and the ways on at INSTAT: trusted, or held since power-on (its chip
+; DTRES and DTMASK, the MMU's at DT_MMU, and the ways on at INSTAT: trusted, or held since power-on (its chip
 ; answers, and it was never let go). Then GTIA cleared as the OS's start would, and the tail
 ; at $BFE0: bank 0, its $A000 (common/boot.asm sets the other chips and the PIA). $033D-
 ; $033F: the XL/XE OS's warm-start marks: a RESET later starts cold.
@@ -700,12 +726,19 @@ pg_on	lda #0
 	sta DTRES,x
 	dex
 	bpl *-7
-	stx DTRES+30		; ($FF: the MMU's line and the extra banks' two not run, and no bad bank of theirs kept:
-	stx DTRES+31		; vars.asm's DT_MMU, DT_B58, DT_XRAM, XBV, XMORE)
-	stx DTRES+32
+	stx DTRES+14		; ($FF: BANK 4 not run; BASIC's, the store's sixteenth, is $FF there; the extra
+	stx DTRES+31		; banks' two not run, and no bad bank of theirs kept: vars.asm's DT_B58, DT_XRAM,
+	stx DTRES+32		; XBV, XMORE)
 	inx
 	stx DTRES+35
 	stx DTRES+36
+	lda RES+ROW_MMU		; the MMU's line to its own place there (DT_MMU; $FF on a 400/800: none), so the
+	sta DTRES+30		; menu has it before the RAM test ran, and the three rows after it one down: the
+	ldx #2			; suite's numbers are as they were (DT_ANTIC 11, DT_GTIA, DT_POKEY)
+	lda RES+ROW_ANTIC,x
+	sta DTRES+ROW_MMU,x
+	dex
+	bpl *-7
 	lda V_ARM
 	eor V_TRY
 	asl
@@ -721,17 +754,17 @@ pg_on	lda #0
 	bpl *-4
 	jmp $BFE0
 
-pg_cd	dta CD_PIA,CD_B1,CD_B1,CD_B1,CD_B2,CD_B3,CD_OS,CD_OS,CD_OS,CD_OS,CD_OS,CD_ANTIC,CD_GTIA,CD_POKEY
-pg_cm	dta CM_PIA,$FF,$FF,$FF,$FF,$FF,2,3,4,1,1,CM_ANTIC,CM_GTIA,CM_POKEY
+pg_cd	dta CD_PIA,CD_B1,CD_B1,CD_B1,CD_B2,CD_B3,CD_OS,CD_OS,CD_OS,CD_OS,CD_OS,CD_MMU,CD_ANTIC,CD_GTIA,CD_POKEY
+pg_cm	dta CM_PIA,$FF,$FF,$FF,$FF,$FF,2,3,4,1,1,CM_MMU,CM_ANTIC,CM_GTIA,CM_POKEY
 pg_no	dta VDN_LEN-1,VDN_LEN+39,VDN_LEN+79	; (the last characters of vd_no1's, vd_no2's, vd_no3's first VDN_LEN)
 pg_part	dta PART_PIA,PART_ZP,PART_STACK,PART_B1,PART_B2,PART_B3,PART_OD8,PART_OE0
-	dta PART_OF0,PART_XOS,PART_SELF,PART_ANTIC,PART_GTIA,PART_POKEY
+	dta PART_OF0,PART_XOS,PART_SELF,PART_MMU,PART_ANTIC,PART_GTIA,PART_POKEY
 pg_only	dta PARTR_PIA,PARTR_ZP,PARTR_STACK,PARTR_B1,PARTR_B2,PARTR_B3,PARTR_OD8,PARTR_OE0
-	dta PARTR_OF0,PARTR_XOS,PARTR_SELF,PARTR_ANTIC,PARTR_GTIA,PARTR_POKEY
+	dta PARTR_OF0,PARTR_XOS,PARTR_SELF,PARTR_MMU,PARTR_ANTIC,PARTR_GTIA,PARTR_POKEY
 pg_vl	dta <vd_f0,<vd_f1,<vd_f2,<vd_f3,<vd_f4,<vd_f5,<vd_f6,<vd_f7
-	dta <vd_f8,<vd_f9,<vd_f10,<vd_f11,<vd_f12,<vd_f13,<vd_pass,<vd_many
+	dta <vd_f8,<vd_f9,<vd_f10,<vd_f11,<vd_f12,<vd_f13,<vd_f14,<vd_pass,<vd_many
 pg_vh	dta >vd_f0,>vd_f1,>vd_f2,>vd_f3,>vd_f4,>vd_f5,>vd_f6,>vd_f7
-	dta >vd_f8,>vd_f9,>vd_f10,>vd_f11,>vd_f12,>vd_f13,>vd_pass,>vd_many
+	dta >vd_f8,>vd_f9,>vd_f10,>vd_f11,>vd_f12,>vd_f13,>vd_f14,>vd_pass,>vd_many
 pg_vc	:ROW_GOOD dta RC_BAD	; its colour
 	dta RC_OK,RC_BAD
 
@@ -749,6 +782,9 @@ ROWVERD	= 1
 	icl '../../build/rows.asm'
 	.if [vd_no3<>vd_no1+80] .or [DTMASK<>DTRES+ST_MASK+ROW_ZP]
 	.error "page.asm: vd_no1-3 apart, or the hand-over's masks"
+	.endif
+	.if [ROW_MMU<>11] .or [ROW_POKEY<>ROW_MMU+3] .or [ROW_GOOD<>15] .or [ROW_SUPPLY<>16] .or [RS_MMU_SELFIN&1] .or [RS_MMU_SELFRAM<>RS_MMU_SELFIN+1]
+	.error "page.asm: the hand-over's rows (the MMU's the eleventh, three after it, the suite's DT_*), the verdicts' two numbers, or the MMU's two self-test results"
 	.endif
 	.if *>$BF00
 	.error "page.asm: over the bank"

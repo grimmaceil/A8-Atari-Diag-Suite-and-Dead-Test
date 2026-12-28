@@ -24,7 +24,7 @@ The store holds both (ST_*, from its results' first byte): a result a row, r, at
 ST_RES + the row, and a RAM row's whole mask at ST_MASK + the row ($FF NO RAM; 0
 where there are none to name: OK, 8K, NONE, CAN'T TEST, UNSTABLE), so any later page can name every bit.
 
-rows.asm, the dead test's rows alone: the equates always (ROW_*; LINE_<row> its line on the screen; PART_<row>
+rows.asm, the dead test's rows alone: the equates always (ROW_*, the verdicts' two after the rows'; LINE_<row> its line on the screen; PART_<row>
 its part's bit for MANY FAULTS and PARTR_<row> the first r that doesn't count, 128 none;
 RS_*; RP_*, RX_*; ST_*; RC_* the colours; W_* a word's place in words.txt from 1, words not
 recorded yet after them), then blocks, each only
@@ -44,8 +44,8 @@ where its includer asks, all lines 40 screen codes, none across a 4K boundary
   ROWNAMES    the page with no result (the no-store page's names): nb_t8, nb_tx
               the title, nb_1 rows 1-7, nb_o8, nb_ox rows 8-10 (the OS's), nb_a rows 11-13
               (from ANTIC's), nb_22 rows 22-23 (14-21 are blank, as nb_ox's last is)
-  ROWVERD     vd_*: the verdict's lines (vd_f<row> FAULT: its name) and the keys', each in one page; vd_unst the
-              result the page gives (page.asm's UNSTAB)
+  ROWVERD     vd_*: the verdict's lines (vd_f<row> FAULT: its name) and the keys', each in one page; vd_unst and vd_cmmu the
+              results the page gives (page.asm's UNSTAB; bank 2's CAN'T TEST: MMU BAD)
 """
 import json
 import re
@@ -176,8 +176,11 @@ def build_table(version, recorded):
                 need, _, where = need.strip().partition(' ')
                 res['CANT' + '2' * i] = [CANT + i, f"CAN'T TEST: {names.get(need, need)} BAD", (say and say + ' cant_test').split()]
                 cant['CANT' + '2' * i] = machines(where or on)
+        # (a CAN'T TEST for a part that lets nothing go on, NO GO ON's three, never leaves the dead test: the suite has no text for it)
+        stay = [k for k in cant if 'DEAD' in screens.split() and re.search(r': (.*) BAD', res[k][1])[1] in {r[4] for r in dead[zp:zp + 3]}]
         t['rows'].append({'sym': sym, 'name': name, 'line': int(line), 'field': field or None, 'screens': screens.split(), 'part': part,
-                          'only': min((v[0] for k, v in res.items() if out(k)), default=128), 'on': machines(on), 'cant': cant, 'results': res})
+                          'only': min((v[0] for k, v in res.items() if out(k)), default=128), 'on': machines(on), 'cant': cant, 'results': res,
+                          'deadonly': stay})
     said = {w for r in t['rows'] for _, _, ws in r['results'].values() for w in ws}
     said |= {w for _, ws in t['verdicts'] for w in ws}
     t['words'] = sorted(said)
@@ -454,8 +457,8 @@ def asm(t):
             out += column('rl_c', col) + column('rl_r', [lines.get(i, ('', 0))[1] for i in range(n)])
             out += ['\t.endif']
         out += phrases({num: ws for num, _, ws in res.values()}) + ['\t.endif']
-    for k, w in t['verdicts']:
-        out += [f'\t.if ROW=ROW_{k}'] + phrases({0: w}) + ['\t.endif']
+    # the verdicts' phrases: one bank's, the row after the last, by r in [verdicts]' order (page.asm's pg_say)
+    out += [f"\t.if ROW=ROW_{t['verdicts'][0][0]}"] + phrases({i: w for i, (_, w) in enumerate(t['verdicts'])}) + ['\t.endif']
     out += ['\t.endif']
     # the page's names: the no-store page, its rows with no result
     names = [page(m, {'B1': 'NORAM'}) for m in MACHINES.values()]
@@ -463,8 +466,8 @@ def asm(t):
         p[row('B1')['line']] = named(m, row('B1'))
     out += ['\t.ifdef ROWNAMES']
     o, c, e = row('OD8')['line'], row('ANTIC')['line'], row('POKEY')['line'] + 1
-    if (o, c, e) != (5, 8, 11) or names[1][c - 1] or any(p[e:22] != [''] * (22 - e) for p in names):
-        sys.exit('mkrows: the dead test\'s blocks: rows 0-4, the OS\'s 5-7 (an XL/XE\'s 7 blank), 8-10, 11-21 blank')
+    if (o, c, e) != (5, 8, 11) or any(p[e:22] != [''] * (22 - e) for p in names):
+        sys.exit('mkrows: the dead test\'s blocks: rows 0-4, the OS\'s 5-7 (an XL/XE\'s 7 its MMU), 8-10, 11-21 blank')
     for label, p, a, b in (('nb_1', 0, 0, o), ('nb_o8', 0, o, c), ('nb_ox', 1, o, c), ('nb_a', 0, c, e),
                            ('nb_bl', 0, e, e + 2), ('nb_228', 0, 22, 24), ('nb_22x', 1, 22, 24)):
         out += fit(40 * (b - a)) + [label]
@@ -476,7 +479,8 @@ def asm(t):
     bcol = min(len(g) - len(g[len(ln['GO']):].lstrip()) for _, g in go[2:])
     for label, text in [('vd_test', ln['TESTING']), ('vd_pass', ln['PASS']), ('vd_many', ln['MANY'])] + [
             (f'vd_f{n}', ln['FAULT'].format(r['name'])) for n, r in enumerate(rows)] + go + [
-            ('vd_unst', b1['results']['UNSTABLE'][1]), ('vd_unsf', ftext(b1['results']['UNSTABLE'][1], b1['field'][2]))]:
+            ('vd_unst', b1['results']['UNSTABLE'][1]), ('vd_unsf', ftext(b1['results']['UNSTABLE'][1], b1['field'][2])),
+            ('vd_cmmu', row('B2')['results']['CANT2'][1])]:      # (bank 2's, the self-test in its place: page.asm's judge)
         out += block(label, text, 40, 256)
     out += ['vd_end', f"VDU_COL\t= {b1['field'][1] + len(b1['field'][0]) + 1}\t; where bank 1's field has its result,",
             f"VDU_LEN\t= {b1['field'][2]}\t; and how wide", f"VDN_LEN\t= {NOGOLEN}\t; NO GO ON's columns: the machine after them stays",
@@ -508,7 +512,8 @@ def board(t):
               results; BD_<row> again (the line, and from bit 5 which of the line's fields: bline's X);
               a field's column, and its columns in all with $80 on the line's last (0, 0: the whole line). $FF ends it
       results (r, the text's address), r rising: a result's text is the last whose r isn't above
-              it. $FF, above every r, ends them; rows with the same results share one list
+              it. $FF, above every r, ends them; rows with the same results share one list. None for a result that
+              never leaves the dead test (rows.json's deadonly: the MMU's CAN'T TEST: BANK 1 BAD, with which nothing goes on)
       bd_menu (the menu alone) bd_tab's rows again, as long an entry: where the row's result is, from DTRES
               (vars.asm); its PART bit for MANY FAULTS, and $80 where a 400/800 has none, run or not; the first r
               that doesn't count, 128 none; where its two needs' results are, its own where it has none or
@@ -555,7 +560,7 @@ def board(t):
         flags |= 0x20 * any(first.get((m, k)) == sym for m in r['on'])
         fld = r['field']
         name, lst, last = text(fld[0] + '\x00' + r['name'] if fld else r['name'], who), [], None      # (a field's: both names)
-        for n, s in sorted((n, s) for n, s, _ in r['results'].values()):
+        for n, s in sorted((n, s) for k, (n, s, _) in r['results'].items() if k not in r['deadonly']):
             if s[:8] == 'BAD: BIT' and fld:
                 s = 'BAD \xFC' + chr(fld[2] - 4)                 # (a field's: its mask as digits, so many at most)
             elif fld:
@@ -578,6 +583,8 @@ def board(t):
     out += when(menu, ['bd_menu'])
     for r in rows:
         need = [] if 'DEAD' in r['screens'] else [re.search(r': (.*) BAD', r['results'][k][1])[1] for k in r['cant']]
+        if r['sym'] in AT and 'DEAD' in r['screens']:       # (the MMU's: an image with no dead test fills it by its RAM test; not run
+            need = [re.search(r': (.*) BAD', r['results']['CANT'][1])[1]]      # there with the PIA bad: CAN'T TEST, as before)
         need = [chip.get(n, at[r['sym']]) for n in need] + [at[r['sym']]] * 2
         part = (1 << parts.index(r['part']) if r['part'] else 0) | 0x80 * (r['sym'] in NONE8)
         out += when(menu, [f"\tdta {at[r['sym']]},{part},{r['only']},{need[0]},{need[1]},"

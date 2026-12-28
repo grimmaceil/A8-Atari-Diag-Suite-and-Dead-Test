@@ -226,7 +226,9 @@ longer made.
   last part), `BANKS 5-8` (a 130XE's own four) and `EXP. RAM` (an
   Axlon-type card, an Incognito, a 256K to 1088K XL/XE board), with the
   bad bank and bit. An XL/XE has an `MMU` line: port B really switches
-  the OS, the self-test and BASIC, and the bank select bits work.
+  the OS, the self-test and BASIC, and the bank select bits work. The
+  cartridge's dead test tests the ROMs' part of it first, shows and says
+  it, and goes on.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 

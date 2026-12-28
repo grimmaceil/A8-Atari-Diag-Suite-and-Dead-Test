@@ -303,7 +303,7 @@ def rowproof():
     (BUILD / 'rowproof').mkdir(exist_ok=True)
     rows = mkrows.table()['rows']
     runs = {'rows-PAGE': {'ROWNAMES': 1, 'ROWVERD': 1}}
-    for n in range(ROWN + 2):
+    for n in range(ROWN + 1):
         ram = n < ROWN and 'NORAM' in rows[n]['results']
         runs |= {f'rows-{n}' + f'p{p}' * ram: {'ROW': n, 'PART': p} for p in range(4 if ram else 1)}
     screens = [k for k in mkrows.table()['screens'] if k != 'DEAD']
@@ -712,14 +712,14 @@ def word_holds(name):
 
 # The row banks (src/deadtest/row.asm; the one-page plan's Task 3): bank ROWB + n is
 # row n's (rows.txt's order, so a word finds its way back by Y alone), after the
-# "hello"; then two phrases said by the page (row.asm too: ROW 14 the good round's, 15 many
-# faults'); the XL/XE's OS row's test (xosbank.asm: XOSBK); the RAM
+# "hello"; then the two phrases said by the page, one bank (row.asm too: ROW ROWN, by r the good
+# round's and many faults'); the XL/XE's OS row's test (xosbank.asm: XOSBK); the RAM
 # rows' test (ramrow.asm: RAMBK + n, n where the results are: bank 1, 2, 3, nowhere; and
 # 4, to find that); the second to fourth part of each one's lines (row.asm with PART:
 # ROWX, three a row); the page (page.asm: PAGEBK + n, one a store); the fault's code (code.asm:
 # TONEBK); and the words, in banks of their own from WORDB on, entered by the word's number
 # (speak.asm).
-ROWN = 14
+ROWN = 15                       # (rows.txt's with DEAD: build_dead says if not)
 RAMN = 5
 PAGEN = 3
 RAMROWS = ('ZP', 'STACK', 'B1', 'B2', 'B3')
@@ -729,7 +729,7 @@ def row_layout(rowb):
     """(the symbols, the rows' word banks: word_layout's) with row 0 in bank rowb."""
     said = {w for r in mkrows.table()['rows'] for _, _, ws in r['results'].values() for w in ws} | {
         w for _, ws in mkrows.table()['verdicts'] for w in ws}
-    ram = rowb + ROWN + 3       # (between them the two verdicts' phrases, then the XL/XE's OS row's
+    ram = rowb + ROWN + 2       # (between them the two verdicts' phrases' bank, then the XL/XE's OS row's
     page = ram + RAMN + 3 * len(RAMROWS)        # test, xosbank.asm)
     words = page + PAGEN + 1
     banks = word_layout(words, said)
@@ -820,7 +820,9 @@ def build_dead(fast, deadbk):
         outs.append(BUILD / f'dead{n}.bin')
     print(f"the dead test's start ({deadbk}): {CODEMAX - outs[0].stat().st_size} bytes free")
     room = []
-    for r in range(ROWN + 2):      # (14 and 15: the good round's phrase, and many faults')
+    if [r['sym'] for r in mkrows.table()['rows'] if 'DEAD' in r['screens']] != [r['sym'] for r in mkrows.table()['rows'][:ROWN]]:
+        sys.exit(f"build_dead: rows.txt's dead test rows are not its first {ROWN} (ROWN; Y's four bits hold them and the verdicts' bank)")
+    for r in range(ROWN + 1):      # (ROWN: the good round's phrase and many faults')
         n = syms['ROWB'] + r
         mads('deadtest', 'row.asm', BUILD / f'dead{n}',
              {'ROW': r, 'PART': 0, 'ROWN': ROWN, 'DEADBK': deadbk})

@@ -54,3 +54,5 @@ self_test: self test
 cant_test: can't test
 # a part this machine doesn't have, and that is no fault (the one-page plan's Task 6)
 none: none
+# an XL/XE's MMU's row (Mike, 2026-12-28: the MMU on the dead test): "M M U pass", "M M U bad O S"
+mmu: M M U

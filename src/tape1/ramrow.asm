@@ -8,7 +8,7 @@
 ;   ramdone   every row, the verdict (RVERD), the detail, the keys
 ;   ramskip   the test skipped (S): the banks a fault was found in, before the menu; the others stay as they were
 ;   ramdraw   the finished page from nothing (REDRAWV: the flashes, then the text again)
-	.if [RS_B4_52K<>1] .or [RS_B1_8K<>1] .or [RS_B2_8K<>1]
+	.if [RS_B4_52K<>1] .or [RS_B1_8K<>1] .or [RS_B2_8K<>1] .or [RS_MMU_SELFIN&1] .or [RS_MMU_SELFRAM<>RS_MMU_SELFIN+1]
 	.error "ramrow.asm: rows.txt's numbers or lines moved"
 	.endif
 
@@ -63,6 +63,19 @@ rr_4	ldy OSRAM		; bank 4, the main 64K's last alone: under an XL/XE's OS (OK 64K
 rr_4x	tay
 	lda BADMASK+4
 rr_m	sta MTMP
+	.ifdef XR
+	cpx #4			; BANK 2 with the self-test in its place (the MMU's line: SELF-TEST STAYS IN, or AND RAM) is
+	bne rr_d		; not the RAM's to answer for: CAN'T TEST: MMU BAD, its bits forgotten, whatever was found
+	lda DT_MMU		; before the MMU's test (a tape's or a disk's comes after bank 2's; ramdone asks again). The
+	lsr			; dead test's page the same (page.asm's judge): a line never blames a part a bad part explains
+	cmp #RS_MMU_SELFIN/2
+	bne rr_d
+	ldy #RS_CANT+1
+	lda #0
+	sta DTMASK+3
+	beq rr_c		; (always)
+rr_d
+	.endif
 	lda DTRES,x
 	bmi rr_n		; ($FF: none yet)
 	cmp #RS_CANT
@@ -77,7 +90,7 @@ rr_n	lda MTMP
 	and MACHINE
 	beq rr_k
 	ldy #RS_CANT
-	lda #0
+rr_c	lda #0
 	sta BADMASK+2
 	beq rr_s
 rr_q

@@ -345,7 +345,7 @@ everything again.
 - **Test 1's `CARTRIDGE` line** is the cartridge checking every
   bank it uses, the dead test's and its words too, against the CRC32 stored in
   each.
-  While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 94`.
+  While it checks, the line counts them: `CARTRIDGE  BANK 12 OF 95`.
   That takes about 21 s; then it says `OK`, or `BAD` (the verdict
   `FAULT: CARTRIDGE`). To read an XL/XE's own ROMs the cartridge
   switches itself off for a moment.
@@ -437,7 +437,7 @@ BANK 2     OK
 BANK 3     OK
 OS         OK   REV 2
 SELF-TEST  OK
-
+MMU        OK
 ANTIC      OK
 GTIA       OK
 POKEY      OK
@@ -533,6 +533,7 @@ The code says which part is bad to someone with no picture:
 | GTIA | 2 blips | 4 + 3 | 2 | the ROM test's |
 | POKEY | 2 blips | 4 + 2 | 1 | the ROM test's |
 | The PIA | 2 blips | 4 | 1 | the ROM test's |
+| An XL/XE's MMU | none | none | none | the fail tune alone: the screen and the words say what |
 
 <!-- /signals: deadcode -->
 
@@ -541,7 +542,8 @@ the marker, two quick high blips; the long beeps (where); 1.4 s of quiet;
 the short beeps (what); 1.4 s; and the closer, one very long low beep. A
 count above four comes in fours: bit 4's five short beeps are four, a gap,
 one. The marker is what tells the PIA's four long beeps from a RAM bank 4 in
-the full tests. Zero page and the stack beep as bank 1; the screen and the
+the full tests. An XL/XE's MMU has no number of its own: its code is the
+fail tune alone, as in the full tests, and the page and the words say the rest. Zero page and the stack beep as bank 1; the screen and the
 words tell them apart. The table says a bank's lowest bad bit; the screen
 shows every one.
 
@@ -584,6 +586,10 @@ Only then think of a new chip.
 | | `SWAPPED, REV x` | the $E000 and $F000 chips are in each other's sockets |
 | | `$C000 ...`, `$E000 ...` | (XL/XE) which half reads wrong. A 1200XL has a chip for each half |
 | `SELF-TEST` | `NOT THERE`, `UNKNOWN` | (XL/XE) the self-test part of the OS chip doesn't come in, or reads wrong. With `OS` good, look at the PIA's port B and the MMU chip that switch it in |
+| `MMU` | `OS STAYS IN`, `SELF-TEST STAYS IN`, `BASIC STAYS IN` | (XL/XE) the PIA's port B says "out" and the ROM is still there: the line from the PIA to the MMU (PB0 the OS, PB7 the self-test, PB1 BASIC, on an XE Game System PB6 the game, which reads as `BASIC` too), then the MMU. The voice says "M M U bad" and, for the first two, which ROM. The dead test goes on all the same |
+| | `OS AND RAM`, `SELF-TEST AND RAM`, `BASIC AND RAM` | the ROM and the RAM beneath it answer together: the MMU selects both |
+| | `CAN'T TEST: PIA BAD`, `CAN'T TEST: BANK 1 BAD` | the test switches through the PIA, and it runs in bank 1's RAM: fix that line first |
+| `BANK 2` | `CAN'T TEST: MMU BAD` | (XL/XE) the self-test stays in, in bank 2's place at $5000: what the bank's test read there was the ROM, so the RAM is not blamed. Fix the `MMU` line, then this one gets its result |
 | `ANTIC` | `VCOUNT` | its line counter is stuck or counts wrong: its socket and its clock, then the chip |
 | | `UNSTABLE` | good in its own test, not when GTIA's needed it: a loose contact |
 | `GTIA` | `NOT THERE` | nothing answers: its socket, then the chip |
@@ -629,8 +635,14 @@ POKEY's serial output can't be checked from inside the machine.
   the words come from the console speaker alone. Press START or push a stick
   right.
 - **The PIA bad:** the sticks aren't read. Press SPACE or START. Bank 2 and
-  bank 3 are still tested. On an XL/XE bank 2, the OS and the self-test can
-  say `CAN'T TEST: PIA BAD`, because the PIA switches what is there.
+  bank 3 are still tested. On an XL/XE bank 2, the OS, the self-test and the
+  MMU can say `CAN'T TEST: PIA BAD`, because the PIA switches what is there.
+- **An XL/XE's MMU bad:** nothing stops. The line is red, the round plays the
+  fail tune and says "M M U bad", and SPACE, START or a stick goes on to the
+  full tests, which leave out what the MMU switches (`BANK 4` and the extra
+  banks: `CAN'T TEST: MMU BAD`). With bank 1 bad the MMU isn't tested (`CAN'T
+  TEST: BANK 1 BAD`): its test must run in RAM, because BASIC lies under the
+  cartridge.
 
 The console speaker is inside a 400 or 800, so you need no TV sound (the
 Atari 400/800 System Service Manual, section 4.2.1:
@@ -1499,8 +1511,12 @@ the machine with all its RAM at the right of them: `800 INCOGNITO 1072K` on an I
   Atari's four extra banks one to three answer: a bank select line, PB2 or PB3,
   or the window open with PB4 high). With the MMU's line bad, `BANK 4` and the
   extra banks are not tested: `CAN'T TEST` (on the menu `CAN'T TEST: MMU BAD`):
-  fix the MMU first. A self-test that stays in also makes `BANK 2` red (it sits
-  in bank 2's place): the `MMU` line says why. A window that is open all the
+  fix the MMU first. A self-test that stays in sits in bank 2's place: `BANK 2`
+  is `CAN'T TEST` then too, grey, not red, and the `MMU` line says why. On the
+  cartridge the dead test has asked the ROMs' part of this already, and the
+  menu shows the line before the RAM test has run; the RAM test asks again and
+  adds the banks (`BANK SWITCH` is this test's alone: it needs the count of the
+  banks). A window that is open all the
   time (PB4 stuck low at the MMU) is `BAD: BANK SWITCH` too: bank 2's place then
   changes with the bank select bits. What it can't tell: a window that
   never opens (PB4 stuck high) is a machine with no extra RAM. Not tested yet:
@@ -1517,7 +1533,7 @@ the machine with all its RAM at the right of them: `800 INCOGNITO 1072K` on an I
 - A fault in `EXP. RAM` or the `MMU` has no beep code of its own: the end plays
   the fault's three tones alone, and the page says the rest.
 - On the cartridge a bank found bad once stays bad, by the dead test or here,
-  also when the test is run again from the menu: a fault that comes and goes
+  and the `MMU` line too, also when the test is run again from the menu: a fault that comes and goes
   is a fault. (A tape or the boot disk starts afresh each time.)
 - The RAM the tape itself ran in is tested too, page by page; it is part of
   `BANK 1`.

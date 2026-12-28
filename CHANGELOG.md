@@ -9,6 +9,23 @@ name, and the dead test's screen shows it at the right of its bottom line.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
+  - **After v0.16.37:** after Mike's run of v0.16.37 on the MiSTer ("MMU test should be part of deadtest but
+    not cause it to halt", "OS stays in. Short test caught it"). In the simulator only.
+    - **The dead test tests an XL/XE's MMU too.** `MMU` stands on line 7 of its page, under `SELF-TEST`, green
+      `OK` or red with the RAM test's own texts (`BAD: OS STAYS IN`, `BAD: SELF-TEST AND RAM`, `BAD: BASIC STAYS
+      IN`). It is the same test, run once more by the RAM test. It is spoken as every part is ("M M U pass", "M M
+      U bad O S"), and its beep code is the fail tune alone, as in the full tests.
+    - **It stops nothing.** The round goes on, and SPACE, START or a stick's right goes to the full tests as
+      with any other bad part. The menu has the `MMU` line at once, before the RAM test has run, and `BANK 4`
+      and the extra banks read `CAN'T TEST: MMU BAD` there.
+    - **A self-test that stays in no longer makes `BANK 2` red.** It sits in bank 2's place, so what the bank's
+      test read there was the ROM: `BANK 2     CAN'T TEST: MMU BAD`, grey, on the dead test, the RAM test and the
+      menu, and the verdict is `FAULT: MMU`.
+    - With the PIA bad the line reads `CAN'T TEST: PIA BAD`. With bank 1 bad it reads `CAN'T TEST: BANK 1 BAD`:
+      the test must run in RAM (BASIC lies under the cartridge), and nothing goes on with bank 1 bad anyway.
+    - `BAD: BANK SWITCH` (a 130XE's bank select) stays the RAM test's alone: it needs the count of the banks.
+    - One word more, "M M U" (the same voice), and one more word bank: the cartridge's own check counts 95
+      banks. The 8K standalone dead test is as it was: it tests the RAM alone.
   - **After v0.16.36:** after Mike's run of v0.16.36 ("Short ram test did not recognize the incognito but long test
     did. The menu shows incognito"). In the simulator only.
     - **The machine and all its RAM** stand at the right of the keys on the RAM test's and test 1's screens too,

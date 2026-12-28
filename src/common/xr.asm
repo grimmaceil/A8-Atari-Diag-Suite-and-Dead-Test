@@ -403,27 +403,18 @@ s_xwr	dta d'WRITE ',$FF
 s_xrd	dta d'READ  ',$FF	; (as long as WRITE: over it; two blanks after the numbers for a pass's first, shorter by two)
 s_xof	dta d' OF ',$FF
 
-; mmu: an XL/XE's MMU (line 7, DT_MMU: rows.txt's results), after the start's walk. Port B's bits must really
-; switch each ROM out and in with RAM beneath, no two at once: the OS (bit 0; a byte of $C000-$C0FF and one of
-; $E000-$E0FF, a 1200XL's two chips), the self-test (bit 7 low, $5000), BASIC (bit 1 low, $A000) and an XEGS's
-; game (bit 6 low, $A000), by a copy in low RAM (mm_src; the diag cartridge off for the last two, as undercart;
-; with another cartridge over them, CARTIN, they are not looked at): with the ROM in, a byte r of the page, or
-; of the fifteen after it, that is no $00 or $FF and not the page's high byte (an empty bus reads that, in and out); with it out, $00 written and read, $FF written and read, the byte put back:
-;   $00 and $FF            RAM beneath, and the ROM went: good (a page that is RAM both ways too: no such ROM)
-;   r both times           the ROM did not go: STAYS IN
-;   $00, then r            ROM and RAM answer at once, a low wins: AND RAM
-;   anything else          no RAM beneath (a 16K 600XL): good, BANK 4 says NONE
-; A ROM that never comes in is its own line's to say. Then the banks, from the walk: Atari's four must be four
-; or none (one to three: a select bit, PB2 or PB3, stuck; or the window open with bit 4 high, xcount's 1): BANK
-; SWITCH. The first fault found is the line's. CAN'T TEST with the PIA bad (no port B). ANTIC's own access to a
-; bank (bit 5) is not tested yet. With the line BAD, stage 2 tests neither bank 4 nor an extra bank: CAN'T TEST.
-MMP	= XRS			; the page looked at (2, XRW with it: its low byte 0)
-MMI	= XRT			; port B with the ROM in, and
-MMO	= XRC			; out
-MMR	= XRE			; r
-MM0	= XRB			; what $00 read back, and
-MM1	= XRN			; what $FF did
-mmu	ldy #RS_CANT
+; mmu: an XL/XE's MMU (line 7, DT_MMU: rows.txt's results), after the start's walk: the ROMs' selects by mmu.asm's
+; test (its header: the one test, the dead test's row's too), from its copy at XRAT, then the banks, from the walk:
+; Atari's four must be four or none (one to three: a select bit, PB2 or PB3, stuck; or the window open with bit 4
+; high, xcount's 1): BANK SWITCH, this test's alone (the dead test has no count). The first fault found is the
+; line's. What the cartridge's dead test found BAD stays (ramrow.asm's rule: never made better); else it is asked
+; again here, with the banks. CAN'T TEST with the PIA bad (no port B). ANTIC's own access to a bank (bit 5) is not
+; tested yet. With the line BAD, stage 2 tests neither bank 4 nor an extra bank: CAN'T TEST.
+mmu	ldy DT_MMU
+	bmi mm_r		; ($FF: not run)
+	cpy #RS_BAD
+	bcs mm_s		; (BAD already: it stays)
+mm_r	ldy #RS_CANT
 	lda PIABAD
 	bne mm_s
 	jsr xlive		; (port B no live port: the PIA's too)
@@ -445,93 +436,12 @@ mm_c	lda mm_src,x
 	ldy #RS_MMU_SWITCH
 mm_s	sty DT_MMU
 	rts
-; mm_src: at XRAT. Y and A: the line's result; Z: good.
-mm_src	ldx #mm_n-1
-mm_l	lda XRM			; port B with the entry's bit low, and high
-	ora XRAT+mm_bit-mm_src,x
-	sta MMI
-	eor XRAT+mm_bit-mm_src,x
-	sta MMO
-	lda XRAT+mm_pg-mm_src,x
-	cmp #$C0
-	bcs mm_d		; (the OS's: in is the bit high. The others, in low: the two turned round)
-	ldy MMI
-	lda MMO
-	sta MMI
-	sty MMO
-	lda XRAT+mm_pg-mm_src,x
-	cmp #$A0
-	bne mm_d
 	.ifdef ROM
-	sta CARTOFF		; under the cartridge: off
-	.else
-	ldy CARTIN		; another's over it: no telling
-	bne mm_k
+MMCART	= XRBK			; (the cartridge on again: this bank)
 	.endif
-mm_d	sta MMP+1
-	ldy #0
-	sty MMP
-	lda MMI
-	sta PORTB
-mm_f	lda (MMP),y		; r
-	beq mm_fn
-	cmp #$FF
-	beq mm_fn
-	cmp MMP+1		; the page's high byte: an empty bus reads it (the last byte on it, (MMP),y's fetch of MMP+1:
-	bne mm_g		; a 16K 600XL's $A000 with no game), in and out alike: no ROM's, or it is STAYS IN
-mm_fn	iny
-	bne mm_f
-	inc MMP+1		; the next page, of sixteen (an XEGS's game starts with 2K of zeros)
-	lda MMP+1
-	and #$0F
-	bne mm_f
-	beq mm_k		; (always: nothing to tell a ROM by)
-mm_g	sta MMR
-	lda MMO
-	sta PORTB
-	lda (MMP),y
-	pha
-	lda #0
-	sta (MMP),y
-	lda (MMP),y
-	sta MM0
-	lda #$FF
-	sta (MMP),y
-	lda (MMP),y
-	sta MM1
-	pla
-	sta (MMP),y
-	lda MM1
-	cmp MMR
-	bne mm_k
-	lda MM0
-	beq mm_a		; $00, r: both at once
-	cmp MMR
-	bne mm_k
-	clc			; r, r: it stays in
-	.byte $24		; (bit zp: over the sec)
-mm_a	sec
-	lda XRAT+mm_res-mm_src,x
-	adc #0
-	tay
-	bne mm_x		; (always)
-mm_k	dex
-	bmi *+5
-	jmp XRAT+mm_l-mm_src
-	ldy #0
-mm_x	lda XRM
-	sta PORTB
-	.ifdef ROM
-	sta $D500+XRBK		; (the cartridge on again, this bank)
-	.endif
-	tya
-	rts
-mm_bit	.byte $40,$02,$80,$01,$01	; (from the last: the OS first)
-mm_pg	.byte $A0,$A0,$50,$E0,$C0
-mm_res	.byte RS_MMU_BASIN,RS_MMU_BASIN,RS_MMU_SELFIN,RS_MMU_OSIN,RS_MMU_OSIN
-mm_n	= 5
-mm_len	= *-mm_src
-	.if [mm_len>255] .or [RS_MMU_OSRAM<>RS_MMU_OSIN+1] .or [RS_MMU_SELFRAM<>RS_MMU_SELFIN+1] .or [RS_MMU_BASRAM<>RS_MMU_BASIN+1]
-	.error "xr: mmu's copy is over a page; rows.txt's AND RAM is the number after its STAYS IN"
+MMZ	= XRM			; (its nine bytes of page zero: XRM to XRN)
+	icl 'mmu.asm'
+	.if [XRN<>XRM+8] .or [XRS<>XRM+3] .or [XRW<>XRS+1]
+	.error "xr: mmu.asm's page zero is XRM's nine bytes, as vars.asm has them"
 	.endif
 	.endif

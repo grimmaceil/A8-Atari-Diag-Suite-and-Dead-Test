@@ -147,7 +147,7 @@ text         $0C    #CBC3D0  12    # the text screens' letters (on black)
 29 | GTIA | dead: doom marker rlong*7/4 g7 rshort*2/4 g7 closer15; suite: doom marker rlong*7/4 gs rshort*2/4 gs closer gs | red | GTIA | G T I A bad | GTIA BAD | the row | the 8 Mbit dead test; the cartridge's final result (its chip probes after the RAM test)
 30 | Test 1 (the suite's ROM test), item i (where two long: its items aren't the OS chip's parts, row 25's) | suite i=1..8: doom {marker rlong*2 gs rshort*i/4 gs closer gs} | red | ROM | - | TEST 1 FAIL, ITEMS ... | - | every image with test 1 (diag-8k-02-rom: v0.16's, one long, its items one item, no marker: no room, V16CODES; the boot disk's from its CONSOLE piece, which shows test 1's result)
 31 | The final result, RAM: bank n bad | suite n=1..8: doom {long*n/4 gs closer gs} | red | RAM | - | the results page | - | the system tests' final result
-32 | Tests 2-7 failed | suite: doom | red | - | - | the test's result | - | the system tests' final result
+32 | A fault with no number of its own: tests 2-7 failed; an XL/XE's MMU (its line says what) | doom | red | - | M M U bad, and the ROM that stays in where the voice has its name (the 8 Mbit dead test) | the test's result; the MMU's line | the MMU's row (the dead test) | the system tests' final result; the 8 Mbit dead test and the RAM test (the MMU's line)
 
 [alternates]
 # v0.16's sounds, kept (Mike's answer 15, "preserve the jingles to put back
@@ -256,6 +256,7 @@ deadcode | ANTIC | {28.dead.marker} blips | {28.dead.rlong/4} | {28.dead.rshort/
 deadcode | GTIA | {29.dead.marker} blips | {29.dead.rlong/4} | {29.dead.rshort/4} | the ROM test's
 deadcode | POKEY | {27.dead.marker} blips | {27.dead.rlong/4} | {27.dead.rshort/4} | the ROM test's
 deadcode | The PIA | {26.dead.marker} blips | {26.dead.rlong/4} | {26.dead.rshort/4} | the ROM test's
+deadcode | An XL/XE's MMU | none | none | none | the fail tune alone: the screen and the words say what
 # The suite's codes (the guide's "The beep code": the RAM test, test 1, the final result, the
 # cartridge's chips, a bad load; the signals' Task 16a)
 suitecode | The fault | Marker | Long beeps (in fours) | Short beeps (in fours) | Tones

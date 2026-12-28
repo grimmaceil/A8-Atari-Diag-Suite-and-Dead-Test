@@ -8,8 +8,8 @@
 # Columns are split by |; # starts a comment line.
 
 [rows]
-# In the board's order; the dead test's first: the row's number (ROW_<SYM>,
-# 0-13) is its place here.
+# The dead test's (SCREENS has DEAD) in the board's order, the order they are tested and said in: a row's number
+# (ROW_<SYM>, 0-14) is its place among them. The suite's after them.
 # MACHINE 800, XL or both; LINE 1-21 (0 is the verdict's, 22 and 23 the keys'), a part on the same one on every
 # machine and every screen; SCREENS the dead test and the test that fill it (the
 # menu shows every line); WORDS words.txt's (the dead test's rows alone are said);
@@ -19,7 +19,8 @@
 # own lines never count); RESULTS the [results] kind, or @ and romtext.txt's turn: that
 # read's own; NEEDS up to two parts whose fault can look like this row's, or keeps it
 # from being read, a comma between: its CAN'T TESTs (CANT, CANT2), on the MACHINE
-# named after one alone (the PIA switches bank 2 on an XL/XE only). RAM, not one
+# named after one alone (the PIA switches bank 2 on an XL/XE only; its MMU's self-test that stays in is in
+# bank 2's place: page.asm's judge, ramrow.asm). RAM, not one
 # of its rows: test 1 alone reads BASIC, by its CRC32, which needs good RAM (a 400/800
 # has none to read: NONE always); the OS's and the self-test's lines keep what the dead
 # test read with no RAM (a tape has no dead test: its test 1 reads them, with good RAM). A line two chips serve (fire is GTIA's, the paddles' buttons the
@@ -34,18 +35,18 @@ PIA       | both    | 1    |             | PIA       | DEAD     | pia       | PI
 ZP        | both    | 2    | ZP 0 6      | ZERO PAGE | DEAD RAM | zero_page | RAM   | RAM       |
 STACK     | both    | 2    | STACK 10 7  | STACK     | DEAD RAM | stack     | RAM   | RAM       |
 B1        | both    | 2    | BANK 1 24 7 | BANK 1    | DEAD RAM | bank d1   | RAM   | RAM       |
-B2        | both    | 3    |             | BANK 2    | DEAD RAM | bank d2   | RAM   | RAM       | PIA XL
+B2        | both    | 3    |             | BANK 2    | DEAD RAM | bank d2   | RAM   | RAM       | PIA XL, MMU XL
 B3        | both    | 4    |             | BANK 3    | DEAD RAM | bank d3   | RAM   | RAM       |
 OD8       | 800     | 5    |             | OS $D800  | DEAD T1  | os d      | OS -UNKNOWN WSET SWAP | @OD8 | RAM
 OE0       | 800     | 6    |             | OS $E000  | DEAD T1  | os e      | OS -UNKNOWN WSET SWAP | @OE0 | RAM
 OF0       | 800     | 7    |             | OS $F000  | DEAD T1  | os f      | OS -UNKNOWN WSET SWAP | @OF0 | RAM
 XOS       | XL      | 5    |             | OS        | DEAD T1  | os        | OS -UNKNOWN WSET SWAP | @XC0 | PIA, RAM
 SELF      | XL      | 6    |             | SELF-TEST | DEAD T1  | self_test |       | SELF      | PIA, RAM
+MMU       | XL      | 7    |             | MMU       | DEAD RAM | mmu       |       | MMU       | PIA, B1
 ANTIC     | both    | 8    |             | ANTIC     | DEAD     | antic     | ANTIC | ANTIC     |
 GTIA      | both    | 9    |             | GTIA      | DEAD     | gtia      | GTIA  | GTIA      | ANTIC
 POKEY     | both    | 10   |             | POKEY     | DEAD     | pokey     | POKEY | POKEY     |
 B4        | both    | 11   |             | BANK 4    | RAM      |           | RAM   | RAM       | PIA XL, MMU XL
-MMU       | XL      | 7    |             | MMU       | RAM      |           |       | MMU       | PIA
 B58       | both    | 12   |             | BANKS 5-8 | RAM      |           | RAM   | B58       | PIA XL, MMU XL
 XRAM      | both    | 13   |             | EXP. RAM  | RAM      |           | RAM   | XRAM      | PIA XL, MMU XL
 BASIC     | both    | 14   |             | BASIC     | T1       |           |       | BASIC     | PIA XL, RAM XL
@@ -89,8 +90,9 @@ T7    | TEST 7: PICTURE | 7   | TESTING         | GO TONES
 INCOG | 800 INCOGNITO | INCOGNITO | INCOGNITO
 
 [verdicts]
-# ROW_ 14 and 15, after the dead test's rows: no line of their own, a phrase each: the good round's, and
-# before the rows of a round with many faults.
+# After the dead test's rows: no line of their own, a phrase each: the good round's, and before the rows of a round
+# with many faults. One bank says both, the row after the last (ROW_GOOD: Y's four bits hold 16 rows), its r 0 and 1;
+# ROW_SUPPLY, one more, is the page's own number for the second (page.asm's pg_say).
 GOOD   | dead_test pass
 SUPPLY | check_supply
 
@@ -143,6 +145,22 @@ ANTIC  | UNSTABLE | BAD: UNSTABLE      | bad unstable
 GTIA   | GONE   | BAD: NOT THERE       | bad not_there
 GTIA   | PAL    | BAD: PAL FLAG        | bad
 GTIA   | COLL   | BAD: COLLISIONS      | bad
+# (MMU, an XL/XE's alone, on the row where an 800 has its OS $F000 (Mike: "what about an mmu or freddy test?"; 2026-12-28:
+# "MMU test should be part of deadtest but not cause it to halt"): port B's bits really switch the OS, the self-test and BASIC
+# (an XEGS's game with it) out and in with RAM beneath: a ROM that STAYS IN, or answers together with the RAM beneath it (AND
+# RAM): one test, common/mmu.asm, the dead test's row's and the RAM test's, run from low RAM (CAN'T TEST with bank 1 bad: no
+# RAM to run it in). The RAM test's alone, which has the count of the banks: Atari's four banks one to three (BANK SWITCH: a
+# select bit, or the window open with bit 4 high). ANTIC's own access to a bank (bit 5) is not tested yet. A line never
+# blames a part that a bad part explains: with the self-test in bank 2's place, BANK 2's fault is CAN'T TEST: MMU BAD.
+# An AND RAM is the number after its STAYS IN (mmu.asm). The words: which ROM, where the voice has it. FREDDIE has no
+# register: no line.)
+MMU    | OSIN   | BAD: OS STAYS IN     | bad os
+MMU    | OSRAM  | BAD: OS AND RAM      | bad os
+MMU    | SELFIN | BAD: SELF-TEST STAYS IN | bad self_test
+MMU    | SELFRAM | BAD: SELF-TEST AND RAM | bad self_test
+MMU    | SWITCH | BAD: BANK SWITCH     | bad
+MMU    | BASIN  | BAD: BASIC STAYS IN  | bad
+MMU    | BASRAM | BAD: BASIC AND RAM   | bad
 # (the suite's: no words. Mike, 2026-12-28: three lines for the RAM past bank 3, each its own, their sizes adding up to the
 # machine's total on the menu's row 23 and the long test's row 7. BANK 4 the main 64K's last bank alone: the RAM under an XL/XE's
 # OS, never more than 64K; a 400/800's RAM at $C000-$CEFF where a board has it, 52K. BANKS 5-8 Atari's own extra 64K, a 130XE's:
@@ -150,22 +168,10 @@ GTIA   | COLL   | BAD: COLLISIONS      | bad
 # Incognito's by $CFFF, the bigger XL/XE sizes' by port B; its size, 16K a bank. A text's {bits} is the bad bank's bits, BIT 4 or
 # BITS 06; {bank} the byte that selects the first bad bank, in hex, a + after the bits when another bank is bad too; {size} the
 # expansion's K; {off} an Incognito in its 800 map with none: ": OFF IN SET-UP", its extra RAM is off in its BIOS.
-# MMU, an XL/XE's alone, on the row where an 800 has its OS $F000 (Mike: "what about an mmu or freddy test?"): port B's bits
-# really switch the OS, the self-test and BASIC (an XEGS's game with it) out and in with RAM beneath: a ROM that STAYS IN, or
-# answers together with the RAM beneath it (AND RAM); Atari's four banks one to three (BANK SWITCH: a select bit, or the window
-# open with bit 4 high). ANTIC's own access to a bank (bit 5) is not tested yet. With the MMU's line BAD, BANK 4 and the
-# extra banks are not tested and read CAN'T TEST (NEEDS): a line never blames a part that a bad part above it explains.
-# An AND RAM is the number after its STAYS IN (xr.asm). FREDDIE has no register: no line.)
+# With the MMU's line BAD, BANK 4 and the extra banks are not tested and read CAN'T TEST (NEEDS).)
 B4     | OK     | OK   64K
 B4     | 52K    | OK   52K
 B4     | NONE   | NONE
-MMU    | OSIN   | BAD: OS STAYS IN
-MMU    | OSRAM  | BAD: OS AND RAM
-MMU    | SELFIN | BAD: SELF-TEST STAYS IN
-MMU    | SELFRAM | BAD: SELF-TEST AND RAM
-MMU    | SWITCH | BAD: BANK SWITCH
-MMU    | BASIN  | BAD: BASIC STAYS IN
-MMU    | BASRAM | BAD: BASIC AND RAM
 B58    | OK     | OK   64K
 B58    | NONE   | NONE
 B58    | BANK5  | BAD: BANK 5 BIT{bits}

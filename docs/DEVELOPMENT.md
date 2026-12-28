@@ -407,17 +407,17 @@ bank good for the page each row is tested, shown in its place and said by itself
 | 3-4 | the long memory test's image |
 | 5 | each round's start (`start.asm`, `DEADBK`) |
 | 6 | the suite's "hello" (`hellobk.asm`, `HELLOBK`: data, test 6 plays it) |
-| 7-22 | the rows (`row.asm`, `ROWB` + the row's number: [the page's rows](#the-pages-rows-rowasm)); the last two hold only a phrase, the good round's (`ROW_GOOD`) and "check the power supply" (`ROW_SUPPLY`) |
+| 7-22 | the rows (`row.asm`, `ROWB` + the row's number, 0 the PIA to 14 POKEY, an XL/XE's MMU the eleventh: [the page's rows](#the-pages-rows-rowasm)); the last holds only two phrases, by r: the good round's and "check the power supply" (`ROW_GOOD`, 15: a word comes back by Y's four bits, 16 rows; the page's own numbers for the two are `ROW_GOOD` and `ROW_SUPPLY`, 16) |
 | 23 | the XL/XE's OS row's test (`xosbank.asm`, `XOSBK`) |
 | 24-28 | the RAM rows' test (`ramrow.asm`, `RAMBK` + where the results are: bank 1, 2, 3, nowhere; the last finds that) |
 | 29-43 | the RAM rows' other lines (`row.asm` with `PART` 1 to 3, `ROWX`, three banks a row) |
 | 44-46 | the page (`page.asm`, `PAGEBK` + the store: its RAM addresses are fixed in each) |
 | 47 | the fault's code (`code.asm`, `TONEBK`) |
-| 48-89 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`) |
-| 90 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
-| 91 | the suite's test 7 bank (`SYSCBK`) |
-| 92 | the extra banks' bank (`cart/xrbank.asm`, `XRBK`: `xr.asm`'s count, short test and MMU test, `undercart.asm`; the suite's font at $BC00, as bank 0's) |
-| 93 | the menu's bank (`system/main.asm` with `MENUBANK`, `MENUBK`; its font the copy in RAM), the last one test 1's own CRC32 check reads (it reads them all, from 0) |
+| 48-90 | the words (`WORDB`, `WORDN` of them: `wordbank.asm`; "M M U" made the forty-third) |
+| 91 | the suite's test 2 bank (`KBBK`) with the chip probes (`chipchk`) |
+| 92 | the suite's test 7 bank (`SYSCBK`) |
+| 93 | the extra banks' bank (`cart/xrbank.asm`, `XRBK`: `xr.asm`'s count, short test and MMU test, `undercart.asm`; the suite's font at $BC00, as bank 0's) |
+| 94 | the menu's bank (`system/main.asm` with `MENUBANK`, `MENUBK`; its font the copy in RAM), the last one test 1's own CRC32 check reads (it reads them all, from 0) |
 | 94-127 | free (34) |
 
 The numbers are the build's (`build/ridbanks.asm`): every check reads them there, never from
@@ -460,7 +460,9 @@ SUPPLY` for two parts or more of the PIA, RAM, the OS, ANTIC, GTIA and POKEY (ru
 WRONG SET doesn't count: it answers, so it is no sign of a bad supply; `rows.txt`'s PART).
 **No line blames a chip whose own line is OK:** a PIA or an ANTIC that was good in its row and not when another row needed it (that row's CAN'T TEST)
 is `BAD: UNSTABLE` itself (`UNSTAB`). So a CAN'T TEST has its red line, and `NOT ALL TESTED` is the suite's alone. A bad page zero or stack with bank 1 bad is bank 1's (ruling OP-18). A bank that `RFIND` passed over was bad then: if its row
-reads OK since, it is `BAD: UNSTABLE` (`UNSTAB`), and nothing goes on with bank 1; bank 2 so only with the PIA good, whose probes may have moved it. The rows' colours are
+reads OK since, it is `BAD: UNSTABLE` (`UNSTAB`), and nothing goes on with bank 1; bank 2 so only with the PIA good, whose probes may have moved it.
+**Nor a part that a bad part explains:** with an XL/XE's self-test in bank 2's place (the MMU's line `SELF-TEST STAYS IN` or `AND RAM`) BANK 2's fault
+becomes `CAN'T TEST: MMU BAD`, grey, its bits forgotten (`je_m`, the page of store 1 alone: with no other is the MMU tested), and the verdict is the MMU's. The rows' colours are
 the CPU's, a write a row, each frame; the text is ANTIC's own display list. With ANTIC bad there is no frame to
 go by: the CPU counts, and ANTIC draws the page, in one colour, where it can.
 Then the page goes out on the serial console, a line a row, once a round.
@@ -547,15 +549,17 @@ console keys with GTIA there, the sticks with the PIA good; asked again at every
 $E000 chip out, a key after the dead test gave a black screen and a halt;
 "don't use the roms use your own routines"). It writes, there and nowhere before:
 
-- **`DTRES`, $0340, 16 bytes:** each row's result by the row's number (`ROW_*`, `build/rows.asm`; 0-26 OK, 27
-  NONE, 28 and 29 CAN'T TEST, 30-127 BAD; $FF: not on this machine).
+- **`DTRES`, $0340, 16 bytes:** each row's result (0-26 OK, 27 NONE, 28 and 29 CAN'T TEST, 30-127 BAD; $FF: not on
+  this machine) by the suite's number for the row, which is the row's own (`ROW_*`, `build/rows.asm`) but from the
+  MMU's on: the MMU's, the dead test's row 11, goes to **`DT_MMU`, $035E** (the menu has the line before the RAM test
+  ran), and ANTIC's, GTIA's and POKEY's are 11, 12 and 13 there as ever; 14 and 15, BANK 4's and BASIC's, $FF: not run.
 - **`DTMASK`, $0350, 5 bytes:** the RAM rows' bad bits, ZERO PAGE, STACK, BANK 1, 2, 3; $FF: NO RAM. A BAD row always has them: the
   one without, a RAM row's UNSTABLE, never leaves the dead test (bank 1 is bad with it, and nothing goes on). The PIA's and ANTIC's UNSTABLE do, in `DTRES`, BAD as any.
 - **`INSTAT`** ($0800 + `INSTATO`): the ways trusted, and those held since power-on ([the
   input status](#the-input-status-instat-the-three-ways-plans-task-2b)).
 
   Both tables are in low RAM. A write log of the whole run on the cartridge (SPACE on the page of a fault) has the
-  hand-over's 21 writes at 7.007 s and after them one writer of $0340-$0354: bank 0's test of low RAM, which writes every
+  hand-over's writes (21 then, before the MMU's line was its too) at 7.007 s and after them one writer of $0340-$0354: bank 0's test of low RAM, which writes every
   byte and puts it back (420 writes, 7.381-7.387 s); the values at the end of the log are those handed over. So
   a suite screen may read them until something of its own is put there. The long memory test's image is no
   such promise: it lies over what it likes.
@@ -658,7 +662,20 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   bank holds 256 lines. A part's bank only sends and shows the line.
 - **Keys:** the page's alone ([the dead test](#the-dead-test)): with no store nothing goes on.
 - **To add a row:** its `RT_<row>` macro in `row.asm`; its lines, words and
-  machine are `rows.txt`'s, and the build finds the macro.
+  machine are `rows.txt`'s, and the build finds the macro. Sixteen row banks are all Y's four bits name: fifteen
+  rows and the verdicts' one (`build.py`'s `ROWN`; the page's `pg_cd`, `pg_cm`, `pg_part`, `pg_only`, `pg_vl`,
+  `pg_vh` have an entry a row, and `pg_on` puts the rows where the suite has them).
+- **An XL/XE's MMU** (`RT_MMU`, row 11, line 7; Mike, 2026-12-28: "MMU test should be part of deadtest but not
+  cause it to halt"): `common/mmu.asm`, the RAM test's own test of the ROMs' selects, as a copy at $0200 (bank 1,
+  under the store), with page zero and the rows' one JSR: BASIC and an XEGS's game are under the cartridge, which
+  must go off for the look. So only with the store in bank 1 (`FIND1 $0400`: `RFIND` proved the bank this round,
+  page zero and the stack with it); with any other store or none `CAN'T TEST: BANK 1 BAD` (nothing goes on there
+  anyway, and the result never leaves the dead test: no text for it in the suite, rows.json's `deadonly`), with the
+  PIA bad `CAN'T TEST: PIA BAD`. Port B is made all outputs at $FF for it and inputs again after, as the round has
+  it. A fault is the line's alone: its code the fail tune by itself (`signals.txt`'s row 32: no number in the
+  scheme), "M M U bad" and the ROM where the voice has its name, and the round and the way on as with any other
+  line. Atari's four banks (`BANK SWITCH`) are the RAM test's: they need the walk of every bank value and RAM at
+  $7FFF. 0.1 s where BASIC's place is RAM (a 4K search for a ROM's byte, twice, a look at the keys a page).
 - **The border** is `RC_WORK`, $84, while any row's test runs (Mike: red for faults
   alone), and red with a no-store row's bad line.
 - **The PIA's line is row 2,** under the verdict: its pointer goes in the verdict's row,
@@ -1039,14 +1056,20 @@ a beep code for the expansion's and the MMU's faults.
   `b4c0`, the same march over $C000-$CEFF where `ramat` finds RAM (`OK   52K`; page $CF is the Axlon register's).
   A text's runtime parts are in-line marks, `board.asm`'s `bl_j`: $F8 `{off}`, $F9 `{size}`, $FA `{bank}`, $FB
   `{bits}`; $F7 is every fault text's `BAD: ` in one byte (103 texts: the menu's bank had 44 bytes left without it).
-- **The MMU test** (`mmu`, a copy at `XRAT`, before bank 4): for the OS (bit 0; $C000 and $E000), the self-test
+- **The MMU test** (`common/mmu.asm`, the one test: `xr.asm`'s `mmu` runs its copy at `XRAT`, before bank 4, and the
+  cartridge's dead test in the MMU's row, `row.asm`'s `RT_MMU`, at $0200 with page zero $86-$8E and the one JSR of
+  the rows, only where the store says bank 1 is good; what the dead test found BAD stays, else the RAM test asks again
+  and adds the banks' rule, which needs the count): for the OS (bit 0; $C000 and $E000), the self-test
   (bit 7, $5000), BASIC (bit 1) and an XEGS's game (bit 6; both $A000, the diag cartridge off, not with another
   cartridge in: `CARTIN`): a byte of the ROM that is no $00 or $FF (sixteen pages looked through: the game starts
   with 2K of zeros), then with the ROM out $00 and $FF written and read, the byte put back: both as written is
   RAM beneath, both the ROM's byte `STAYS IN`, $00 and the ROM's byte `AND RAM`, anything else no RAM beneath.
   Then `X4` of 1 to 3: `BANK SWITCH`. With the line BAD stage 2 tests neither bank 4 nor an extra bank
-  (`OSRAM` 4, `xrow`: `RS_CANT`+1, the menu's `CAN'T TEST: MMU BAD` by rows.txt's NEEDS). FREDDIE has no
-  register: nothing is claimed.
+  (`OSRAM` 4, `xrow`: `RS_CANT`+1, the menu's `CAN'T TEST: MMU BAD` by rows.txt's NEEDS), and BANK 2's fault with
+  the self-test in its place is `CAN'T TEST: MMU BAD` too (`ramrow`'s `rr_d`, asked again by `ramdone`: a tape's
+  MMU test comes after bank 2's). In the dead test's copy the search for a ROM's byte looks at the keys a page
+  (`MMLOOK`: `NOTEK`), 99 ms in all where BASIC's and the game's place is RAM with no such byte (two searches of 4K).
+  FREDDIE has no register: nothing is claimed.
 - **The long test** (tape2/main.asm, `XR` with `BOUNCE`): `showsize` writes row 7 (`800 INCOGNITO 1072K: 48K +
   EXP. 1024K`); `xebprog` and `xpand` name the bank on row 6; `xpand`, in copy A's half after `xebanks`, marches
   each real bank that is not one of Atari's four with `march2` (the bank in by `XR_SEL`, main RAM after), its

@@ -1,5 +1,5 @@
 ; The row engine (docs/superpowers/plans/2026-12-24-one-page.md, Task 3): one
-; bank a row of the page, ROW (0 the PIA to 13 POKEY: rows.txt's order), all
+; bank a row of the page, ROW (0 the PIA to ROWN-1, POKEY: rows.txt's order), all
 ; from this source: test the part, show its line in its own place on the page,
 ; say it on the TV (POKEY) and then on the console speaker, and go on to the
 ; next row's bank. No RAM, no stack, nothing kept in the PIA or in POKEY.
@@ -25,8 +25,9 @@
 ;       pass << 3 (0 the TV, 1 the speaker), the place in the phrase. Free else:
 ;       the row is the bank's own number, so Y is made again from it.
 ;   A, X free: the word player has them.
-; Rows 14 and 15 are a phrase each and no line: the good round's, and the one before a round
-; of many faults.
+; The bank after the last row's (ROW = ROWN) has no line and two phrases, by r: 0 the good round's, 1 the
+; one before a round of many faults (Y's four bits hold 16 rows: the fifteen and this); it goes back to the
+; page with Y ROWN + r, the page's numbers for the two (ROW_GOOD, ROW_SUPPLY).
 ; Entered at $A003 alone, by XBANK, with A what to do (RA_*):
 ;   RA_TEST the row from its start; X, Y and S anything
 ;   RA_LINE (any part) the line Y is the index of; X and S anything
@@ -40,7 +41,8 @@
 ;
 ; To add a row: its test, .macro RT_<row>, here; nothing else names it (its
 ; lines, words and machine are rows.asm's). It ends with Y as above; it may use A, X, Y
-; and the chips, and puts back what the page needs (GRAFP0 0).
+; and the chips, and puts back what the page needs (GRAFP0 0). (RAM, page zero and the
+; stack in one row alone, the MMU's, and there only once the store says bank 1 is good.)
 	icl '../common/hw.asm'
 	icl '../../build/ridbanks.asm'	; (ROWB, WORDB, DEADBK's phase)
 	icl 'probe.asm'
@@ -62,13 +64,17 @@ RA_WORD	= 3			; (speak.asm's)
 RA_FROM	= 4
 RA_NEXT	= 5
 LOOK	= 180			; a line's frames before its words: 3 s (PAL 3.6)
+XRAT	= $0200			; RT_MMU's: mmu.asm's copy, in bank 1 under the store's $0400; its nine bytes of
+MMZ	= $86			; page zero (the suite's own places: vars.asm); the cartridge on again after
+MMCART	= ROWB+ROW		; BASIC's look under it: this bank; and store.asm's look at the keys in its
+MMLOOK	= 1			; search for a ROM's byte (NOTEK: the store is bank 1's there)
 
 	opt h-f+
 	org $A000
 	jmp *			; $A000: never (the tail starts the first dead bank)
 	jmp r_go
 	rts			; $A006: the OS's init
-	.if ROW<14
+	.if ROW<ROWN
 r_lines				; the part's lines and their tables, rl_*
 ROWNAMES = 1			; (and the page's names: nb_*)
 	icl '../../build/rows.asm'
@@ -533,6 +539,52 @@ se_x	jmp os_z
 os_z
 .endm
 
+; RT_MMU: an XL/XE's MMU: port B's bits really switch the OS, the self-test, BASIC and an XEGS's game out and in,
+; RAM beneath each: common/mmu.asm, the one test, the RAM test's too (Mike, 2026-12-28: "MMU test should be part
+; of deadtest but not cause it to halt": its line, its words, and the round goes on). BASIC is under this
+; cartridge, so the test runs as a copy in RAM, with page zero and a stack: only when the store is bank 1's, which
+; RFIND proved this round, page zero, the stack and page 2 (the copy's, under the store) with it: the one JSR of
+; the rows (S is free in a row's test). Else CAN'T TEST: BANK 1 BAD (no store at all too: the bank is bad), and
+; with the PIA bad CAN'T TEST: PIA BAD (no port B). Port B as RT_SELF has it: its latch $FF before its direction,
+; all eight outputs for the test (pulled up before, driven high now: no pin moves), then inputs and the direction
+; register selected again, as the round left it. Atari's four banks (BANK SWITCH) need the count of the banks,
+; which needs RAM at $7FFF and a walk of every value: the RAM test's (xr.asm). 99 ms on an XL/XE with no BASIC in
+; (measured, cycle by cycle: two searches of 4K of RAM for a ROM's byte, the keys looked at a page: MMLOOK).
+.macro RT_MMU
+	P_PIAF mu_p,mu_c,mu_c
+mu_c	ldy #RS_CANT
+	jmp mu_x
+mu_p	FIND1 $0400,mu_r
+	ldy #RS_CANT+1
+	jmp mu_x
+mu_r	lda #$3C
+	sta PBCTL
+	lda #$FF
+	sta PORTB
+	sta MMZ			; (port B as it is: mmu.asm's MMM)
+	lda #$38
+	sta PBCTL
+	lda #$FF
+	sta DDRB
+	lda #$3C
+	sta PBCTL
+	ldx #mm_len
+mu_1	lda mm_src-1,x
+	sta XRAT-1,x
+	dex
+	bne mu_1
+	dex
+	txs
+	jsr XRAT		; Y the result: the line's index
+	lda #$38
+	sta PBCTL
+	lda #0
+	sta DDRB
+	jmp mu_x
+	icl '../common/mmu.asm'
+mu_x
+.endm
+
 ; RT_RAM, the five RAM rows: ramrow.asm's banks, which come back with the line's index to
 ; the part that has it. (By RFIND's bank, which knows the
 ; one for the store there is.)
@@ -583,7 +635,7 @@ st_m	dta $A9,$3C,$E6,$51	; (store.asm's mark)
 r_go
 	.if PART=0
 	tax
-	.if ROW<14
+	.if ROW<ROWN
 	beq rt_0
 	dex
 	beq r_go1
@@ -601,7 +653,7 @@ r_go
 	jmp rw_c
 r_go3	jmp rw_b
 r_go4	jmp rw_0
-	.if ROW<14
+	.if ROW<ROWN
 r_go1	jmp r_line
 r_go2	jmp rw_1
 
@@ -615,7 +667,7 @@ rt_1	ROWTEST
 	.endif
 	.endif
 
-	.if ROW<14
+	.if ROW<ROWN
 r_line	tya			; the line's index
 	tax
 	txs
@@ -889,7 +941,7 @@ r_next
 ; then again on the speaker, a word at a time: its number in A to the first word
 ; bank, which finds it and comes back here. The screen stays off all through. After each
 ; word the page's bank looks at the keys; with no store nothing can go on.
-	.if ROW<14
+	.if ROW<ROWN
 rw_1	lda #0
 	sta DMACTL
 	P_POKEYOUT rw_2		; out: the speaker's words alone
@@ -919,17 +971,26 @@ rw_2	ldy #ROW*16+8
 	jmp rw_0
 rw_b	TOPAGE PA_WORD
 	jmp rw_c
-rw_x	ldy #ROW		; the phrase is over
+rw_x
+	.if ROW<ROWN
+	ldy #ROW		; the phrase is over
+	.else
+	tsx			; (the two verdicts' bank: ROWN + r, the page's number for the one said)
+	txa
+	clc
+	adc #[ROW-$80]&$FF
+	tay
+	.endif
 	TOPAGE PA_OVER
 	jmp r_next
-	.if ROW>13
+	.if ROW>=ROWN
 r_next	ldx #DEADBK		; (the store gone while it was said: the next round)
 	jmp XBANK
 	.endif
 	.endif
 
 r_end
-	.if ROW<14
+	.if ROW<ROWN
 	.if *>FONTAT
 	.error "row.asm: the row's code runs into its font"
 	.endif

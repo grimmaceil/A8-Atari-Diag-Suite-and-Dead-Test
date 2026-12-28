@@ -1141,6 +1141,8 @@ WORDDIR = Path(__file__).resolve().parent.parent / 'src' / 'deadtest' / 'words'
 OPDOC = carttest.ROOT / 'docs' / 'superpowers' / 'specs' / '2026-12-24-board-pictures.md'
 OPROWS = {r[0]: int(r[2]) for r in mkrows.sections()['rows'] if 'DEAD' in r[5]}      # the dead test's rows: their lines
 OPRAM = tuple(r[0] for r in mkrows.sections()['rows'] if 'DEAD' in r[5] and r[8] == 'RAM')
+# where the hand-over puts each of them (page.asm's pg_on): the suite's DTRES, the MMU's its own place there (vars.asm's DT_MMU)
+DTAT = {k: n for n, k in enumerate(k for k in OPROWS if k not in mkrows.AT)} | {k: mkrows.AT[k] for k in OPROWS if k in mkrows.AT}
 OPOS = tuple(r[0] for r in mkrows.sections()['rows'] if r[8][0] == '@')
 # A good machine's whole board (OS rev B NTSC; rev 2, BASIC C); what a chip out keeps from being tested
 OP8 = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != 'XL'} | {'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'B4': 'NONE', 'B58': 'NONE', 'XRAM': 'NONE', 'BASIC': 'NONE', 'OWN': 'OK'}
@@ -1148,7 +1150,7 @@ OPX = {r[0]: 'OK' for r in mkrows.sections()['rows'] if r[1] != '800'} | {'XOS':
 OPNOPIA = dict.fromkeys(('SELF', 'B4', 'MMU', 'B58', 'XRAM', 'BASIC', 'JOYSTICKS'), 'CANT') | {'PADDLES': 'CANT2'}
 OPNOPOKEY = dict.fromkeys(('KEYBOARD', 'PADDLES', 'SOUND'), 'CANT')
 OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
-    ('XL/XE', OPX, 'DEAD'), ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT'}, 'DEAD'), ('XL/XE', {**OPX, 'POKEY': 'GONE'}, 'DEAD'),
+    ('XL/XE', OPX, 'DEAD'), ('XL/XE', {**OPX, 'PIA': 'GONE', 'SELF': 'CANT', 'MMU': 'CANT'}, 'DEAD'), ('XL/XE', {**OPX, 'POKEY': 'GONE'}, 'DEAD'),
     ('400/800', {'B2': 'NORAM'}, 'DEAD'), ('400/800', {**OP8, 'B2': 1 << 3}, 'DEAD'), ('400/800', {**OP8, 'OE0': 'GONE'}, 'DEAD'),
     ('XL/XE', {k: OPX[k] for k in ('PIA', *OPRAM, 'ANTIC', 'GTIA', 'POKEY', 'B4')}, 'MENU'), ('XL/XE', OPX, 'MENU'),
     ('XL/XE', {**OPX, 'PIA': 'SELECT', **OPNOPIA}, 'MENU'),
@@ -1169,7 +1171,10 @@ OPPICS = (      # the pictures, in OPDOC's order: machine, results, screen
     ('XL/XE', {**OPX, 'MMU': 'OSIN', 'B4': 'CANT2', 'B58': 'CANT2', 'XRAM': 'CANT2'}, 'RAM'),
     ('XL/XE', {**OPX, 'MMU': 'SWITCH', 'B4': 'CANT2', 'B58': 'CANT2', 'XRAM': 'CANT2'}, 'RAM'),
     ('XL/XE', {**OPX, 'B58': 'OK', 'XRAM': 'OK', 'XK': '960', 'SIZE': '1088K'}, 'MENU'),
-    ('400/800', {**OP8, 'XRAM': 'MORE:41:E5', 'XK': '1024', 'BOARD': 'INCOG', 'SIZE': '1072K'}, 'MENU'))
+    ('400/800', {**OP8, 'XRAM': 'MORE:41:E5', 'XK': '1024', 'BOARD': 'INCOG', 'SIZE': '1072K'}, 'MENU'),
+    # the MMU on the dead test (Mike, 2026-12-28): its line there, the round goes on; the self-test in bank 2's place
+    ('XL/XE', {**OPX, 'MMU': 'OSIN'}, 'DEAD'), ('XL/XE', {**OPX, 'MMU': 'SELFIN', 'B2': 'CANT2'}, 'DEAD'),
+    ('XL/XE', {k: OPX[k] for k in ('PIA', *OPRAM, 'XOS', 'SELF', 'ANTIC', 'GTIA', 'POKEY')} | {'MMU': 'OSIN', 'B4': 'CANT2', 'B58': 'CANT2', 'XRAM': 'CANT2'}, 'MENU'))
 
 
 def op_want(m):
@@ -1240,7 +1245,7 @@ def op_page_text(screens, events, out):
             ('XL/XE', {**OPX, 'PIA': 'GONE', 'POKEY': 'GONE'}, 'DEAD', 0, ln['MANY']),
             ('XL/XE', {**OPX, 'B2': 1, 'ANTIC': 'VCOUNT'}, 'DEAD', 0, ln['MANY']),
             ('XL/XE', {**OPX, 'B2': 1, 'ZP': 1}, 'DEAD', 0, ln['FAULT'].format(mkrows.row('ZP')['name'])),
-            ('XL/XE', {**OPX, 'PIA': 'UNSTABLE', 'SELF': 'CANT'}, 'DEAD', 0, ln['FAULT'].format('PIA')),
+            ('XL/XE', {**OPX, 'PIA': 'UNSTABLE', 'SELF': 'CANT', 'MMU': 'CANT'}, 'DEAD', 0, ln['FAULT'].format('PIA')),
             ('XL/XE', {**OPX, 'SELF': 'CANT'}, 'DEAD', 0, ln['NOTALL']),
             ('400/800', {**OP8, 'OE0': 'SWAP2', 'OF0': 'SWAP2', 'GTIA': 'PAL'}, 'DEAD', 0, ln['FAULT'].format(mkrows.row('OE0')['name'])),
             *(('400/800', {**OP8, 'OE0': r, 'GTIA': 'PAL'}, 'DEAD', 0, w) for r, w in (
@@ -1350,8 +1355,11 @@ def op_rows_asm(screens, events, out):
               f'PARTR_{row}': r['only'],
               'ROWOFF': {'400/800': 0, 'XL/XE': 0x40}[r['on'][0]] if len(r['on']) == 1 else 255, 'RC_WORK': int(t['colours']['WORK'][1:], 16)}
         miss += [f'{k} = {lab.get(k)}, not {v}' for k, v in eq.items() if lab.get(k) != v]
-    for n, (_, ws) in enumerate(t['verdicts'], len(OPROWS)):
-        miss += [f'row {n}: its phrase'] * ([word[c] for c in op_proof(f'rows-{n}')[0]] != ws)
+    b, lab = op_proof(f'rows-{len(OPROWS)}')       # (the verdicts' one bank, the row after the last: a phrase by r, in their order)
+    for r, (k, ws) in enumerate(t['verdicts']):
+        cols = [b[lab[f'PW{p}'] - 0xA000 + r] for p in range(lab['PWN'])] + [0]
+        miss += [f'{k}: the phrase {cols}, not {ws}'] * ([word[c] for c in cols[:cols.index(0)]] != ws)
+    miss += [f"ROW_{k} = {lab.get(f'ROW_{k}')}" for n, (k, _) in enumerate(t['verdicts'], len(OPROWS)) if lab.get(f'ROW_{k}') != n]
     b, lab = op_proof('rows-PAGE')
     osat, chips = OPROWS['OD8'], OPROWS['ANTIC']
     for m, o in (('400/800', '8'), ('XL/XE', 'X')):
@@ -1447,7 +1455,7 @@ def op_board_asm(screens, events, out):
                     return p
                 good = OP8 if m == '400/800' else OPX
                 for res, done in [({}, 0), (good, 1)] + [({**good, r['sym']: sym}, 1) for r in want for sym in r['results']
-                                                        if m in r['cant'].get(sym, m)]:
+                                                        if m in r['cant'].get(sym, m) and sym not in r['deadonly']]:     # (never the suite's to show)
                     got, exp = drawn(res, done), mkrows.page(m, res, screen)
                     exp[0] = ''
                     at, k = 22 + menu, len(t['lines']['PICK' if menu else 'GO'])       # (the machine and its RAM at the right of row 22, the
@@ -1512,7 +1520,7 @@ def op_word_regs(screens, events, out):
         want = [(p - 1 + k, q[p - 1 + k]) for p in plain for k in (0, 1)]
         for spk in (0, 1):
             run.tap = len(q) // 3
-            y = (i * 5 + 3) % 14 << 4 | spk << 3 | i % 8        # (every row, every place)
+            y = (i * 5 + 3) % 16 << 4 | spk << 3 | i % 8        # (every row and the verdicts' bank, every place)
             bad, aud, gap, left = run.run(num[name], y, 0x80 | i)
             at = f"{name} ({'PS'[spk]}): "
             m = run.mpu
@@ -1544,7 +1552,8 @@ def op_word_regs(screens, events, out):
 def op_row_regs(screens, events, out):
     """The start (start.asm) and the row banks (row.asm) by their listings: no stack but TSX and TXS (S is a value),
     no zero page or pointer, nothing under $A000 stored or read but the chips (and the
-    self-test's $5000, in its own row) and a store (store.asm); and the bank switch. The RAM's test (ramrow.asm):
+    self-test's $5000, in its own row) and a store (store.asm); and the bank switch. The MMU's row alone has RAM, page zero
+    and the stack, from where it has found the store in bank 1 (mu_r) to its test's end: the copy of mmu.asm and its call. The RAM's test (ramrow.asm):
     RAM too, but no page of its store; the PIA only where bank 2's judge asks it."""
     from py65.devices.mpu6502 import MPU
     miss, n, table = [], 0, MPU().disassemble
@@ -1556,6 +1565,10 @@ def op_row_regs(screens, events, out):
             a = int.from_bytes(code[pc - 0x9FFF:pc - 0x9FFD], 'little')
             if b == ridsyms()['ROWB'] + list(OPROWS).index('SELF') and mode[:2] == 'ab' and 0x5000 <= a < 0x5800:
                 continue
+            if b == ridsyms()['ROWB'] + list(OPROWS).index('MMU'):
+                mu = labels_of(BUILD / f'dead{b}.lab')
+                if mu['ROWTEST0.RT_MMU0.MU_R'] <= pc < mu['ROWTEST0.RT_MMU0.MU_X']:
+                    continue
             s = b - ridsyms()['RAMBK']
             if mode == 'abs' and a in KEYNOTES and s not in (1, 2, 3):
                 continue
@@ -1814,7 +1827,8 @@ def op_pia_there(screens, events, out):
 
 # The fault's code (code.asm; the one-page plan's Task 7): a row's [codes] row in signals.txt and its own parameters.
 OPCODE = {'PIA': ('26', {}), 'POKEY': ('27', {}), 'ANTIC': ('28', {}), 'GTIA': ('29', {}), 'OD8': ('25', {'p': 2}),
-          'OE0': ('25', {'p': 3}), 'OF0': ('25', {'p': 4}), 'XOS': ('25', {'p': 1}), 'SELF': ('25', {'p': 1})}
+          'OE0': ('25', {'p': 3}), 'OF0': ('25', {'p': 4}), 'XOS': ('25', {'p': 1}), 'SELF': ('25', {'p': 1}),
+          'MMU': ('32', {})}       # (no number of its own: the fail tune alone)
 OPBANK = {'ZP': 1, 'STACK': 1, 'B1': 1, 'B2': 2, 'B3': 3}
 PACE = 105 / 114        # the plain simulator's seconds for one of the code's: its CPU has a line's 114 cycles, the
                         # code counts the 105 ANTIC's refresh leaves (--cycles, with ANTIC: 1)
@@ -2085,7 +2099,8 @@ def _op_page(m, res, fl, after, blind, low, pace, screens, events, out):
         for p, q in zip(tests, tests[1:] + [p for _, p in looks[:1]]):     # (and the next look: it has the XL/XE's OS line
             miss += [f'at the tests, line {n}: {g!r}' for n, (g, w) in enumerate(zip(p, want))      # whole, that this one met between its OK and its name, 0.2 ms)
                      if not (g == 'OS         OK' and w.startswith(g) and q[n:n + 1] == [w]) and g != (t['lines']['TESTING'] if n == 0 else go if n == 22 else '' if n == 23 else w) and g not in mkrows.states(m, res, n)
-                     and g not in (w.replace('BAD: UNSTABLE', 'OK'), w.replace('UNSTBL', 'OK'))][:2]      # (the page's own find)
+                     and g not in (w.replace('BAD: UNSTABLE', 'OK'), w.replace('UNSTBL', 'OK'))      # (the page's own find)
+                     and not (res.get('B2') == 'CANT2' and g.startswith(mkrows.put('', mkrows.row('B2'), 'BAD:')))][:2]     # (... its row's, till the MMU's is known)
         miss += [f'at {s:.1f} s: {[(n, g, w) for n, (g, w) in enumerate(zip(p, want)) if g != w] or len(p)}' for s, p in looks if p != want][:3]
         miss += [f'{len(tests)} looks at the tests, {len(looks)} at the page'] * (not tests or len(looks) < 3)
     if not nogtia:
@@ -2109,15 +2124,18 @@ CHECKS.update({f'op-word-{k}{x}': ('diag-cart-8mbit.car', m + ['--ram', '0'] + a
 OPM = {'800': ('400/800', ['--osrom', '@0E86D61D'] + carttest.BUS800 + NOPICK), 'xl': ('XL/XE', XL3 + NOPICK)}     # (no key but the check's)
 # Each machine's rows with a test, in the page's order, all good (its OS --osrom's, XL3's).
 OPGOOD = {'800': {'PIA': 'OK', **dict.fromkeys(OPRAM, 'OK'), 'OD8': 'K0', 'OE0': 'K2', 'OF0': 'K2', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'},
-          'xl': {'PIA': 'OK', **dict.fromkeys(OPRAM, 'OK'), 'XOS': 'K2', 'SELF': 'OK', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'}}
+          'xl': {'PIA': 'OK', **dict.fromkeys(OPRAM, 'OK'), 'XOS': 'K2', 'SELF': 'OK', 'MMU': 'OK', 'ANTIC': 'OK', 'GTIA': 'OK', 'POKEY': 'OK'}}
 
 
 def op_res(k, r, opt=()):
     """Machine k's rows, good but for r's, with the simulator's opt (no RAM; an XL/XE's PIA bad:
-    no self-test, and bank 2 can't be told where it isn't OK)."""
+    no self-test and no MMU test, and bank 2 can't be told where it isn't OK; its store not bank 1's:
+    no RAM proved for the MMU's test to run in)."""
     res = OPGOOD[k] | (dict.fromkeys(OPRAM, 'NORAM') if '--ram' in opt else {}) | r
     if k == 'xl' and res['PIA'] != 'OK':
-        res |= {'SELF': 'CANT'} | ({'B2': 'CANT'} if res['B2'] != 'OK' else {})
+        res |= {'SELF': 'CANT', 'MMU': 'CANT'} | ({'B2': 'CANT'} if res['B2'] != 'OK' else {})
+    elif k == 'xl' and op_store(res) != 0 and res['MMU'] == 'OK':
+        res |= {'MMU': 'CANT2'}
     return res
 
 
@@ -2146,6 +2164,44 @@ OPLINE = {'pia': [('', {'PIA': 'GONE'}, ['--nopia']), ('-regs', {'PIA': 'REGS'},
                      for t in (25, 63, 68))]}
 CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_page(m, op_res(k, r, opt), **(kw[0] if kw else {}))])
                for k, (m, a) in OPM.items() for part, runs in OPLINE.items() for x, r, opt, *kw in runs})
+# The MMU's line on the dead test (Mike, 2026-12-28: "MMU test should be part of deadtest but not cause it to halt"): the one
+# test, common/mmu.asm, in its row, each of the simulator's faults (--pbstuck: a port B bit as the MMU sees it; --mmufight: a
+# ROM that answers with the RAM beneath): its line red with the RAM test's texts, the fail tune alone for its code, its words,
+# and the round goes on. The self-test in bank 2's place: BANK 2 is CAN'T TEST: MMU BAD, never the RAM's fault. Good on a
+# 130XE, a 16K 600XL (no RAM beneath BASIC nor the OS: the high-byte rule), an XEGS (its game), an Incognito in its XL/XE map,
+# with BASIC there. Atari's four banks (BANK SWITCH) are the RAM test's, which counts them: OK here. (No PIA: op-xl-pia-line*;
+# no RAM, bank 1 bad: CAN'T TEST: BANK 1 BAD, op-xl-good-line-noram, op-store-2-xl, op-keys-*-b1bad: op_res.)
+OPXE, OPXEGS = ['--xe', *XL3[1:]] + NOPICK, ['--xl', '--xegs', '--osrom', '@D50260D1'] + NOPICK
+MMUBAD = dict.fromkeys(('B4', 'B58', 'XRAM'), 'CANT2')      # (the MMU's line BAD: what it switches is not tested)
+OPMMU = (('os-in', OPM['xl'][1], ['--pbstuck', '0:1'], {'MMU': 'OSIN'}), ('os-ram', OPM['xl'][1], ['--mmufight', 'os'], {'MMU': 'OSRAM'}),
+         ('self-in', OPM['xl'][1], ['--pbstuck', '7:0'], {'MMU': 'SELFIN', 'B2': 'CANT2'}),
+         ('self-ram', OPM['xl'][1], ['--mmufight', 'self'], {'MMU': 'SELFRAM', 'B2': 'CANT2'}),
+         ('basic-in', OPM['xl'][1], ['--basic', '@BASIC', '--pbstuck', '1:0'], {'MMU': 'BASIN'}),
+         ('basic-ram', OPM['xl'][1], ['--basic', '@BASIC', '--mmufight', 'basic'], {'MMU': 'BASRAM'}),
+         ('game-in', OPXEGS, ['--pbstuck', '6:0'], {'XOS': 'K3', 'MMU': 'BASIN'}),
+         ('good-basic', OPM['xl'][1], ['--basic', '@BASIC'], {}), ('good-xe', OPXE, [], {}), ('good-xegs', OPXEGS, [], {'XOS': 'K3'}),
+         ('good-600xl', OPM['xl'][1], ['--basic', '@BASIC', '--ram', '0x4000'], {'B2': 'NONE', 'B3': 'NONE'}),
+         ('good-incog', OPM['xl'][1], ['--incog', 'xl1088'], {'BOARD': 'INCOG'}),
+         ('xe-pb2', OPXE, ['--pbstuck', '2:1'], {}), ('xe-pb4', OPXE, ['--pbstuck', '4:0'], {}), ('xe-alias', OPXE, ['--xealias'], {}))
+CHECKS.update({f'op-mmu-{x}': ('diag-cart-8mbit.car', m + opt, [op_page('XL/XE', OPGOOD['xl'] | r)]) for x, m, opt, r in OPMMU})
+
+
+# ... and on the menu before the RAM test ran (the hand-over's DT_MMU): SPACE on the dead test's page, S as the RAM test's page
+# comes up (skipped: BANK 4 has no result of its own), S again at test 1's and SPACE on its result, then the menu's lines 0 to 13 as the table has them: the MMU's line the dead
+# test's, BANK 4 and the extra banks not tested for it where it is BAD.
+def op_mmu_menu(res, screens, events, out):
+    want = mkrows.page('XL/XE', {k: v for k, v in (OPGOOD['xl'] | res).items()}, 'MENU')
+    looks = board_looks('MENU', screens)
+    if not looks:
+        return ['no menu']
+    return [f'the menu, line {n}: {looks[-1][1][n]!r}, not {want[n]!r}' for n in range(14) if looks[-1][1][n] != want[n]]
+
+
+CHECKS.update({f'op-mmu-menu-{x}': ('diag-cart-8mbit.car', XL3 + NOPICK + opt + [
+    '--on', '~=GO ON@1', 'KB:21:0.2', '--on', '~RAM TEST', 'KB:3E:0.4', '--on', '~TEST 1: ROM@0.3', 'KB:3E:0.4', '--on', '~=GO ON@1.5', 'KB:21:0.3',
+    '--on', '~|0-7=TEST@0.8', '-', '--onend', '0.1'], [('fn', 40, functools.partial(op_mmu_menu, r))])
+               for x, opt, r in (('good', [], {}), ('os-in', ['--pbstuck', '0:1'], {'MMU': 'OSIN', **MMUBAD}),
+                                 ('self-in', ['--pbstuck', '7:0'], {'MMU': 'SELFIN', 'B2': 'CANT2', **MMUBAD}))})
 for _k in OPM:                          # (with no store the font is the bank's: start.asm's CHBASE)
     CHECKS[f'op-{_k}-good-line-noram'][2].append(('fn', 1, op_nofont))
 # (cycle by cycle, ANTIC's share of the time with it: the round as long as it really is)
@@ -2165,13 +2221,13 @@ CHECKS.update({f'op-late-{x}': ('diag-cart-8mbit.car', OPM[k][1] + (opt + ['--st
                                [op_page(OPM[k][0], op_res(k, r), after=t + 0.1)]) for x, (k, r, opt, t) in OPLATE.items()})
 CHECKS.update({f'op-once-{x}-{k}': ('diag-cart-8mbit.car', OPM[k][1] + ['--stuck', where + ':4:1', '--stuckat', till], [op_page(OPM[k][0], op_res(k, r))])
                for k in OPM for x, where, till, r in (('b1', '0000-4000', '0:0.9', {'B1': 'UNSTABLE'}), ('b1-b2', '0000-8000', '0:1.3', {'B1': 'UNSTABLE', 'B2': 'UNSTABLE'}))})
-CHECKS['op-once-pia'] = ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nopiaat', '3.0'], [op_page('XL/XE', OPGOOD['xl'] | {'PIA': 'UNSTABLE', 'SELF': 'CANT'})])
+CHECKS['op-once-pia'] = ('diag-cart-8mbit.car', OPM['xl'][1] + ['--nopiaat', '3.0'], [op_page('XL/XE', OPGOOD['xl'] | {'PIA': 'UNSTABLE', 'SELF': 'CANT', 'MMU': 'CANT'})])
 # ANTIC good in its own row, not in GTIA's: from there on, or for that moment.
 CHECKS.update({f'op-once-antic-{k}': ('diag-cart-8mbit.car', OPM[k][1] + ['--vcountstuck', '60', '--vcountat', t], [
-    op_page(OPM[k][0], OPGOOD[k] | {'ANTIC': 'UNSTABLE', 'GTIA': 'CANT'})]) for k, t in (('800', '4.95'), ('xl', '5.08:5.35'))})
+    op_page(OPM[k][0], OPGOOD[k] | {'ANTIC': 'UNSTABLE', 'GTIA': 'CANT'})]) for k, t in (('800', '4.95'), ('xl', '5.14:5.41'))})       # (an XL/XE's 0.06 s later: the MMU's row is before ANTIC's, 5.043 to 5.106 s)
 # A PIA that misreads once: no line blames it while its own is OK; a 130XE; and bank 3 the same RAM as bank 2.
 CHECKS.update({f'op-pia-glitch-{x}': ('diag-cart-8mbit.car', OPM['xl'][1] + ['--piaglitch', x], [op_page('XL/XE', OPGOOD['xl'] | r)])
-               for x, r in (('0', {}), *((x, {'PIA': 'UNSTABLE', 'SELF': 'CANT'}) for x in ('1.0', '1.0:ctl')))})
+               for x, r in (('0', {}), *((x, {'PIA': 'UNSTABLE', 'SELF': 'CANT'}) for x in ('1.0', '1.0:ctl')))})      # (the PIA reads right again for the MMU's row)
 CHECKS.update({f'op-xe-{x}': ('diag-cart-8mbit.car', XE3 + NOPICK + opt, [op_page('XL/XE', op_res('xl', r))]) for x, r, opt in (
     ('good', {}, []), ('pia-b1', {'PIA': 'GONE', **OPB(8)}, ['--nopia', '--stuck', '0000-4000:4:1']),
     ('select-b1', {'PIA': 'SELECT', **OPB(8)}, ['--piaa1', '0', '--stuck', '0000-4000:4:1']))})
@@ -2462,7 +2518,7 @@ CHECKS.update({f'op-fault-{x}-{k}': ('diag-cart-8mbit.car', m[1] + opt, [op_page
 CHECKS.update({f'op-store-{n}-{k}': op_ram(k, r, *opt) for k in OPM for n, r, opt in (
     (1, {}, []), (2, {'ZP': 8, 'STACK': 8, 'B1': 8}, ['--stuck', '0000-4000:4:1']),
     (3, {'ZP': 8, 'STACK': 8, 'B1': 8, 'B2': 32}, ['--stuck', '0000-4000:4:1', '--stuck', '4000-8000:6:1']))})
-OPPEEK = ['--bss', '0x340', '--bssb', '0x8CE', '--peek', '0-14']     # DTRES, DTMASK; INSTAT
+OPPEEK = ['--bss', '0x340', '--bssb', '0x8CE', '--peek', '0-1E']     # DTRES, DTMASK, to the MMU's (DT_MMU, $035E); INSTAT
 
 
 def notrun(out):
@@ -2490,11 +2546,10 @@ def _op_go(k, res, at, where, ways, on, wait, screens, events, out):
         wait += next((ln / LPS for ln, b, a in sw if syms['PAGEBK'] <= b < syms['TONEBK'] and a == PA_END), 99) - at
     if went is None or not at <= went <= at + wait:
         return miss + [f'the key at {at} s, the suite at {went}']
-    rows = list(OPROWS)
-    num = [mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in rows]
-    want = num + [0xFF if res[r] == 'NORAM' else int(res[r]) if str(res[r]).isdigit() else 0 for r in OPRAM]
+    num = {DTAT[r]: mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in OPROWS}
+    want = [num[n] for n in range(14)] + [0xFF if res[r] == 'NORAM' else int(res[r]) if str(res[r]).isdigit() else 0 for r in OPRAM] + [num[30]]
     got = [[int(x, 16) for x in m.split()] for m in re.findall(r'^BSSB? .*?: (.*)$', out, re.M)]
-    miss += [f'handed over {got[0]}, not {want}'] * (got[0][:14] + got[0][16:] != want) + notrun(out)
+    miss += [f'handed over {got[0]}, not {want} (the MMU\'s last)'] * (got[0][:14] + got[0][16:21] + got[0][30:31] != want) + notrun(out)
     miss += [f'INSTAT ${got[1][0]:02X}, not ${ways:02X}'] * (got[1][0] != ways)
     return miss + (_ever(r'^21\|.* RAM TEST$', 999, screens, events, out) if res['ANTIC'] == 'OK' and res['GTIA'] != 'GONE' and ways & 0x22 else [])      # (GTIA out: no picture)
 
@@ -2725,10 +2780,10 @@ def op_join(k, res, screens, events, out):
     m, miss = OPM[k][0], []
     want, rows = mkrows.page(m, res), [r for r in mkrows.shown(m, 'DEAD')]
     got = [int(x, 16) for x in (re.findall(r'^BSS .*?: (.*)$', out, re.M) or [''])[0].split()]
-    num = [mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in OPROWS]
+    num = {r: mkrows.row(r)['results'][str(res[r])][0] if r in res else 0xFF for r in OPROWS}
     mask = [0xFF if res[r] == 'NORAM' else int(res[r]) if str(res[r]).isdigit() else 0 for r in OPRAM]
     same = lambda g, w, r: g == w or r in OPRAM and g >= mkrows.BAD and w >= mkrows.BAD
-    miss += [f'DTRES {got[:14]}, not {num}'] * (len(got) < 21 or not all(same(g, w, r) for g, w, r in zip(got, num, OPROWS)))
+    miss += [f'DTRES {got[:14]} and the MMU\'s {got[30:31]}, not {num}'] * (len(got) < 31 or not all(same(got[DTAT[r]], w, r) for r, w in num.items()))
     miss += [f'DTMASK {got[16:21]}, not {mask}'] * (got[16:21] != mask) + notrun(out)
     if res['ANTIC'] != 'OK' or res['GTIA'] == 'GONE':       # (no picture)
         return miss
@@ -2767,7 +2822,7 @@ OPJOIN = {**{f'{x}-{k}': (k, r, opt) for x, r, opt in (
           **{x: OPCODES[x] for x in ('od8', 'oe0', 'of0', 'xos', 'self')},
           'b2-none': ('800', {'B2': 'NORAM', 'SIZE': '16K'}, OPCODES['b2-none'][2])}      # (the count stops at the hole: 16K)
 CHECKS.update({f'op-join-{x}': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in NOPICK] + opt + [
-    '--pick', 'START:7', '--kb', '21:7:0.1', '--auto', '--bss', '0x340', '--peek', '0-14', '--on', '~|0-7=TEST@0.8', '-', '--onend', '0.1'],
+    '--pick', 'START:7', '--kb', '21:7:0.1', '--auto', '--bss', '0x340', '--peek', '0-1E', '--on', '~|0-7=TEST@0.8', '-', '--onend', '0.1'],
     [('fn', 150 if 'ANTIC' in r or r.get('GTIA') == 'GONE' else 300, functools.partial(op_join, k, op_res(k, r, [] if 'B2' in r else opt)))])
     for x, (k, r, opt) in OPJOIN.items()})
 # The board named on the dead test's page (row 22's right edge, with a store), and nothing ever written to its set-up registers
@@ -3230,12 +3285,15 @@ def op_suite_mach(xl, labs, screens, events, out):
 
 
 def dtres(**kw):
-    """DTRES's 16 bytes as sim.py's --dtres takes them: every row OK but kw's, by their results' names, or a number."""
+    """DTRES's 16 bytes as sim.py's --dtres takes them: every row OK but kw's, by their results' names, or a number;
+    the MMU's, where given, after a colon (its own place: DT_MMU)."""
     rows = {r['sym']: r for r in mkrows.table()['rows']}
+    num = lambda k, v: v if isinstance(v, int) else rows[k]['results'][v][0]
     b = bytearray(14) + b'\xFF\xFF'      # (BANK 4 and BASIC: not run, as the dead test hands them)
     for k, v in kw.items():
-        b[14 if k == 'B4' else list(OPROWS).index(k)] = v if isinstance(v, int) else rows[k]['results'][v][0]
-    return b.hex()
+        if k != 'MMU':
+            b[14 if k == 'B4' else DTAT[k]] = num(k, v)
+    return b.hex() + (f":{num('MMU', kw['MMU']):02X}" if 'MMU' in kw else '')
 
 
 DTROW = {'PIA': 0, 'ANTIC': 11, 'GTIA': 12, 'POKEY': 13}        # (rows.txt's order: op-suite-dtnums)
@@ -3455,11 +3513,15 @@ def ramsize(opt):
 # or an Axlon-type card's the register's byte, a port B board's its bank bits with every other bit high but 4
 XV = lambda bits, n: f'{0xEF & ~sum(1 << b for b in bits) | sum((n >> i & 1) << b for i, b in enumerate(reversed(bits))):02X}'
 XMEG = (7, 6, 5, 3, 2, 1)       # (sim.py's XRAM: the 1088K's bank bits, high to low)
-MMUBAD = dict.fromkeys(('B4', 'B58', 'XRAM'), 'CANT2')      # (the MMU's line BAD: what it switches is not tested)
 XEGS3 = ['--xl', '--xegs', '--osrom', '@D50260D1']      # (an XE Game System: its 32K chip)
 RAMNEW = '000000' + 'FF' * 8 + '000000FFFF'       # (DTRES: ZERO PAGE, STACK and the chips good, no other row run)
 RAMPEEK = ['--bss', '0x0384', '--peek', '0-18']
 BANKAT = {1: r' 2\|.*BANK 1 ', 2: r' 3\|BANK 2     ', 3: r' 4\|BANK 3     '}      # (a bank's place on the board: 1 is line 2's last field)
+# BANK 2's line where the RAM test itself finds the self-test in its place (an image with no dead test: the MMU's test comes after
+# bank 2's): red till the MMU's line is known, then CAN'T TEST, and the verdict the MMU's (ramrow.asm's rr_d, asked again by ramdone)
+CHECKS['op-suite-ram-mmu-self-late'] = ('diag-cart-8mbit.car', XL3 + SUITE + ['--mmufight', 'self'], [
+    ever(r"^ 0\|FAULT: MMU\n[\s\S]*^ 3\|BANK 2     CAN'T TEST\n[\s\S]*^ 7\|MMU        BAD: SELF-TEST AND RAM\n", 30),
+    never(r"^ 0\|FAULT: BANK 2", 30)])
 CHECKS.update({
     **{f'op-suite-ram-{k}': ('diag-cart-8mbit.car', m + SUITE + RAMPEEK + opt,
                              [('fn', t, functools.partial(op_suite_ram, 'XL/XE' if m else '400/800', {**RAMOK, **ramx(m, res), 'SIZE': ramsize(m + opt), **res}, own))])
@@ -3493,9 +3555,11 @@ CHECKS.update({
            # (a fault's page goes on by itself after its code's three rounds, the doom alone here: looked at to 30 s)
            ('mmu-os-in', XL3, ['--pbstuck', '0:1'], 30, {'MMU': 'OSIN', **MMUBAD, 'SIZE': '48K'}, {}),
            ('mmu-os-ram', XL3, ['--mmufight', 'os'], 30, {'MMU': 'OSRAM', **MMUBAD, 'SIZE': '48K'}, {}),
-           # (the self-test in the window is BANK 2's every bit wrong somewhere: its line red too, as on the dead test)
-           ('mmu-self-in', XL3, ['--pbstuck', '7:0'], 50, {'B2': 'NORAM', 'MMU': 'SELFIN', **MMUBAD, 'SIZE': '36K'}, {}),
-           ('mmu-self-ram', XL3, ['--mmufight', 'self'], 50, {'B2': 'NORAM', 'MMU': 'SELFRAM', **MMUBAD, 'SIZE': '36K'}, {}),
+           # (the self-test in the window is BANK 2's every bit wrong somewhere: not the RAM's fault to say: CAN'T TEST, as the dead
+           # test hands it over, its MMU line with it; where the RAM test finds it first, a tape's: op-suite-ram-mmu-self-late;
+           # the fail tune's three rounds are over at 27.5 s, and test 1 follows)
+           ('mmu-self-in', XL3, ['--pbstuck', '7:0', '--dtres', dtres(B2='CANT2', MMU='SELFIN')], 24, {'B2': 'CANT2', 'MMU': 'SELFIN', **MMUBAD, 'SIZE': '36K'}, {}),
+           ('mmu-self-ram', XL3, ['--mmufight', 'self', '--dtres', dtres(B2='CANT2', MMU='SELFRAM')], 24, {'B2': 'CANT2', 'MMU': 'SELFRAM', **MMUBAD, 'SIZE': '36K'}, {}),
            ('mmu-basic-ok', XL3, ['--basic', '@BASIC'], 30, {'B4': 'OK'}, {}),
            ('mmu-basic-in', XL3, ['--basic', '@BASIC', '--pbstuck', '1:0'], 30, {'MMU': 'BASIN', **MMUBAD, 'SIZE': '56K'}, {}),
            ('mmu-basic-ram', XL3, ['--basic', '@BASIC', '--mmufight', 'basic'], 30, {'MMU': 'BASRAM', **MMUBAD, 'SIZE': '56K'}, {}),
@@ -3827,7 +3891,7 @@ def op_suite_menurows(screens, events, out):
         for s, x in rows.items():
             kinds = {}
             for sym, v in x['results'].items():
-                if machine in x['cant'].get(sym, machine) and '{' not in v[1].replace('{off}', ''):     # (a size, a bank's value or its bits in the text: op-suite-text's, with them)
+                if machine in x['cant'].get(sym, machine) and sym not in x['deadonly'] and '{' not in v[1].replace('{off}', ''):     # (a size, a bank's value or its bits in the text: op-suite-text's, with them; never the dead test's own)
                     kinds.setdefault((v[1].split()[0], sym == 'CANT2', sym == 'MORE'), sym)
             runs += [(f'{s} {sym}', {s: int(sym) if sym.isdigit() else sym},     # (a chip's: its tests', good before it)
                       {k: v for k, v in cants.get(s, {}).items() if k != 'SELF' and x['results'][sym][0] >= mkrows.BAD}, 'OK') for sym in kinds.values()]
@@ -4552,8 +4616,9 @@ def site_of(labels, pc):
 # the node page, W13 and W14 a key's flag (W16 to W18 went with the ROM
 # phase); P_PIAF the probe (N2, N3, N5); the
 # standalone's sbdone DDRA $FF (its md5).
-PIA_SITES = [(r'(ROWTEST\d+\.RT_(PIA|XOS|SELF)\d+\.)?P_PIAF\d+\.', 'P_PIAF'),
+PIA_SITES = [(r'(ROWTEST\d+\.RT_(PIA|XOS|SELF|MMU)\d+\.)?P_PIAF\d+\.', 'P_PIAF'),
              (r'ROWTEST\d+\.RT_SELF\d+\.SE_[1O]$', 'SELF'),       # (port B: the self-test in, all back)
+             (r'ROWTEST\d+\.RT_MMU\d+\.(MU_[R1]|MM_[DGX])$', 'MMU'),     # (port B all outputs, each ROM out and in by mmu.asm's copy, all back)
              (r'RD_SET$', 'the start'), (r'PG_K1$', 'the page'),     # (the page's: PACTL, the PIA found good)
              (r'C_PK$', 'W1'), (r'STAGEB$', 'W2-W4'), (r'C(23|3|21)[BC]$', 'W5'), (r'C3[US]$', 'W6'),   # (the standalone's)
              (r'SB_8F$', 'sbdone'), (r'TK_(L|PA)$', 'W10')]
@@ -4564,7 +4629,7 @@ def static_pia_writes(table):
     standalone (dead_stems(); their listings: lst_stores) is at a site the
     PIA write table lists (PIA_SITES), and P_PIAF (probe.asm: the flow-first
     plan's Task 6) is, once, in the start (each round's probe), the PIA row's bank (its check: row.asm), an
-    XL/XE's OS row's test and SELF-TEST's (port B's) and the RAM rows' test
+    XL/XE's OS row's test, SELF-TEST's and the MMU's (port B's) and the RAM rows' test
     (bank 2 on an XL/XE: ramrow.asm),
     no other; in each, its writes are its test values alone, an STA right
     after LDA #$00 or #$04 ($D303's $00 once, $D301's $04 and $00 five
@@ -4580,7 +4645,7 @@ def static_pia_writes(table):
     # (the rows with the PIA's probe: its own, and an XL/XE's OS and SELF-TEST, port B's;
     # and the RAM rows' test, for an XL/XE's bank 2: ramrow.asm's rj_p)
     prows = [f"dead{syms['XOSBK'] if r['sym'] == 'XOS' else pia_row + i}" for i, r in enumerate(mkrows.table()['rows'])
-             if r['sym'] in ('PIA', 'XOS', 'SELF')] + [f"dead{syms['RAMBK'] + s}" for s in range(4)]
+             if r['sym'] in ('PIA', 'XOS', 'SELF', 'MMU')] + [f"dead{syms['RAMBK'] + s}" for s in range(4)]
     want_pf = {f'dead{DEADBK}', *prows}
     for stem in dead_stems():
         path = BUILD / f'{stem}.lab'
@@ -4624,7 +4689,7 @@ def static_pia_writes(table):
                            f'(2 each: none on the bad way, ruling M-a)')
     if set(pfb) != want_pf:
         bad.append(f'P_PIAF in {", ".join(sorted(pfb)) or "no bank"}, not '
-                   f'{", ".join(sorted(want_pf))} (the start, the PIA row, the OS and SELF-TEST rows, the RAM rows)')
+                   f'{", ".join(sorted(want_pf))} (the start, the PIA row, the OS, SELF-TEST and MMU rows, the RAM rows)')
     odd = {s: k for s, k in pfn.items() if k != 1}
     if odd:
         bad.append(f'P_PIAF {odd} times, not once')
@@ -5078,7 +5143,7 @@ def static_pokparts():
 
     bad, n = [], 0
     syms = ridsyms()
-    pbank = syms['ROWB'] + 13
+    pbank = syms['ROWB'] + list(OPROWS).index('POKEY')
     plab = labels_of(BUILD / f'dead{pbank}.lab')
     pcode = (BUILD / f'dead{pbank}.bin').read_bytes()
     texts = {r: chipline('POKEY', text) for r, text, _ in mkrows.row('POKEY')['results'].values()}
