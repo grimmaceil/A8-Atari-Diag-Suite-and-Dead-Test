@@ -805,7 +805,7 @@ CHECKS = {
     # the image two pages longer, its BSS page at $2800, which the fault then
     # hit: the build's TSTART-1 is BSS): only the injected B1 fault, no B8
     # (review item 1). Slow: ~4 min.
-    'mem-xe-scr7c': ('diag-16k-memtest.cas', ['--xe', '--stuck', '2B00-4000:1:1'],   # (Task 9b: BSS at $2A00 now, the image longer since Task 6: TSTART $2B00)
+    'mem-xe-scr7c': ('diag-16k-memtest.cas', ['--xe', '--stuck', '%04X-4000:1:1' % (membss0() + 0x100)],   # (from the build's TSTART, the page above its BSS page: $2E00 with xr.asm in the image)
                      [(198, 'PASSES 1'), (198, 'B1 D0'), (198, '!B8 ')]),
     # Ruling T9b-2 (2026-12-21): the long test's own BSS page (the page above
     # its image: membss0) with a bit stuck: the tape's RAM halt (signals.txt's
@@ -840,14 +840,16 @@ CHECKS = {
     # switches: two passes and nothing red; a bit stuck in the card found, BANK 2's; the tape, the cartridge's (menu 9).
     # v0.16.34 on the core's: copy B lay at $3000-$57FF, in the card's window, and its first $FF to $0FC0 took its own next
     # instruction away (blank for good from 28 s). -basic: a ROM at $A000 once the cartridge is off (an Incognito's own BASIC
-    # on): no copy B at $8000. mem-page0f: page $0F is still marched: a bit stuck there in copy B's half alone is BANK 1's
-    **{f'mem-axlon{n}': (f, ['--axlon', x] + a, [(t, f'PASSES {p}'), *((t, f'!B{b} D') for b in (1, 2, 3, 4, 9)), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
-       for n, x, f, a, t0, t, p in (('', 'core', 'diag-16k-memtest.cas', [], 0, 78, 2), ('-cfff', 'cfff', 'diag-16k-memtest.cas', [], 0, 78, 2),
-                                    ('-basic', 'cfff', 'diag-16k-memtest.cas', ['--basic', '@BASIC'], 0, 78, 2),
-                                    ('-cart', 'core', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 0, 140, 1),
-                                    ('-cart-basic', 'cfff', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 140, 1))},
-    'mem-axlon-bit': ('diag-16k-memtest.cas', ['--axlon', 'core', '--stuck', 'ax:3:1'],
-                      [(102, 'B2 D2  FIRST 1  FAILED 2/2'), *((102, f'!B{b} D') for b in (1, 3, 4, 9)), (102, '!B2 D1')]),
+    # on): no copy B at $8000. mem-page0f: page $0F is still marched: a bit stuck there in copy B's half alone is BANK 1's.
+    # The card's other banks are marched too now (xpand, in copy A's half, 4.3 s a bank: a card of 8 here, --axbanks 8, 30 s a
+    # pass more; the core's 256 would be 18 minutes a pass), none red; with a bit of the card stuck its X line as well
+    **{f'mem-axlon{n}': (f, ['--axlon', x, '--axbanks', '8'] + a, [(t, f'PASSES {p}'), *((t, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B4', 'B9', 'X$')), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
+       for n, x, f, a, t0, t, p in (('', 'core', 'diag-16k-memtest.cas', [], 0, 142, 2), ('-cfff', 'cfff', 'diag-16k-memtest.cas', [], 0, 142, 2),
+                                    ('-basic', 'cfff', 'diag-16k-memtest.cas', ['--basic', '@BASIC'], 0, 142, 2),
+                                    ('-cart', 'core', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 0, 180, 1),
+                                    ('-cart-basic', 'cfff', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 180, 1))},
+    'mem-axlon-bit': ('diag-16k-memtest.cas', ['--axlon', 'core', '--axbanks', '8', '--stuck', 'ax:3:1'],
+                      [(166, 'B2 D2  FIRST 1  FAILED 2/2'), (166, 'X$FF+ D2  FIRST 1  FAILED 2/2'), *((166, f'!B{b} D') for b in (1, 3, 4, 9)), (166, '!B2 D1')]),
     # ... the RAM test's tapes and the 8K memory test: guards. The RAM test asks for no bank, its own writes to page $0F
     # leave any in: the bit is in all of them
     **{f'{n}-axlon{x}': (f'diag-{f}.cas', ['--axlon', 'core', *s], [(t, w), *((t, '!' + b) for b in bad)])

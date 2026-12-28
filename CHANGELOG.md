@@ -21,10 +21,26 @@ name, and the dead test's screen shows it at the right of its bottom line.
     - **An Incognito is named** there and on the dead test's bottom line (`INCOGNITO V0.16.N`), found by
       two reads, never a write.
     - Test 1's CRC32 lines are under `BASIC`'s line now.
-    - Not yet: a line each for a 130XE's four banks and for an expansion's, tested bank by bank; the long
-      memory test's size; an MMU line. The guide says what FREDDIE's faults look like (it has no line).
-    - Fixed on the way: on a test's screen a result of zero page, the stack or bank 1 no longer wipes the
-      other two; the menu shows `CAN'T TEST: PIA BAD` again, with the part.
+    - **Three lines for the RAM past bank 3**, each tested by the RAM test: `BANK 4`, the main RAM's last
+      part alone (an XL/XE's RAM under the OS, `OK   64K`, never 128K; an 800's RAM at $C000 where a board
+      has it, `OK   52K`); `BANKS 5-8`, Atari's own extra 64K, a 130XE's; `EXP. RAM`, every other bank: an
+      Axlon-type card's and an Incognito's by $CFFF, a 256K to 1088K XL/XE board's by port B, with its size
+      (`OK   1024K`) or the first bad bank and its bits (`BAD: BANK $E5 BIT 4`). An Incognito with its extra
+      RAM off in its BIOS: `NONE: OFF IN SET-UP`, grey. Each extra bank gets a short write and read with its
+      address in every byte; the test writes every byte of every extra bank, so a RAM disk there is lost.
+    - **The long memory test says how much RAM it tests and where it is**: `800 INCOGNITO 1072K: 48K +
+      EXP. 1024K` under its `NOW:` line, which names the bank (`BANK 7, 3 OF 4`, `EXP. RAM BANK $E5, 38 OF
+      64`). It marches every bank of an expansion too; the log's `X$E5 D4` line is such a bank's.
+    - **An `MMU` line on an XL/XE**, where an 800 has its `OS $F000`: port B's bits must switch the OS, the
+      self-test and BASIC (an XEGS's game) out and in with RAM beneath (`BAD: OS STAYS IN`, `BAD: OS AND
+      RAM`), and Atari's four banks must be four or none (`BAD: BANK SWITCH`). With it bad, `BANK 4` and the
+      extra banks read `CAN'T TEST`. ANTIC's own access to a bank is not tested (no program can read it).
+      FREDDIE has no register and no line; the guide says what its faults look like.
+    - The boot disk's menu has the machine, the board and the total too; the 16k system tape's the machine
+      or the board.
+    - A fault in `EXP. RAM` or the `MMU` plays the fault's three tones alone: no beep code of its own yet.
+    - The cartridge has one more bank (the extra banks' count and test, the MMU's, the test of the RAM
+      under the cartridge): bank 0 had no room.
   - **After v0.16.34:** RAM expansions. In the simulator only, not yet on the MiSTer or a machine.
     - A good Axlon-type RAM card in an 800 (the MiSTer core's 4MB setting)
       no longer reads `BANK 2     BAD: NO RAM` in the dead test. Such a card also takes

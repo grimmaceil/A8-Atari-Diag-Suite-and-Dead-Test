@@ -298,8 +298,9 @@ CHECKS = {
     'mem': (real_disk, ['--xl', '--auto', '--walk', '9', '--kb', '21:150:0.25'],
             [(140, 'PASSES 2'), (140, '!B9 D'), (400, ' 0 RAM              SKIPPED')]),
     # ... on a 48K 800 with an Axlon-type RAM card (carttest.py's mem-axlon), and back to the menu
-    'mem-axlon': (real_disk, ['--osrom', OS800, '--axlon', 'core', '--auto', '--walk', '9', '--kb', '21:150:0.25'],
-                  [(140, 'PASSES 2'), *((140, f'!B{b} D') for b in (1, 2, 3, 9)), (400, ' 0 RAM              SKIPPED')]),
+    # (a card of 8 banks, each marched: 30 s a pass more, the stop 65 s later)
+    'mem-axlon': (real_disk, ['--osrom', OS800, '--axlon', 'core', '--axbanks', '8', '--auto', '--walk', '9', '--kb', '21:215:0.25'],
+                  [(205, 'PASSES 2'), *((205, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B9', 'X$')), (470, ' 0 RAM              SKIPPED')]),
     # ... with 16K, no room for its copy B: the image's sum compared at every pass (carttest.py's mem-600xl), nothing red
     # (looked at in a march: at 110 s the screen is off for the refresh check, but for a moment)
     **{f'mem-16k{x}': (real_disk, m + ['--ram', '0x4000', '--auto', '--walk', '9'],

@@ -293,7 +293,8 @@ Switch on with it in:
 
 #### The menu
 
-One page has everything: all 20 lines, the same ones in the same places as on the
+One page has everything: all 20 lines (an XL/XE's `MMU` on the line where a
+400/800 has its third OS chip), the same ones in the same places as on the
 dead test and on the tests' own screens, each with its result.
 
 ![The menu](img/cart-01-menu.png)
@@ -304,8 +305,9 @@ dead test and on the tests' own screens, each with its result.
    POWER SUPPLY` with two or more.
 2. **The parts.** Green `OK`; red `BAD:` and what was found, as many red
    lines as there are bad parts; grey `NONE`, what this machine hasn't got (a
-   400/800's BANK 4 and BASIC); grey `CAN'T TEST: PIA BAD`, a test whose chip is
-   bad; the name alone, not run yet. A chip is named here and on the dead test, on no
+   400/800's `BANKS 5-8` and BASIC, an extra bank where there is none); grey
+   `CAN'T TEST: PIA BAD`, a test whose chip is bad (`CAN'T TEST: MMU BAD` for the
+   RAM an XL/XE's bad MMU switches); the name alone, not run yet. A chip is named here and on the dead test, on no
    test's screen.
 3. **The number at the right** is the key that runs that line's test: 0 the RAM test,
    1 the ROM test, 2 to 7 the rest. The chosen test's first line is inverse.
@@ -880,17 +882,28 @@ screen](#the-top-and-the-bottom-of-every-screen)). `800 INCOGNITO 48K` means its
 extra RAM is off in its BIOS set-up.
 
 **The RAM lines.** An Incognito has all its main RAM on one chip: a bad bank
-or bit means that chip or the board, not a card you can swap. The page tests 64K of
-extra RAM at most, however much the board has; the menu's size counts all of it.
+or bit means that chip or the board, not a card you can swap. Its megabyte is
+`EXP. RAM`'s, every one of its 64 banks tested by the RAM test and the long memory
+test ([RAM test](#ram-test-line-0)): `EXP. RAM   OK   1024K`, or red with the bank
+and the bit. With the extra RAM off in the BIOS the line is grey, `NONE: OFF IN
+SET-UP`: nothing is wrong, turn it on there to have it tested. In its XL/XE mode
+its 1088K is `BANKS 5-8` (64K) and `EXP. RAM` (960K), as any 1088K XL/XE's.
+With its Mosaic RAM on and its Axlon RAM off, the count leaves the bank register
+at whatever byte it read at $CFFF, and `BANK 4` shows the 4K at $C000 of the
+Mosaic bank that is then in (`OK   52K`); Mosaic's own banks are not walked.
 
-**An Axlon-type RAM card in an 800** is bank 2, in many banks of its own.
-The dead test and the long memory test check its bank 0; the RAM test and
-the 8K memory test check whichever bank is in. The others aren't tested. Up
-to v0.16.34 the dead test called a good card `BANK 2     BAD: NO RAM` where
-it also takes its bank number at $0FC0-$0FFF, as Axlon's own do, and the
-long memory test stopped on a blank screen; the standalone dead test still
-says `NO RAM` for it. The long memory test needs 48K, and no
-BASIC cartridge, with such a card.
+**An Axlon-type RAM card in an 800** is `EXP. RAM`: every bank it switches in at
+$4000-$7FFF but the one that is main RAM (`BANK 2`), found by what answers and
+each tested, by the RAM test and the long memory test. The dead test and the
+8K memory test check the bank that is in. Up to v0.16.34 the dead test called a
+good card `BANK 2     BAD: NO RAM` where it also takes its bank number at
+$0FC0-$0FFF, as Axlon's own do, and the long memory test stopped on a blank
+screen; the standalone dead test still says `NO RAM` for it. The long memory test
+needs 48K, and no BASIC cartridge, with such a card.
+
+**A RAM disk in an expansion is lost.** The RAM test and the long memory test
+write every byte of every extra bank. (The count at each start writes one byte a
+bank and puts it back.)
 
 **The OS** can be any the board's flash holds. The ones these boards come
 with are known by name; another reads `BAD: UNKNOWN`, which there needn't
@@ -1002,9 +1015,11 @@ keys**, and at the right edge of the upper one stands **the screen's name**:
 `RAM TEST`, `TEST 1: ROM`; inverse (`2 KEYBOARD`) on a test's older screen. The dead test has
 **the machine and the version** there (`400/800 V0.16.N`), and the menu, at the
 right of its last line, **the machine and all its RAM**: `400/800 48K`,
-`XL/XE 128K`, `800 INCOGNITO 1072K`. The boot disk's and the 16k system tape's older menu has
-the machine alone, at the left of the line with its name (`XL/XE` ... `MENU`). The long memory test and the
-8k tapes' screens don't show the machine any more.
+`XL/XE 128K`, `800 INCOGNITO 1072K`. The boot disk's older menu has the same at the
+left of the line with its name (`800 INCOGNITO 1072K` ... `MENU`); the 16k system
+tape's the machine or the board alone (it is a load of its own and has no count). The
+long memory test has it on a line of its own with the sum written out
+(`800 INCOGNITO 1072K: 48K + EXP. 1024K`). The 8k tapes' screens don't show the machine.
 
 **All its RAM** is counted, not looked up: the main RAM (48K, 52K with RAM at $C000,
 64K on an XL/XE with RAM under the OS), 64K more with a 130XE's four extra banks, and
@@ -1016,14 +1031,17 @@ A bank counts when it is not main RAM and no other value of the switch byte is t
 bank, so a board of half the size, or one with a select line stuck, shows as the smaller
 size it really gives. An Incognito with its extra RAM off in its BIOS set-up counts
 `48K` (that is how the MiSTer core starts). The count writes one byte in each bank and
-puts it back; on a 52K 800 with no card the byte at $CFFF is left 0. It runs on the
-cartridge, the boot disk (16K and up) and the 16k and 32k+ tapes (the 32k+ tape on an
-XL/XE only), not with an XL/XE's PIA bad and not on a machine with under 32K.
-With an XL/XE's PIA bad nothing behind port B can be reached, the RAM under the OS
-included: the size is then the `48K` that is left.
-**These extra banks are not yet tested bank by bank**: the RAM test checks a 130XE's
-four with `BANK 4`, and of an expansion the bank that is in; lines of their own
-(`BANKS 5-8`, `EXP. RAM`) are the next step.
+puts it back, a 52K 800's byte at $CFFF too. It runs on the
+cartridge, the boot disk (16K and up), the 16k RAM and memory test tapes and the 32k+
+tape (that one on an XL/XE only), not with an XL/XE's PIA bad and not on a machine
+with under 32K. With an XL/XE's PIA bad nothing behind port B can be reached, the RAM
+under the OS included: the size is then the `48K` that is left.
+
+**The three sizes on the page add up to it.** `BANK 4` is the main RAM's last part
+(with banks 1 to 3: 48K, 52K or 64K); `BANKS 5-8` Atari's own extra 64K, a 130XE's;
+`EXP. RAM` everything else, 16K a bank. A 1088K XL/XE: 64K + 64K + 960K. An 800 with
+an Incognito: 48K + 1024K = 1072K. The long memory test writes the sum out on its
+seventh line.
 
 **The machine** is `400/800` or `XL/XE`, or the board that it is: an Incognito,
 `800 INCOGNITO` in its 800 map and `INCOGNITO` in its XL/XE one. An Ultimate 1MB is
@@ -1417,28 +1435,74 @@ ZP OK     STACK OK      BANK 1 OK
 BANK 2     BAD: BIT 4
 BANK 3     OK
 
+MMU        OK
+
 BANK 4     OK   64K
+BANKS 5-8  OK   64K
+EXP. RAM   OK   960K
 
 SPACE/START/→=GO ON             RAM TEST
 T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
 
-(`BANK 4` is eight lines further down, on the line it has on every screen; the
-test's name is at the right of the keys.)
+(Each line is where it is on every screen: `MMU` on line 7, an XL/XE's alone,
+`BANK 4` to `EXP. RAM` on 11 to 13; the test's name is at the right of the keys.)
 
 - A good line is green, a bad one red; a line not tested has no colour.
 - `OK   8K`: half a bank, bank 1's on an 8K machine, bank 2's on a 24K one.
-- `NONE`: no RAM there (a 400/800's `BANK 4`, always). `BANK 4` is an
-  XL/XE's RAM under the OS (`64K`) and a 130XE's extra banks (`128K`).
-- `CAN'T TEST`: on an XL/XE the RAM under the OS is switched in through
-  the PIA's port B. The test first reads the port back; if it isn't
-  working, `BANK 4` says so instead of guessing. The result is then
-  `NOT ALL TESTED`, steady yellow with the notice (long, short, long), not
-  red: the RAM isn't at fault. A 400/800 has no such RAM, and its page is
-  the good one.
+- **`BANK 4`** is the last part of the main RAM, alone: an XL/XE's RAM under
+  the OS (`OK   64K`); on a 400/800 the RAM at $C000-$CEFF where a board has it
+  (`OK   52K`; page $CF is left alone, an Axlon-type card's bank register is
+  there), else grey `NONE`.
+- **`BANKS 5-8`** is Atari's own extra 64K, a 130XE's four banks, numbered as
+  the beep code and the long memory test number them: `OK   64K`, or
+  `BAD: BANK 7 BIT 2`. Grey `NONE` on a machine without them. A bigger XL/XE
+  board has these four too, and they stay on this line.
+- **`EXP. RAM`** is every other bank that can be switched in at $4000-$7FFF:
+  an Axlon-type card's or an Incognito's in an 800, a 256K to 1088K board's
+  in an XL/XE. `OK   1024K` is its size, 16K a bank. Red, it names the first bad
+  bank and its bits, `BAD: BANK $E5 BIT 4` (`BITS 06` for two; a `+` at the end:
+  another bank is bad too). The bank's number is the byte that selects it,
+  written to $CFFF on a 400/800 and to port B ($D301) on an XL/XE, so you can
+  switch it in by hand. Grey `NONE` without one; `NONE: OFF IN SET-UP` on an
+  Incognito whose extra RAM is off in its BIOS.
+- **Each extra bank gets a short test**: every byte written with a value that
+  holds its place in its page, its page and its bank, then every bank read
+  back, a fraction of a second a bank each way. A bank or a page that answers
+  for another reads wrong. While an expansion is tested the line says where it
+  is (`WRITE 12 OF 64`, then `READ 12 OF 64`): a megabyte takes about 20 seconds,
+  the MiSTer's "4MB (Axlon)" a minute and a half. S skips between two banks.
+  The long memory test marches each bank in full. On the 32k+ tape the screen
+  goes off meanwhile (its picture lies in the window the banks come in at), and
+  on a 400/800 that tape tests no extra bank (use the cartridge, the boot disk or
+  the 16k tape). The 8k tape's part 3 tests a 130XE's four as before, a march
+  and an address test, and has no line for an expansion.
+- **A size smaller than the board's** means some banks are not there for the
+  program: a select line of the board stuck (half the banks are then the other
+  half again), or the board set to less. They are not counted and not called bad.
+- **`MMU`** (an XL/XE): port B's bits really switch the OS, the self-test and
+  BASIC (on an XE Game System the game too) out and in, with RAM beneath:
+  `BAD: OS STAYS IN` (or `SELF-TEST`, `BASIC`: the ROM did not go: the line
+  from the PIA to the MMU, or the MMU), `BAD: OS AND RAM` (the ROM and the RAM
+  beneath both answer: the MMU's select of one of them), `BAD: BANK SWITCH` (of
+  Atari's four extra banks one to three answer: a bank select line, PB2 or PB3,
+  or the window open with PB4 high). With the MMU's line bad, `BANK 4` and the
+  extra banks are not tested: `CAN'T TEST` (on the menu `CAN'T TEST: MMU BAD`):
+  fix the MMU first. A self-test that stays in also makes `BANK 2` red (it sits
+  in bank 2's place): the `MMU` line says why. What it can't tell: a window that
+  never opens (PB4 stuck high) is a machine with no extra RAM, and whether ANTIC
+  follows the CPU into a bank (PB5) is nothing a program can read. A 400/800 has
+  no MMU: that line is its `OS $F000`.
+- `CAN'T TEST`: on an XL/XE the RAM under the OS and every extra bank are
+  switched in through the PIA's port B. The test first reads the port back; if it
+  isn't working, `MMU`, `BANK 4` and the two lines below say so instead of
+  guessing. The result is then `NOT ALL TESTED`, steady yellow with the notice
+  (long, short, long), not red: the RAM isn't at fault.
 - With a fault, the lines below the banks show the first bad address, what
   was written and read, how many errors, and a hint (one bit: one RAM chip).
-  On a 130XE they name the extra bank (`BANK 7  FIRST $4000`).
+  For one of Atari's four they name the bank (`BANK 7  FIRST $4000`).
+- A fault in `EXP. RAM` or the `MMU` has no beep code of its own: the end plays
+  the fault's three tones alone, and the page says the rest.
 - On the cartridge a bank found bad once stays bad, by the dead test or here,
   also when the test is run again from the menu: a fault that comes and goes
   is a fault. (A tape or the boot disk starts afresh each time.)
@@ -2115,8 +2179,22 @@ A pass, as the `NOW:` line shows it. **`diag-16k-memtest`:**
    a refresh fault, such as a replacement RAM chip that needs more of the
    refresh than an older ANTIC gives. SPACE, START or right still ends
    the test after the pass.
-4. `130XE BANKS 5-8`: each extra bank, then the banks against each other
-   (with the same 5-second wait, so the screen goes off once more).
+4. `BANK 5, 1 OF 4` to `BANK 8, 4 OF 4`: each of a 130XE's extra banks, then
+   `BANKS 5-8, ONE AGAINST ANOTHER` (with the same 5-second wait, so the screen
+   goes off once more).
+5. `EXP. RAM BANK $E5, 38 OF 64`: each bank of an expansion (an Axlon-type
+   card, an Incognito, a bigger XL/XE board), the same march, about 5 seconds a
+   bank: 5 minutes more a pass for a megabyte, 20 for the MiSTer's 4 MB. They
+   are not in the refresh check. A stop is taken at the pass's end, as ever.
+
+**The line under `NOW:`** is the machine and what is being tested, written once:
+`XL/XE 128K: 64K + 5-8 64K`, `800 INCOGNITO 1072K: 48K + EXP. 1024K`,
+`400/800 48K: 48K`: the main RAM, Atari's own four banks and an expansion's, as
+the RAM test's three lines have them.
+
+In the log a line `X$E5 D4  FIRST 1  FAILED 2/2` is an expansion's: its first
+bad bank by the byte that selects it, and the bit; `X$E5+`: another of its banks
+failed too.
 
 A pass takes about half a minute on a 48K 800.
 
@@ -2235,6 +2313,10 @@ result here ever names it. It does two jobs, and its faults look like this:
   `BAD` or `NO RAM`, pages answer for each other (the address test's
   `ADDRESS LINE OR MIRROR`), or the RAM forgets after a while, which only the
   long memory test's refresh check finds.
+- **Not the `MMU` line's.** That line is the MMU's ROM selects and the bank
+  select bits (the PAL beside FREDDIE in an XE). A 130XE whose main RAM is good
+  and whose four extra banks are all bad has that chip row, or FREDDIE's strobe
+  for it, to look at; `BAD: BANK SWITCH` is a select line, not FREDDIE.
 
 So on an XE with every RAM line bad and the chips known good, or with a refresh
 fault, FREDDIE is the next thing to look at (one owner's 130XE lost a RAM chip

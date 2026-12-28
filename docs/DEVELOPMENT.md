@@ -298,7 +298,8 @@ only cartridge the build makes: the 128K one (`diag-cart.car`,
 8 Mbit only (Mike, 2026-11-26). `CARTOFF` (`romsum.asm`) is $D580 for the writes that switch
 the cartridge off (`undercart`, `ldmem`, `t_rom`'s `t1_win`), and `mkcar.py` gives all 128 banks the tail (the dead
 test's banks run from bank 5, test 2's (`KBBK`), with the
-chip probes, test 7's (`SYSCBK`) and the menu's (`MENUBK`) after them; the rest hold the tail alone: the bank
+chip probes, test 7's (`SYSCBK`), the extra banks' (`XRBK`: [The room, the board's name and the
+count](#the-room-the-boards-name-and-the-count-2026-12-28)) and the menu's (`MENUBK`) after them; the rest hold the tail alone: the bank
 table, below)
 and writes a `.car` of type 75 beside the `.bin`, the same
 1 MB after a 16-byte header: a release file too (`carts/diag-cart-8mbit.car`,
@@ -313,10 +314,12 @@ from ROM, so they need 8K of RAM and no loading. `build_car` assembles the code 
   its own code, and sets the PIA itself (see the dead test's hand-over).
   It also looks for RAM under the cartridge at every start
   and tests it (`src/cart/undercart.asm`: the cartridge switches itself
-  off from a routine in low RAM). Its screens' font is the suite's own,
+  off from a routine in low RAM; since 2026-12-28 that code is in the extra
+  banks' bank, `XRBK`, with `xr.asm`, and bank 0 calls it there by `XBGO`:
+  it had no room for the extra banks' test). Its screens' font is the suite's own,
   in this bank at $BC00. After the RAM test's last bank it runs the
   dead test's quick chip probes again, in test 2's bank (`chipchk`: see
-  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 20 bytes are
+  [The chips again (D3's FX5)](#the-chips-again-d3s-fx5)); 136 bytes are
   left before the font (171 before the flow-first plan's Task 17, 96 before
   the three-ways plan's Task 2b, 54 before its Task 3), and 40
   after it (`held`, the RAM test's `HELD:` row: [The cartridge's
@@ -853,8 +856,9 @@ one-load image have it): the cartridge, the 16k RAM tape, the 32k+ tape, the boo
   its row must come as $FF (not run) at the suite's entry, as the dead test never tests it: `dprereq`
   writes that on a tape or disk, the hand-over on the cartridge. (Which extra bank is not kept: a BANK 4 bad
   before and good now plays bank 4's code.) A tape's or disk's start clears them all, so a test again starts afresh there.
-- **BANK 4** is the RAM under an XL/XE's OS and a 130XE's four banks (`OK   128K`); a 400/800's and a 16K
-  600XL's NONE; CAN'T TEST with the PIA bad (`OSRAM` 3). BANK 2 bad on an XL/XE with the PIA bad is CAN'T
+- **BANK 4** is the RAM under an XL/XE's OS (`OK   64K`), on a 400/800 the RAM at $C000 where a board has it
+  (`OK   52K`), else NONE, as a 16K 600XL's; a 130XE's four banks are line 12's, an expansion's line 13's ("The
+  room, the board's name and the count", below). CAN'T TEST with the PIA bad (`OSRAM` 3) or the MMU's line (4). BANK 2 bad on an XL/XE with the PIA bad is CAN'T
   TEST too (another ROM or bank may be in there), as on the dead test.
 - **The loader area** (what a one-load image ran in) has no line: its faults are BANK 1's. Each page is saved
   in the font copy's block (`FONT`, tested RAM), so the screen shows no jumble.
@@ -931,7 +935,7 @@ about 3,200 bytes for its texts alone; they have 411 and 847 free).
   set by the menu's 0 and by the long memory test, keeps them all and opens the menu. With no picture there is no menu:
   the tests in order, the end's sound, and any press there, whatever it means on the menu, starts all of it again from the RAM test.
 - **`mdraw`** is one loop over the rows (`bd_menu`, `mkrows.board()`'s): the row's result; `NONE` for a
-  400/800's BANK 4 and BASIC by `MACHINE`, run or not; `CAN'T TEST` where a chip the row needs is BAD and the row's
+  400/800's BANKS 5-8 and BASIC by `MACHINE`, run or not (mkrows.py's `NONE8`); `CAN'T TEST` where a chip the row needs is BAD and the row's
   own result isn't. It counts the bad parts (a row's `PART`: two chips are two, `MANY FAULTS`; two banks are one, the RAM, `FAULT:` and the first's name), and
   leaves what the end plays in `BADMASK`: the RAM banks in +8, test 1's items in +1.
 - **The verdict:** `FAULT: CARTRIDGE`, `MANY FAULTS`, `FAULT:` and the first bad line's name, `NOT ALL TESTED`, `PASS`.
@@ -958,13 +962,15 @@ about 3,200 bytes for its texts alone; they have 411 and 847 free).
 Mike on v0.16.35: "the top line isn't needed and the machine type can be incorporated in the bottom two lines with
 complete control information", then "zero page stack and bank one should be checked and spoken as they are but the
 line could show all three together". The design and what of it is built: `.superpowers/results/ram-expansions/`
-(`design-every-bank.md`, `build-every-bank-diag-report.md`). Built: the room, the board's name, the count for the
-menu's total. Not built: lines 12 and 13 (`BANKS 5-8`, `EXP. RAM`) and their tests, the long test's size, an MMU line
-(branch `every-bank-lines-wip` has the first of these written; the cartridge's bank 0 is 518 bytes too small for it).
+(`design-every-bank.md`, `build-every-bank-diag-report.md`). Built: the room, the board's name, the count, lines 7
+(`MMU`), 12 and 13 (`BANKS 5-8`, `EXP. RAM`) with their tests, a 400/800's `BANK 4`, the long test's size, bank
+and expansion march. Not built: ANTIC's own access to a bank (design step 6), a verdict on the long test's row 0,
+a beep code for the expansion's and the MMU's faults.
 
 - **No title line.** Row 0 is the verdict on every screen, rows 22 and 23 the keys, a part's line one to three
   higher than at v0.16.35 (`rows.txt`'s LINE: PIA 1, the three of row 2, BANK 2 3, BANK 3 4, the OS's 5 to 7,
-  ANTIC 8, GTIA 9, POKEY 10, BANK 4 11, 12 and 13 kept free, BASIC 14, KEYBOARD 15 to PICTURE 20, 21 empty).
+  ANTIC 8, GTIA 9, POKEY 10, BANK 4 11, BANKS 5-8 12, EXP. RAM 13, BASIC 14, KEYBOARD 15 to PICTURE 20, 21 empty;
+  an XL/XE's MMU on 7, where a 400/800 has its OS $F000).
 - **A line of fields** (`rows.txt`'s FIELD: the short name, its column, its result's width): ZP, STACK and BANK 1
   share row 2. A field's result is the short form, `mkrows.ftext`: `OK`, `OK 8K`, `NO RAM`, `UNSTBL`, `BAD` and the
   bad bits as digits, with more than fit the first and a `+` (ZP two digits, the others three: 40 columns, column 38
@@ -991,30 +997,76 @@ menu's total. Not built: lines 12 and 13 (`BANKS 5-8`, `EXP. RAM`) and their tes
   with a store puts `INCOGNITO V..` over the machine's name (`vd_bINCOG`, from `VDB_COL`); with no store the lists
   are ROM, two machines'. The menu prints `bm_tab`'s name by `BOARDID`, right-aligned before the size.
   An Ultimate 1MB is not named: its document gives only zeros to read.
-- **The count** (`common/xr.asm`, 115 bytes copied to $0600 and run there, in a one-load image's library: `XR`,
-  with `ONE16`): `xcount` at every start, after `ucsize`, so the menu has the total when the RAM test is skipped.
-  A value of the bank register (an XL/XE's port B with bit 0 high and bit 4 low; a 400/800's $CFFF, every value) is
-  a real bank when it is not main RAM and no value with one more bit set is the same bank; "the same" is asked with
-  the cell $7FFF, turned over through one value and read through the other, put back at once (rule 1 on an XL/XE
-  with bits 3 and 2 made 01: a 256K Rambo's main group). `X4` ($0361) counts $E3 $E7 $EB $EF, `NXB` ($0362) every
-  other; they are in the OS's IOCB page beside `DTRES`, kept to the menu, and a tape's or disk's start zeroes them
-  (`dprereq`). The menu's total: `RAMK` + 64 with `X4` = 4 + 16 x `NXB`; `RAMK` no longer holds a 130XE's 64K where
-  `XR` is (boot.asm's probe of it is the 8K formats' alone), and a 400/800 with RAM at $C000 adds 4. No walk: an
-  XL/XE's PIA bad, no RAM at $7FFF, the 32k+ tape on a 400/800 (its program is in the window, in a bank that $CFFF
-  can't tell). It ends on main RAM's value: 0 on a 400/800, where a 52K board's byte at $CFFF is left 0. The
-  cartridge's bank 0 has 18 bytes left.
+- **The extra banks** (`common/xr.asm`; in a one-load image's library, `XR`; the cartridge has it in a bank of its
+  own, below). A value of the bank register (an XL/XE's port B with bit 0 high and bit 4 low; a 400/800's $CFFF,
+  every value) is a real bank when it is not main RAM and no value with one more bit set is the same bank; "the
+  same" is asked with the cell $7FFF, turned over through one value and read through the other, put back at once
+  (rule 1 on an XL/XE with bits 3 and 2 made 01: a 256K Rambo's main group). The code is copied to page 6 (`XRAT`;
+  page 7 in the long test, whose log is in pages 5 and 6) and runs there. `xcount` at every start, after `ucsize`:
+  `X4` ($0361) counts $E3 $E7 $EB $EF, `NXB` ($0362) every other; kept to the menu beside `DTRES`; a tape's or
+  disk's start zeroes them (`dprereq`). No walk: an XL/XE's PIA bad or its port B no live port (`xlive`: osoff's
+  two reads), no RAM at $7FFF, the 32k+ tape on a 400/800 (its program is in the window, in a bank that $CFFF
+  can't tell). It ends on main RAM's value, 0 on a 400/800; a 52K board's byte at $CFFF gets its own back (with a
+  card, `NXB` not 0, the register stays 0).
+- **The short test** (`xrun0`, `xstep`; stage2.asm's loop looks for S between two banks): `XR_FILL` writes every
+  byte of a bank with (its page EOR the bank's value) + its place in the page, every real bank, then `XR_READ`
+  reads every one: 15 and 16 cycles a byte, 0.28 s a bank for both. A miss in one of Atari's four, all four
+  there, goes to its bank's entry (5 to 8); any other to the expansion's, `XRIDX` (10), with the first bad bank's
+  value and bits kept (`XBV`, `DT_XRAM`+15) and whether another was bad too (`XMORE`). `XNOFF`: no expansion on a
+  board `BOARDID` reads as an Incognito in its 800 map. Line 13 shows `WRITE n OF N`, `READ n OF N` meanwhile. The
+  32k+ tape's screen is in the window: DMACTL 0 while the banks are tested. `xebanks` (xlram.asm) is the 8K RAM
+  tape's part 3 and the long test's alone now; the 8K tape has line 12 from it and no line 13 (`XRONLY` in
+  mkrows.py: the MMU's and the expansion's rows and texts only where `XR` is).
+- **Lines 7, 12 and 13** (`rows.txt`: MMU, B58, XRAM; results at `DTRES`+30, +31, +32, mkrows.py's `AT`;
+  ramrow.asm's `xrow`). `BANK 4` (line 11) is the main 64K's last part alone: `underos` on an XL/XE, on a 400/800
+  `b4c0`, the same march over $C000-$CEFF where `ramat` finds RAM (`OK   52K`; page $CF is the Axlon register's).
+  A text's runtime parts are in-line marks, `board.asm`'s `bl_j`: $F8 `{off}`, $F9 `{size}`, $FA `{bank}`, $FB
+  `{bits}`; $F7 is every fault text's `BAD: ` in one byte (103 texts: the menu's bank had 44 bytes left without it).
+- **The MMU test** (`mmu`, a copy at `XRAT`, before bank 4): for the OS (bit 0; $C000 and $E000), the self-test
+  (bit 7, $5000), BASIC (bit 1) and an XEGS's game (bit 6; both $A000, the diag cartridge off, not with another
+  cartridge in: `CARTIN`): a byte of the ROM that is no $00 or $FF (sixteen pages looked through: the game starts
+  with 2K of zeros), then with the ROM out $00 and $FF written and read, the byte put back: both as written is
+  RAM beneath, both the ROM's byte `STAYS IN`, $00 and the ROM's byte `AND RAM`, anything else no RAM beneath.
+  Then `X4` of 1 to 3: `BANK SWITCH`. With the line BAD stage 2 tests neither bank 4 nor an extra bank
+  (`OSRAM` 4, `xrow`: `RS_CANT`+1, the menu's `CAN'T TEST: MMU BAD` by rows.txt's NEEDS). FREDDIE has no
+  register: nothing is claimed.
+- **The long test** (tape2/main.asm, `XR` with `BOUNCE`): `showsize` writes row 7 (`800 INCOGNITO 1072K: 48K +
+  EXP. 1024K`); `xebprog` and `xpand` name the bank on row 6; `xpand`, in copy A's half after `xebanks`, marches
+  each real bank that is not one of Atari's four with `march2` (the bank in by `XR_SEL`, main RAM after), its
+  misses to the log's entry 10 (`LOGN` 80), shown as `X$E5 D4` (`X$E5+`: `XMORE`). Not in the refresh check. The
+  images are three or four pages longer.
+- **The cartridge's bank for it** (`cart/xrbank.asm`, `XRBK`, between test 7's bank and the menu's; `build_car`):
+  xr.asm, undercart.asm with ramat.asm, screen.asm for line 13's progress, the font at `SFONT` (the RAM test's page
+  is up while the bank is in). Bank 0 calls it by `XBGO` ($A006: `sta $D500+XRBK`; the bank has `jsr` its entry
+  and `sta $D500` at the next addresses, and bank 0's `rts` follows): lib.asm's `xcount`, `xrun0`, `xstep`, `mmu`,
+  `ucsize`, `undercart` are `ldy #n` and a jump there. A, X, Y and the flags come back. Bank 0 has 136 bytes
+  left, the menu's 40.
+- **Both menus' total** is `mtotal` (system/common.asm): `RAMK` + 64 with `X4` = 4 + 16 x `NXB`; `RAMK` no longer
+  holds a 130XE's 64K where `XR` is (boot.asm's probe of it is the 8K formats' alone), and a 400/800 with RAM at
+  $C000 adds 4. menu8.asm (the boot disk, the 16k system tape) names the board by `BOARDID`; the total on the
+  disk alone (the 16k system tape is a load of its own, with no count).
 - **The simulator** (`sim.py`): the PIA again at $D304-$D3FF (reads and writes); `--incog colleen|colleen-axlon|
   xl1088` ($D383 $A1, $D384 $90 or $80, the rest of $D380-$D3FF the empty bus; a write there prints `incog: WRITE`
   and fails the run; 64 banks by $CFFF, $40 and $80 bank 0, only 0 main RAM); `--axbanks N` (a card of N banks,
   the register's higher bits not decoded, bank 0 main RAM); `--xram rambo256|rambo320|compy320|rambo576|compy576|
   meg1088` (the MiSTer core's `address_decoder.vhdl`: the bank bits, ANTIC by bit 5 or with the CPU, no self-test
-  in a window whose bit 7 is a bank's; the 256K's $8x group main RAM's four blocks); `--pbstuck BIT:LEVEL` (port B
-  as the bank decoder sees it); `--snapram A:B` ($4000-$7FFF of main RAM and every bank at A s against B s).
+  in a window whose bit 7 is a bank's; the 256K's $8x group main RAM's four blocks); `--stuck xN:BIT:LEVEL` (a bit
+  of extra bank N of any of them); `--pbstuck BIT:LEVEL` (port B as the MMU sees it: the banks', the OS's, bit 0,
+  BASIC's, 1, the game's, 6, the self-test's, 7; a read of port B still gives the latch); `--mmufight os|self|
+  basic` (that ROM, out, still answers with the RAM beneath: each bit low if either has it low); `--snapram
+  BANK:LO:HI` (all 64K of main RAM and every bank as the CPU first fetches at LO in that cartridge bank, against
+  the same at HI: not pages 0, 1, 6 and the two counts; with the number of writes to the bank register between).
 - **Checks** (`deadtest.py`): every page check has the new rows (`mkrows.kinds`, the lines' colours; `mkrows.states`,
   a line as its fields come); `op-name-incog-{800,axlon,xl}` the dead test's page with the board's name and no
   write to its registers; `op-join-incog-{800,xl}`, `op-join-xe` and every `op-join-*` the menu's row 23;
-  `xr-count-*` (18 machines: `X4`, `NXB`, `--snapram`'s "the same" over the walk).
-  `sim.py`'s `--auto` knows the end's menu by its first test's line chosen (`zp`, inverse).
+  `xr-count-*` (18 machines: `X4`, `NXB`, `--snapram` between `xcount`'s entry and its end: every byte of main RAM
+  and of every bank the same, the register written where there is a walk and not where there is none);
+  `op-suite-ram-x-*` (the RAM test's page on a 52K 800, an Incognito on, off and with a bad bank, an Axlon card
+  of 8 banks good and with two bad, 256K, 576K, 1088K, a bad bank of an expansion and one of Atari's four on a
+  1088K board), `op-suite-ram-mmu-*` (each MMU text by its fault, an XEGS, a machine with and without BASIC),
+  `op-suite-ram-axlon` (255 banks); the board's pictures 38 to 45. `sim.py`'s `--auto` knows the end's menu by its
+  first test's line chosen (`zp`, inverse). The RAM page's looks may catch one line half written in a run, and the
+  look that has the verdict first may be before the keys (`board_still`, `op_suite_ram`).
 
 ### The ROM map
 

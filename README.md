@@ -218,9 +218,15 @@ longer made.
   (simulator only so far). What to set in their BIOS first:
   [On an upgraded machine](docs/USER-GUIDE.md#on-an-upgraded-machine).
 - **The machine and all its RAM** on the menu's last line (`XL/XE 128K`,
-  `800 INCOGNITO 1072K`): counted bank by bank, a RAM expansion's too, and
-  an Incognito named (simulator only so far). No screen has a title line
-  any more: the top line is the verdict, the bottom two the keys.
+  `800 INCOGNITO 1072K`) and in the long memory test, with the bank it is
+  in: counted bank by bank, a RAM expansion's too, and an Incognito named
+  (simulator only so far). No screen has a title line any more: the top
+  line is the verdict, the bottom two the keys.
+- **Every extra bank tested**, on three lines: `BANK 4` (the main RAM's
+  last part), `BANKS 5-8` (a 130XE's own four) and `EXP. RAM` (an
+  Axlon-type card, an Incognito, a 256K to 1088K XL/XE board), with the
+  bad bank and bit. An XL/XE has an `MMU` line: port B really switches
+  the OS, the self-test and BASIC, and the bank select bits work.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 
