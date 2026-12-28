@@ -408,7 +408,7 @@ s_xof	dta d' OF ',$FF
 ; $E000-$E0FF, a 1200XL's two chips), the self-test (bit 7 low, $5000), BASIC (bit 1 low, $A000) and an XEGS's
 ; game (bit 6 low, $A000), by a copy in low RAM (mm_src; the diag cartridge off for the last two, as undercart;
 ; with another cartridge over them, CARTIN, they are not looked at): with the ROM in, a byte r of the page, or
-; of the fifteen after it, that is no $00 or $FF; with it out, $00 written and read, $FF written and read, the byte put back:
+; of the fifteen after it, that is no $00 or $FF and not the page's high byte (an empty bus reads that, in and out); with it out, $00 written and read, $FF written and read, the byte put back:
 ;   $00 and $FF            RAM beneath, and the ROM went: good (a page that is RAM both ways too: no such ROM)
 ;   r both times           the ROM did not go: STAYS IN
 ;   $00, then r            ROM and RAM answer at once, a low wins: AND RAM
