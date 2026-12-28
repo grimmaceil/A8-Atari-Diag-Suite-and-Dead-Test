@@ -274,16 +274,28 @@ rl_go	lda #LDRIDX
 	sta BANKOVR
 	.endif
 
-	lda MACHINE
-	beq no_os
 	.ifdef SKIPKEY
 	jsr skip2
 	.endif
+	lda MACHINE
+	.ifdef SHLIB		; (a one-load image: xr.asm in its first part)
+	bne e2_os
+	jsr b4c0		; a 400/800's RAM at $C000 (a 52K board) is its bank 4
+	jmp e2_x
+e2_os	jsr underos
+e2_x
+	.ifdef SKIPKEY
+	jsr skip2
+	.endif
+	jsr xrun		; every extra bank: lines 12 and 13
+	.else
+	beq no_os
 	jsr underos
 	.ifdef SKIPKEY
 	jsr skip2
 	.endif
 	jsr xebanks
+	.endif
 no_os
 	.ifdef ROM		; the chips again, as the dead test probes them
 	jsr chips		; (Mike's A 4: a key still goes on past a chip
@@ -463,6 +475,123 @@ DLFETCH	= 1			; (the RAM pieces: the whole loader)
 	icl '../common/pagetest.asm'
 	.endif
 	.endif
+	.ifdef SHLIB
+; xrun: every extra bank (xr.asm, in the image's first part): each real one filled, then each read, about 0.3 s a
+; bank each way; S between two. A miss goes to the errors' tables as merr's: one of Atari's four, all four there, to
+; its bank, 5 to 8; any other to the expansion's entry, XRIDX, its first bad bank's value and bits kept for line 13
+; (XBV, DT_XRAM+15), and that another was bad too (XMORE). ramrow.asm's xrow makes the two lines from that. With an
+; expansion, line 13 says where a pass is: n OF N, once up for the writes and once for the reads (255 banks take 80 s
+; each way; the two words WRITE and READ before it had no room in the cartridge's bank 0).
+XPH	= $94			; the pass: 0 write, 1 read
+XNO	= $95			; the bank's number in it
+xrun	jsr xcount
+	ldx #0
+	stx XPH
+	lda NXB
+	bne xu_f
+	BOARDID
+	cmp #$90
+	bne xu_f
+	inx
+xu_f	stx XNOFF
+xu_ph	lda #0
+	sta XRV
+	sta XNO
+xu_b	jsr XR_NEXT
+	bne *+5
+	jmp xu_e
+	inc XNO
+	lda NXB
+	beq xu_g
+	lda #13
+	ldx #11
+	jsr at
+	lda XNO
+	jsr xu_d
+	lda #<s_xof
+	ldy #>s_xof
+	jsr puts
+	lda X4
+	clc
+	adc NXB
+	jsr xu_d
+	lda #0
+	jsr putc
+xu_g	lda XPH
+	bne xu_r
+	jsr XR_FILL
+	jmp xu_s
+xu_r	jsr XR_READ
+	lda XRE
+	beq xu_s
+	ldx #XRIDX
+	lda X4
+	cmp #4
+	bne xu_x
+	jsr xfour
+	bne xu_x
+	lda XRV			; $E3 $E7 $EB $EF: banks 5 to 8
+	lsr
+	lsr
+	and #3
+	clc
+	adc #5
+	tax
+	bne xu_c		; (always)
+xu_x	lda XBV
+	bne xu_m
+	lda XRV
+	sta XBV
+	lda XRE
+	sta DT_XRAM+15
+	bne xu_c		; (always)
+xu_m	inc XMORE
+xu_c	lda XRE
+	ora BADMASK,x
+	sta BADMASK,x
+	lda XRE
+	ora MBAD,x
+	sta MBAD,x
+	lda ECNTLO,x
+	ora ECNTHI,x
+	bne xu_n
+	lda XRF			; the first error: where, and what
+	sta EADRLO,x
+	lda XRF+1
+	sta EADRHI,x
+	lda XRF+2
+	sta EWROTE,x
+	lda XRF+3
+	sta EREAD,x
+xu_n	clc
+	lda ECNTLO,x
+	adc XRN
+	sta ECNTLO,x
+	lda ECNTHI,x
+	adc XRN+1
+	sta ECNTHI,x
+	bcc xu_s
+	lda #$FF		; (saturates, as merr's)
+	sta ECNTLO,x
+	sta ECNTHI,x
+xu_s
+	.ifdef SKIPKEY
+	jsr skip2
+	.endif
+	jmp xu_b
+xu_e	inc XPH
+	lda XPH
+	lsr
+	bne xu_o
+	jmp xu_ph
+xu_o	rts
+xu_d	sta DVAL
+	lda #0
+	sta DVAL+1
+	jmp putdec
+s_xof	dta d' OF ',$FF
+	.endif
+
 	.ifdef ROM
 ; chips: chipchk (common/chipchk.asm), in test 2's bank (CHIPBK = KBBK:
 ; system/main.asm's CHIPIN; ruling R58 moved it out of this bank, the

@@ -39,6 +39,7 @@ ret
 .endm
 
 ; PRINT row, col, string
+	icl 'boardid.asm'	; (BOARDID: the menu's name for the machine, board.asm's {off})
 .macro PRINT
 	lda #:1
 	ldx #:2

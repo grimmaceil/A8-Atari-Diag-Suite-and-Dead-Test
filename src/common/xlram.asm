@@ -115,14 +115,39 @@ uo_cp	lda (PTR),y
 	inc NBANKS
 	lda #2			; $C000-$CFFF and $D800-$FFFF (MEND $00 = to $FFFF)
 	sta RNGN
-	lda #$C0
-	sta RNGS
 	lda #$D0
 	sta RNGE
 	lda #$D8
 	sta RNGS+1
 	lda #UOEND
 	sta RNGE+1
+	jsr b4m
+uo_back	lda PBSAVE		; the OS back in, and its font
+	sta PORTB
+uo_font
+	.ifndef ROM
+	lda #$E0
+	sta CHBASE
+	.endif
+	rts
+	.ifdef SHLIB
+; b4c0: a 400/800's bank 4 (Mike, 2026-12-28: "Short test doesn't test bank 4 on 800"): RAM at $C000 where a board
+; has it (a 52K machine, an Incognito set so), $C000-$CEFF, nothing switched. Page $CF is left alone: an Axlon-type
+; card's register is $CFFF, and xr.asm leaves that byte 0. OSRAM 2: ramrow.asm's OK 52K.
+b4c0	lda #$C0
+	jsr ramat
+	bcs b4_x
+	lda #2
+	sta OSRAM
+	inc NBANKS
+	lda #1
+	sta RNGN
+	lda #$CF
+	sta RNGE
+	.endif
+; b4m: bank 4 marched and its addresses tested, from $C000 in the ranges set.
+b4m	lda #$C0
+	sta RNGS
 	lda #4
 	sta CURBANK
 	sta BANKOVR
@@ -137,14 +162,7 @@ uo_cp	lda (PTR),y
 	dec INAIA
 	lda #0
 	sta BANKOVR
-uo_back	lda PBSAVE		; the OS back in, and its font
-	sta PORTB
-uo_font
-	.ifndef ROM
-	lda #$E0
-	sta CHBASE
-	.endif
-	rts
+b4_x	rts
 	.endif
 
 ; osoff: the OS ROM out (PORTB bit 0 = 0), port B checked as a live port
@@ -174,6 +192,7 @@ of_no	lda #3
 	sec
 of_x	rts
 
+	.ifndef SHLIB		; (a one-load image's short test: xr.asm, every extra bank; stage2.asm's xrun)
 ; ---------------------------------------------------------------------------
 ; xebanks: 130XE extended RAM. With PORTB bit 4 = 0 the CPU sees extended
 ; bank (bits 2-3) at $4000-$7FFF instead of main RAM. Bit 5 (ANTIC access)
@@ -220,6 +239,8 @@ xe_back	lda #0			; bank 0 is main RAM: no extended RAM
 	sta $4000
 xe_x	rts
 xe_have	inc XERAM
+	lda #4			; (ramrow.asm's line 12 where it has one: Atari's four)
+	sta X4
 	jsr xemain
 	.ifdef XSWEEP
 	jsr xeprog		; its progress line
@@ -356,4 +377,4 @@ xe_val	lda XEBANK		; bank 0-3 -> bits 6-7
 	and #$3F
 	ora CNT
 	rts
-
+	.endif

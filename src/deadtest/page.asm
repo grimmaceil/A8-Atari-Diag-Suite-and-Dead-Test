@@ -700,6 +700,11 @@ pg_on	lda #0
 	sta DTRES,x
 	dex
 	bpl *-7
+	stx DTRES+31		; ($FF: the extra banks' two lines not run, and no bad bank of theirs kept: vars.asm's
+	stx DTRES+32		; DT_B58, DT_XRAM, XBV, XMORE)
+	inx
+	stx DTRES+35
+	stx DTRES+36
 	lda V_ARM
 	eor V_TRY
 	asl

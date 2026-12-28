@@ -76,7 +76,13 @@ dt_lp	lda dt_bad,x
 	sta DTRES,x
 	dex
 	bpl dt_lp
+	stx DT_B58		; ($FF: the extra banks not run, and none counted: xr.asm's block)
+	stx DT_XRAM
 	inx			; (0: OK)
+	stx X4
+	stx NXB
+	stx XBV
+	stx XMORE
 	lda PIABAD
 	bne dt_pk
 	stx DT_PIA

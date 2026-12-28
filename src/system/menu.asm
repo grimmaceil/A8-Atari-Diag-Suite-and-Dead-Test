@@ -15,7 +15,6 @@ MROW	= BSS+$E7		; its entry in bd_tab, and in bd_menu
 MLINE	= BSS+$E8		; its row on the board (BD_*)
 MVER	= BSS+$E9		; the verdict's kind: RS_OK, RS_NONE (not all tested), RS_BAD
 
-	icl '../common/boardid.asm'	; (BOARDID: the menu's name for the machine)
 trun
 	.ifndef ROM		; (the cartridge: each test's bank)
 	jsr tinit
@@ -199,12 +198,27 @@ md_bm	lda MACHINE
 	asl
 	adc MACHINE
 md_bn	sta MROW
-	tay
-	ldx bm_tab,y		; its column with a size of two digits; one left for each more
-	lda RAMK
-	sta DVAL
+	tay			; (bm_tab: its column with a size of two digits; one left for each more)
+	lda NXB			; all its RAM, in K: the main RAM, 64 with Atari's four banks, 16 a bank of an expansion
+	sta DVAL		; (xr.asm's count: X4, NXB)
 	lda #0
+	ldx #4
+md_bx	asl DVAL
+	rol
+	dex
+	bne md_bx
 	sta DVAL+1
+	lda X4
+	cmp #4
+	lda RAMK
+	bcc *+4
+	adc #63			; (C set)
+	clc
+	adc DVAL
+	sta DVAL
+	bcc *+5
+	inc DVAL+1
+	ldx bm_tab,y
 	lda DVAL
 	cmp #100
 	lda DVAL+1

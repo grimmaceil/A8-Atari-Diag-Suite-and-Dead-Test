@@ -16,5 +16,8 @@ LIBBEG
 	.ifdef RAMBOARD
 	icl '../tape1/ramrow.asm'	; (the RAM test's page; the includer has board.asm)
 	.endif
+	.ifdef XR
+	icl '../common/xr.asm'		; (every extra bank: the walk and the test's two passes)
+	.endif
 	.endif
 LIBEND
