@@ -647,6 +647,9 @@ CHECKS = {
     'ram-mmu-os-in': (real_disk, ['--xl', '--osrom', OSXL, '--pbstuck', '0:1'],
                       [(30, " 0|FAULT: MMU\n"), (30, " 7|MMU        BAD: OS STAYS IN\n"),
                        (30, "11|BANK 4     CAN'T TEST\n12|BANKS 5-8  CAN'T TEST\n13|EXP. RAM   CAN'T TEST\n")]),
+    # ... and a 16K 600XL, BASIC in, on a steady bus: its empty $A000 is no game that stays in (op-suite-ram-600xl's)
+    'ram-mmu-600xl': (real_disk, ['--xl', '--osrom', OSXL, '--basic', BASIC, '--ram', '0x4000'],
+                      [(40, " 0|PASS\n"), (40, " 7|MMU        OK\n"), (40, "11|BANK 4     NONE\n12|BANKS 5-8  NONE\n13|EXP. RAM   NONE\n")]),
     'ram-xe-dead': (real_disk, ['--xe', '--osrom', OSXL] + [x for n in range(4) for b in range(1, 9) for x in ('--stuck', f'x{n}:{b}:0')],
                     [(40, " 0|FAULT: BANKS 5-8\n"), (40, " 7|MMU        OK\n"),
                      (40, "12|BANKS 5-8  BAD: BANK 5 BITS 01234567\n13|EXP. RAM   NONE\n")]),
