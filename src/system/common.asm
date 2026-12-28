@@ -604,13 +604,13 @@ ts_1
 	lda SCRON
 	bne ts_on
 	jsr scr_on		; back from full-screen flashes: a plain page
-	lda TEST
+ts_on	lda TEST		; (the name anew each time: on the boot disk this piece shows another's result, test 1's)
 	asl
 	tax
 	lda tnames-2,x
 	ldy tnames-1,x
 	jsr header
-ts_on	lda #23
+	lda #23
 	jsr clrrow
 	lda #22
 	jsr clrrow
@@ -1060,7 +1060,7 @@ s_gq	dta d'LOOKS OK? Y/START/',AR_RT,d'=YES  N/SELECT/',AR_DN,d'=NO',$FF
 tnames	.word s_t1, s_t2, s_t3, s_tjoy, s_tpad, s_tpok, s_t7
 	.ifdef WANT_ROM
 s_t1	dta d'1 ROMS',$FF
-	.elseif [.def MENUCODE] .or [.def RESPAGE]
+	.elseif [.def MENUCODE] .or [.def RESPAGE] .or [.def T1RES]	; (T1RES: the piece with test 1's result names its screen)
 s_t1	dta d'1 ROMS',$FF
 	.else
 s_t1	= 0

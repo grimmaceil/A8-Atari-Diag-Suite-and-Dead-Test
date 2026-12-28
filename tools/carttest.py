@@ -181,6 +181,22 @@ PB_KEEP = {0: 'PB0 (the OS ROM in)', 1: 'PB1 (BASIC out)', 6: "PB6 (the XEGS's g
 PB_XE = {4: "PB4 (the 130XE's CPU on main RAM)", 5: "PB5 (the 130XE's ANTIC on main RAM)"}
 
 
+def dark(screens, events, out):
+    """('fn', ...): the screen block in the window an extra bank comes in at (the 32k+ tape's; the long test's at $7C00): no bank
+    is ever in with the picture on (ANTIC follows the CPU into it on every board but one that leaves it port B's bit 5): at
+    every write that opens an XL/XE's window, port B's bit 4 low, DMACTL is 0. A run that opens it under three times
+    (the count's own) tested no bank: a miss too."""
+    dm, n, bad = 0, 0, []
+    for line, reg, v in events:
+        if reg == 0xD400:
+            dm = v
+        elif reg == 0xD301 and not v & 0x10:
+            n += 1
+            bad += [line] * bool(dm)
+    return [f'{len(bad)} of {n} writes brought a bank in with the picture on, the first at scan line {b}' for b in bad[:1]] + [
+        f'the window opened {n} times: no bank tested'] * (n < 3)
+
+
 def pb_safe(t0, t1):
     """('fn', ...): no PIA write moved an XL/XE's memory controller (the
     flow-first plan's global constraint "every PIA write is failsafe"):
@@ -799,6 +815,13 @@ CHECKS = {
     'rom-builtin': ('diag-8k-02-rom.cas', ['--xl', '--basic', '@BASIC', '--auto'],
                     [(38, 'BASIC      REV A')]),
 
+    # the picture off while a bank is in, the screen block in the window (xr.asm's xrun0, xlram.asm's xesel, the long test's
+    # xpand), on a 256K Rambo, whose ANTIC follows the CPU: the 32k+ tape's RAM test (its block is always there), and the
+    # long test with its block fallen back to $7C00 (mem-xe-scr7c's fault), one pass
+    'x-dark-tape32': ('diag-32k-xl-xe.cas', ['--xl', '--xram', 'rambo256'],
+                      [(40, 'BANKS 5-8  OK   64K\n13|EXP. RAM   OK   128K\n'), ('fn', 40, dark)]),
+    'x-dark-mem': ('diag-16k-memtest.cas', ['--xl', '--xram', 'rambo256', '--stuck', '%04X-4000:1:1' % (membss0() + 0x100)],
+                   [(420, 'PASSES 1'), ('fn', 420, dark)]),
     # the long test on a 130XE whose screen fell back to $7C00 ($2A00-$3FFF
     # bad: from the page above TSTART, both of the screen's first candidates,
     # SCR1 $2C00 and $3C00; $2800 before the flow-first plan's Task 19 made

@@ -231,8 +231,8 @@ pow10hi	.byte >10000,>1000,>100,>10,>1
 ; header: the screen's name, the text at A/Y: no screen has a title line (Mike, 2026-12-28; rows.txt's
 ; [screens]), so it stands at the right edge of row 22, the keys' row, and row 0 is the verdict's or
 ; empty; in inverse video with an inverse blank before it. HDT keeps it: clrrow writes it again whenever row 22 is blanked for new keys (scr_on forgets
-; it: the board's screens have theirs in their keys' texts).
-HDT	= $03C7			; (2; after board.asm's BSCR, BSENT, BFLD: vars.asm's note on $03C0-$03E7)
+; it: the board's screens have theirs in their keys' texts), and so does a load of the next piece or part: the text is
+; gone with its program (dload.asm's dl_go, lscreen.asm). HDT: vars.asm.
 header	sta HDT
 	sty HDT+1
 hd_n	lda DISPOK		; (no display: no screen block and nothing cleared HDT; its text's end, $FF, is looked for

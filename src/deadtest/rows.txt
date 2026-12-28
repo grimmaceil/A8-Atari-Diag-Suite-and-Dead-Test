@@ -150,8 +150,8 @@ GTIA   | COLL   | BAD: COLLISIONS      | bad
 # expansion's K; {off} an Incognito in its 800 map with none: ": OFF IN SET-UP", its extra RAM is off in its BIOS.
 # MMU, an XL/XE's alone, on the row where an 800 has its OS $F000 (Mike: "what about an mmu or freddy test?"): port B's bits
 # really switch the OS, the self-test and BASIC (an XEGS's game with it) out and in with RAM beneath: a ROM that STAYS IN, or
-# answers together with the RAM beneath it (AND RAM); Atari's four banks one to three (BANK SWITCH: a select bit). ANTIC's
-# own access to a bank (bit 5) is not tested: nothing a program can read tells it. With the MMU's line BAD, BANK 4 and the
+# answers together with the RAM beneath it (AND RAM); Atari's four banks one to three (BANK SWITCH: a select bit, or the window
+# open with bit 4 high). ANTIC's own access to a bank (bit 5) is not tested yet. With the MMU's line BAD, BANK 4 and the
 # extra banks are not tested and read CAN'T TEST (NEEDS): a line never blames a part that a bad part above it explains.
 # An AND RAM is the number after its STAYS IN (xr.asm). FREDDIE has no register: no line.)
 B4     | OK     | OK   64K

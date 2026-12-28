@@ -188,6 +188,8 @@ r8sum	sei
 	cld
 	ldx #$FF
 	txs
+	inx			; RAM8's name for the screen: its text is not here (dload.asm's dl_go, which RAM8
+	stx HDT+1		; has no byte for)
 	jsr dsum
 	beq sm_ok
 	inc LOADERR
@@ -826,7 +828,7 @@ s_bank4	dta d'BANK 4 $C000-$FFFF  IN PART 3',$FF
 s_result dta d'RESULT: ',$FF
 	.ifdef DISK
 s_go22	dta d'SPACE/START/',ARB+3,d'=GO ON',$FF	; (stage2.asm's rows)
-s_auto	dta d' OR WAIT 3 CODES',$FF
+s_auto	dta d' OR WAIT 3 CODES     ',$FF	; (to the row's end: over the screen's name, which its 35 columns cut in two)
 s_toggle dta d'T/SELECT/',ARB+1,d'=TONES  F/OPTION/',ARB,d'=FLASH',$FF
 s_own	dta d'OWN RAM $0800-$',$FF
 	.else

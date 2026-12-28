@@ -196,8 +196,10 @@ of_x	rts
 ; ---------------------------------------------------------------------------
 ; xebanks: 130XE extended RAM. With PORTB bit 4 = 0 the CPU sees extended
 ; bank (bits 2-3) at $4000-$7FFF instead of main RAM. Bit 5 (ANTIC access)
-; is kept 1, so ANTIC goes on showing main RAM: the screen stays right even
-; if it is in that window. Banks are charged as 5-8.
+; is kept 1, so on a 130XE ANTIC goes on showing main RAM; a bigger board's
+; ANTIC follows the CPU (a 256K Rambo's: no bit 5), so with the screen block
+; in that window (its last place, $7C00) the picture is off while a bank is
+; in (xesel, xemain), the border alone. Banks are charged as 5-8.
 XEKEEP	= %11100011		; PORTB bits left as they were
 ; The PIA bad: port B isn't touched, and no bank is found.
 ; With main RAM at $4000 (ramat), extended RAM exists if a write with bank 0 in
@@ -363,9 +365,17 @@ xesel	txa
 	ora #$20		; ANTIC: main RAM
 	ora MTMP
 	sta PORTB
-	rts
+	lda SCRPG		; (the screen block in the window, $40-$7F: the picture off)
+	asl
+	bcs xl_r
+	bpl xl_r
+	lda #0
+	sta DMACTL
+xl_r	rts
 xemain	lda PBSAVE
 	sta PORTB
+	lda SCRON		; (the picture again)
+	sta DMACTL
 	rts
 xe_pg0	lda #0
 	sta PTR

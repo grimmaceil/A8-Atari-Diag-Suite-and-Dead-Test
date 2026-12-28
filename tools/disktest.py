@@ -386,6 +386,7 @@ CHECKS = {
     't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:10:1,35:36:0.3',
                                '--con', 'START:30'],
                    [(28, 'OS XL/XE   REV 2             $1F9CD270'), (28, 'RAM NOT TESTED'),
+                    (28, '22|SPACE/START/]=MENU               #1#roms\n'),  # (the result is another piece's: the name its own text)
                     (27, 30, 'COLBK $1C'), (10, 36, '!COLBK $C8'),
                     (36, 48, '0 RAM, BANKS      SKIPPED'), (36, 48, '|NUMBERS AFTER FAIL'),
                     (38, 48, 'RAM NOT TESTED')]),
@@ -643,6 +644,17 @@ CHECKS = {
                                [(44, 62, 'TEST 1 fail'), (62, 70, '!(ANTIC DMA off)'),
                                 (70, 74, '(ANTIC DMA off)')]))
        for w, c, k, j in (('con', ways[0], '', []), ('key', '', ways[1], []), ('s1', '', '', ways[2]))},
+    # The boot disk's RAM page, an XL/XE's line 7 (xr.asm's mmu, in RAM16's library; the cartridge's are deadtest.py's
+    # op-suite-ram-mmu-*): good; the OS's select stuck (sim.py's --pbstuck: the OS stays in), what it switches not tested;
+    # and a 130XE's four banks dead: line 12's, no expansion made of them (xr.asm's rule 3)
+    'ram-mmu-ok': (real_disk, ['--xl', '--osrom', OSXL],
+                   [(30, " 0|PASS\n"), (30, " 7|MMU        OK\n"), (30, "11|BANK 4     OK   64K\n12|BANKS 5-8  NONE\n13|EXP. RAM   NONE\n")]),
+    'ram-mmu-os-in': (real_disk, ['--xl', '--osrom', OSXL, '--pbstuck', '0:1'],
+                      [(30, " 0|FAULT: MMU\n"), (30, " 7|MMU        BAD: OS STAYS IN\n"),
+                       (30, "11|BANK 4     CAN'T TEST\n12|BANKS 5-8  CAN'T TEST\n13|EXP. RAM   CAN'T TEST\n")]),
+    'ram-xe-dead': (real_disk, ['--xe', '--osrom', OSXL] + [x for n in range(4) for b in range(1, 9) for x in ('--stuck', f'x{n}:{b}:0')],
+                    [(40, " 0|FAULT: BANKS 5-8\n"), (40, " 7|MMU        OK\n"),
+                     (40, "12|BANKS 5-8  BAD: BANK 5 BITS 01234567\n13|EXP. RAM   NONE\n")]),
     # An 8K machine's RAM piece has the start test too (the three-ways plan's Task 7: RAM8
     # in two pieces, its S read by INOK): S held from power-on is a key held (HELD: KEY on
     # the RAM test's row 21), never the skip: its RAM test runs to its summary (before:

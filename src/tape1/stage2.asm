@@ -297,25 +297,14 @@ e2_b	ldx #14
 	.ifdef SKIPKEY
 	jsr skip2
 	.endif
-	jsr xrun0		; every extra bank: lines 12 and 13
-	.ifdef ONE32		; (the 32k+ tape's screen is in the window: off while a bank may be in, the border
-	lda X4			; alone; the cartridge's and the others' are below it)
-	ora NXB
-	beq e2_xs
-	lda #0
-	sta DMACTL
-	.endif
-e2_xs	jsr xstep
+	jsr xrun0		; every extra bank: lines 12 and 13 (a screen block in the window: the picture off
+e2_xs	jsr xstep		; meanwhile, the border alone: xr.asm's)
 	beq e2_xd
 	.ifdef SKIPKEY
 	jsr skip2
 	.endif
 	jmp e2_xs
 e2_xd
-	.ifdef ONE32
-	lda SCRON
-	sta DMACTL
-	.endif
 	.else
 	beq no_os
 	jsr underos
@@ -423,7 +412,7 @@ s2_key	lda KBCODE
 s2_s	inc SKIPRAM
 	ldx #$FF
 	txs
-	.ifdef ONE32		; (off while the extra banks were tested)
+	.ifdef XR		; (off while the extra banks were tested, its block in the window: xr.asm's xrun0)
 	lda SCRON
 	sta DMACTL
 	.endif

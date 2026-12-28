@@ -2788,6 +2788,16 @@ def xr_count(x4, nxb, walk, screens, events, out):
         not s or bool(int(s[1])) != walk) + re.findall(r'^incog: .*', out, re.M)[:2])
 
 
+def xr_cfff(screens, events, out):
+    """A 52K board's byte at $CFFF (sim.py's --ramc000 starts it $FC) after the whole RAM test: its own, not the walk's 0."""
+    m = re.search(r'(?m)^BSS \$CF00 \+FF: (\w\w)', out)
+    return [] if m and m[1] == 'FC' and 'BANK 4     OK   52K' in screens[max(screens)] else [
+        f"$CFFF {m and m[1]}, not FC, or no BANK 4 OK 52K:\n{screens[max(screens)]}"]
+
+
+XDEAD = lambda banks: [x for n in banks for b in range(1, 9) for x in ('--stuck', f'x{n}:{b}:0')]       # (130XE extra banks that keep nothing)
+
+
 def xr_span():
     """--snapram's argument: xcount's entry and its end in the cartridge's extra banks' bank (build/cart8m-xr.lab)."""
     text = (BUILD / 'cart8m-xr.lab').read_text(encoding='latin-1') if (BUILD / 'cart8m-xr.lab').exists() else ''
@@ -2803,6 +2813,10 @@ XRCOUNT = {'800': ('800', [], 0, 0), '800-52k': ('800', ['--ramc000'], 0, 0), 'a
            'incog-on': ('800', ['--incog', 'colleen-axlon'], 0, 64), 'xl': ('xl', [], 0, 0), 'xl16k': ('xl', ['--ram', '0x4000'], 0, 0),
            'xl-nopia': ('xl', ['--nopia'], 0, 0), 'xe': ('xl', ['--xe'], 4, 0),
            'xe-alias': ('xl', ['--xe', '--xealias'], 3, 0),
+           # a cell that keeps nothing is no bank (a dead bank's other values are not an expansion's 64), but Atari's four where
+           # the window opens: four, their line's to call BAD; the window open with bit 4 high: not four (1), the MMU's line's
+           'xe-dead': ('xl', ['--xe', *XDEAD(range(4))], 4, 0), 'xe-onedead': ('xl', ['--xe', *XDEAD([2])], 4, 0),
+           'xe-pb4': ('xl', ['--xe', '--pbstuck', '4:0'], 1, 0),
            'rambo256': ('xl', ['--xram', 'rambo256'], 4, 8), 'rambo320': ('xl', ['--xram', 'rambo320'], 4, 12),
            'compy320': ('xl', ['--xram', 'compy320'], 4, 12), 'rambo576': ('xl', ['--xram', 'rambo576'], 4, 28),
            'compy576': ('xl', ['--xram', 'compy576'], 4, 28), 'meg1088': ('xl', ['--xram', 'meg1088'], 4, 60),
@@ -2810,6 +2824,7 @@ XRCOUNT = {'800': ('800', [], 0, 0), '800-52k': ('800', ['--ramc000'], 0, 0), 'a
 CHECKS.update({f'xr-count-{x}': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in NOPICK] + opt + [
     '--pick', 'START:7', '--kb', '21:7:0.1', '--bss', '0x340', '--peek', '0-2F', '--snapram', xr_span()],
     [('fn', 10, functools.partial(xr_count, x4, nxb, x not in ('xl16k', 'xl-nopia')))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
+CHECKS['xr-cfff-52k'] = ('diag-cart-8mbit.car', SUITE + ['--ramc000', '--bss', '0xCF00', '--peek', 'FF-FF'], [('fn', 30, xr_cfff)])
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
                for c in re.findall(r'^([0-9A-F]{8}) \w+ +(?:800|xl) ', '\n'.join(
@@ -3472,12 +3487,20 @@ CHECKS.update({
            # a 130XE's bank select stuck: banks 7 and 8 are one, three of the four: the MMU's fault, no bank tested
            ('mmu-switch', ['--xe', *XL3[1:]], ['--xealias'], 30, {'MMU': 'SWITCH', **MMUBAD}, {}),
            ('mmu-pb2', ['--xe', *XL3[1:]], ['--pbstuck', '2:1'], 30, {'MMU': 'SWITCH', **MMUBAD}, {}),
+           # the window open with PB4 high (the walk finds no bank then: every value's one with bit 4 set is the same bank)
+           ('mmu-pb4', ['--xe', *XL3[1:]], ['--pbstuck', '4:0'], 30, {'MMU': 'SWITCH', **MMUBAD}, {}),
            ('axlon', [], ['--axlon', 'core'], 110, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '4080'}, {}),      # (the MiSTer's 4MB (Axlon): 255 banks)
            ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {'HELD': 'HELD: START'}),
            ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
             {16: 'FIRST $4000  WROTE $00  READ $10', 17: 'ERRORS 65535', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('b2-800', [], ['--stuck', '2:5:1', '--stuck', '2:7:1'], 50, {'B2': 80, 'B4': 'NONE'},
             {16: 'FIRST $4000  WROTE $00  READ $50', 17: 'ERRORS 65535', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
+           # a 130XE's extra banks dead, all four or one: line 12's, every bit; no expansion made of their other values (ERRORS: the
+           # first bad bank's 16K but the 64 bytes written $00; all four: detail.asm's "another bank on this line bad too" hint)
+           ('xe-dead', ['--xe', *XL3[1:]], XDEAD(range(4)), 60, {'B4': 'OK', 'B58': 'BANK5:FF'},
+            {16: 'BANK 5  FIRST $4000  WROTE $A3  READ $00', 17: 'ERRORS 16320', 18: 'SEVERAL BITS: CHIPS OR DATA BUS'}),
+           ('xe-onedead', ['--xe', *XL3[1:]], XDEAD([2]), 60, {'B4': 'OK', 'B58': 'BANK7:FF'},
+            {16: 'BANK 7  FIRST $4000  WROTE $AB  READ $00', 17: 'ERRORS 16320', 18: 'ALL BITS: BOARD, SLOT OR DECODER'}),
            ('xe7', ['--xe', *XL3[1:]], ['--stuck', 'x2:3:1'], 60, {'B4': 'OK', 'B58': 'BANK7:04'},
             {16: 'BANK 7  FIRST $4000  WROTE $AB  READ $AF', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
            # two extra banks, one bit each, the same: no one chip

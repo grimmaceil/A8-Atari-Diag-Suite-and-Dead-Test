@@ -1634,7 +1634,9 @@ xebprog	lda #<s_bank
 ; each; Atari's own four are xebanks'. Row 6 says the bank's value and its place. The misses of all of them go to
 ; one entry of the log, XRIDX (X in its lines), with the first bad bank's value kept (XBV) and whether another
 ; was bad too (XMORE). Not in the refresh check.
-xpand	jsr xrset
+xpand	lda NXB			; (none at the start: no walk again, which would leave its 0 at a 52K board's $CFFF)
+	beq xp_r
+	jsr xrset
 	bcs xp_r
 	lda #0
 	sta XRV
@@ -1675,11 +1677,19 @@ xp_r	rts
 	asl
 	sta RNGE
 	jsr setfmask
-	lda XRV
+	lda SCRPG		; the screen block in the window (its last place, $7C00): the picture off while the
+	asl			; bank is in, as the short test's (xr.asm's xrun0)
+	bcs xp_v
+	bpl xp_v
+	lda #0
+	sta DMACTL
+xp_v	lda XRV
 	jsr XR_SEL
 	jsr march2
 	lda XRM
 	jsr XR_SEL
+	lda SCRON
+	sta DMACTL
 	lda #0
 	sta BANKOVR
 	pla

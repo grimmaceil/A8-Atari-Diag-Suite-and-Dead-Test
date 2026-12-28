@@ -1027,11 +1027,13 @@ long memory test has it on a line of its own with the sum written out
 card's or an Incognito's in an 800 (by the byte at $CFFF), a bigger XL/XE board's (by
 port B). So a 130XE is 64 + 64 = `128K`, a 1088K XL/XE 64 + 64 + 60 x 16, an Incognito
 with its megabyte on 48 + 64 x 16 = `1072K`, the MiSTer's "4MB (Axlon)" 48 + 255 x 16 = `4128K`.
-A bank counts when it is not main RAM and no other value of the switch byte is the same
-bank, so a board of half the size, or one with a select line stuck, shows as the smaller
-size it really gives. An Incognito with its extra RAM off in its BIOS set-up counts
+A bank counts when it is not main RAM, no other value of the switch byte is the same
+bank and it keeps a byte, so a board of half the size, or one with a select line stuck, shows as the smaller
+size it really gives. A 130XE's own four count even when they keep nothing (the window
+opens: they are there, and `BANKS 5-8` calls them `BAD`). An Incognito with its extra RAM off in its BIOS set-up counts
 `48K` (that is how the MiSTer core starts). The count writes one byte in each bank and
-puts it back, a 52K 800's byte at $CFFF too. It runs on the
+puts it back, a 52K 800's byte at $CFFF too (the RAM test and the long test leave it alone as well
+when no card answered). It runs on the
 cartridge, the boot disk (16K and up), the 16k RAM and memory test tapes and the 32k+
 tape (that one on an XL/XE only), not with an XL/XE's PIA bad and not on a machine
 with under 32K. With an XL/XE's PIA bad nothing behind port B can be reached, the RAM
@@ -1473,13 +1475,18 @@ T/SELECT/↓=TONES  F/OPTION/↑=FLASH
   is (`WRITE 12 OF 64`, then `READ 12 OF 64`): a megabyte takes about 20 seconds,
   the MiSTer's "4MB (Axlon)" a minute and a half. S skips between two banks.
   The long memory test marches each bank in full. On the 32k+ tape the screen
-  goes off meanwhile (its picture lies in the window the banks come in at), and
+  goes off meanwhile (its picture lies in the window the banks come in at; so it
+  does on any format, and in the long test bank by bank, when bad RAM lower down
+  has pushed the picture up to $7C00), and
   on a 400/800 that tape tests no extra bank (use the cartridge, the boot disk or
   the 16k tape). The 8k tape's part 3 tests a 130XE's four as before, a march
   and an address test, and has no line for an expansion.
 - **A size smaller than the board's** means some banks are not there for the
   program: a select line of the board stuck (half the banks are then the other
-  half again), or the board set to less. They are not counted and not called bad.
+  half again), the board set to less, or a bank of an expansion that keeps
+  nothing at all (dead or pulled chips: it can't be told from no bank). They are
+  not counted and not called bad. A 130XE's own four are always its four: dead,
+  they are `BANKS 5-8  BAD: BANK 5 BITS 01234567`.
 - **`MMU`** (an XL/XE): port B's bits really switch the OS, the self-test and
   BASIC (on an XE Game System the game too) out and in, with RAM beneath:
   `BAD: OS STAYS IN` (or `SELF-TEST`, `BASIC`: the ROM did not go: the line
@@ -1489,10 +1496,12 @@ T/SELECT/↓=TONES  F/OPTION/↑=FLASH
   or the window open with PB4 high). With the MMU's line bad, `BANK 4` and the
   extra banks are not tested: `CAN'T TEST` (on the menu `CAN'T TEST: MMU BAD`):
   fix the MMU first. A self-test that stays in also makes `BANK 2` red (it sits
-  in bank 2's place): the `MMU` line says why. What it can't tell: a window that
-  never opens (PB4 stuck high) is a machine with no extra RAM, and whether ANTIC
-  follows the CPU into a bank (PB5) is nothing a program can read. A 400/800 has
-  no MMU: that line is its `OS $F000`.
+  in bank 2's place): the `MMU` line says why. A window that is open all the
+  time (PB4 stuck low at the MMU) is `BAD: BANK SWITCH` too: bank 2's place then
+  changes with the bank select bits. What it can't tell: a window that
+  never opens (PB4 stuck high) is a machine with no extra RAM. Not tested yet:
+  whether ANTIC follows the CPU into a bank when PB5 says so (ANTIC's own
+  access). A 400/800 has no MMU: that line is its `OS $F000`.
 - `CAN'T TEST`: on an XL/XE the RAM under the OS and every extra bank are
   switched in through the PIA's port B. The test first reads the port back; if it
   isn't working, `MMU`, `BANK 4` and the two lines below say so instead of

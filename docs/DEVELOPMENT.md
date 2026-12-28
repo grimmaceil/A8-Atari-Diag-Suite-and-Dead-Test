@@ -988,8 +988,12 @@ a beep code for the expansion's and the MMU's faults.
   `{machine} V{version}`. A test not yet on the board (2 to 7, the long test, the 8K tapes' pages, `menu8.asm`)
   calls `header` (`screen.asm`), which writes its name there in inverse with an inverse blank before it and keeps
   it in `HDT` ($03C7): `clrrow` of row 22 writes it again (and so uses SPTR and moves CUR), only with a display
-  (`DISPOK`: with none nothing clears `HDT`, and its text's end is looked for; the 32k+ tape with GTIA out hung there). The 8K RAM tape's
-  summary fills row 22 with its keys, the name gone; test 7's modes page, whose row 22 is a bitmap, has its name on
+  (`DISPOK`: with none nothing clears `HDT`, and its text's end is looked for; the 32k+ tape with GTIA out hung there). `HDT`
+  never outlives its text: `scr_on` forgets it, and so does every load of the next piece or part (dload.asm's
+  `dl_go`, lscreen.asm; RAM8, full to the byte, leaves it to its summary's piece, `r8sum`): the boot disk's test 1
+  result is the CONSOLE piece's, which drew the ROM piece's address as its own text (`t1-skipram`'s row 22), so
+  `tshow` names the screen anew each time and CONSOLE has test 1's name (`T1RES`). The 8K RAM tape's
+  summary and the boot disk's 8K one while it counts fill row 22 with their keys, the name gone; test 7's modes page, whose row 22 is a bitmap, has its name on
   its own first line. Test 1's own lines are under BASIC's now: the CRC32s on 16 to 18 (an XL/XE's game 19), its
   own copy on 20.
 - **The board's name** (`rows.txt`'s [boards], `common/boardid.asm`'s `BOARDID`): an Incognito, by two reads of
@@ -1000,7 +1004,9 @@ a beep code for the expansion's and the MMU's faults.
   An Ultimate 1MB is not named: its document gives only zeros to read.
 - **The extra banks** (`common/xr.asm`; in a one-load image's library, `XR`; the cartridge has it in a bank of its
   own, below). A value of the bank register (an XL/XE's port B with bit 0 high and bit 4 low; a 400/800's $CFFF,
-  every value) is a real bank when it is not main RAM and no value with one more bit set is the same bank; "the
+  every value) is a real bank when it is not main RAM, no value with one more bit set is the same bank and its
+  cell keeps a byte (rule 3: a dead bank's every value passes the first two, 64 "banks" on a 130XE; Atari's four
+  on an XL/XE stay banks without it, for line 12 to call BAD); "the
   same" is asked with the cell $7FFF, turned over through one value and read through the other, put back at once
   (rule 1 on an XL/XE with bits 3 and 2 made 01: a 256K Rambo's main group). The code is copied to page 6 (`XRAT`;
   page 7 in the long test, whose log is in pages 5 and 6) and runs there. `xcount` at every start, after `ucsize`:
@@ -1008,14 +1014,20 @@ a beep code for the expansion's and the MMU's faults.
   disk's start zeroes them (`dprereq`). No walk: an XL/XE's PIA bad or its port B no live port (`xlive`: osoff's
   two reads), no RAM at $7FFF, the 32k+ tape on a 400/800 (its program is in the window, in a bank that $CFFF
   can't tell). It ends on main RAM's value, 0 on a 400/800; a 52K board's byte at $CFFF gets its own back (with a
-  card, `NXB` not 0, the register stays 0).
+  card, `NXB` not 0, the register stays 0), and with no bank found nothing walks again (`xrun0`'s `XPH` $FF, the
+  long test's `xpand`: `xr-cfff-52k`). An XL/XE's window open with bit 4 high (`--pbstuck 4:0`): main RAM's $7FFF
+  is another cell with bits 3 and 2 turned over, and rule 2 threw every value out: `X4` 1, the MMU line's `BANK
+  SWITCH` (`xr-count-xe-pb4`, `op-suite-ram-mmu-pb4`).
 - **The short test** (`xrun0`, `xstep`; stage2.asm's loop looks for S between two banks): `XR_FILL` writes every
   byte of a bank with (its page EOR the bank's value) + its place in the page, every real bank, then `XR_READ`
   reads every one: 15 and 16 cycles a byte, 0.28 s a bank for both. A miss in one of Atari's four, all four
   there, goes to its bank's entry (5 to 8); any other to the expansion's, `XRIDX` (10), with the first bad bank's
   value and bits kept (`XBV`, `DT_XRAM`+15) and whether another was bad too (`XMORE`). `XNOFF`: no expansion on a
-  board `BOARDID` reads as an Incognito in its 800 map. Line 13 shows `WRITE n OF N`, `READ n OF N` meanwhile. The
-  32k+ tape's screen is in the window: DMACTL 0 while the banks are tested. `xebanks` (xlram.asm) is the 8K RAM
+  board `BOARDID` reads as an Incognito in its 800 map. Line 13 shows `WRITE n OF N`, `READ n OF N` meanwhile. A
+  screen block in the window (`SCRPG` $40-$7F: the 32k+ tape's always, any format's with the blocks below bad):
+  DMACTL 0 from `xrun0`, its walk too, to `xstep`'s end or S (`skip2`); the long test's `xpand` and xlram.asm's
+  `xesel`/`xemain` the same, bank by bank (carttest.py's `x-dark-tape32`, `x-dark-mem`: no write opens the window
+  with DMACTL not 0, on a 256K Rambo, whose ANTIC follows the CPU). `xebanks` (xlram.asm) is the 8K RAM
   tape's part 3 and the long test's alone now; the 8K tape has line 12 from it and no line 13 (`XRONLY` in
   mkrows.py: the MMU's and the expansion's rows and texts only where `XR` is).
 - **Lines 7, 12 and 13** (`rows.txt`: MMU, B58, XRAM; results at `DTRES`+30, +31, +32, mkrows.py's `AT`;

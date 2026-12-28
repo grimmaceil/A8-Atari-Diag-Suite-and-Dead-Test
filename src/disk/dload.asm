@@ -212,7 +212,12 @@ dl_s2	dec DLDR+[dl_cnt-dl_src]
 	bne dl_go
 	rts			; dfetch: back to the caller
 	.endif
-dl_go	jmp (DLDR+[dl_vec-dl_src])
+dl_go
+	.if [.not .def DLBOOT] .and [.not .def R8TEST]
+	lda #0			; the screen's name goes with the piece that had its text (screen.asm's HDT: the next
+	sta HDT+1		; piece's clrrow of row 22 drew what lay there now, or never found its end). RAM8
+	.endif			; has no byte left for it: its summary's piece does it at its start (r8sum)
+	jmp (DLDR+[dl_vec-dl_src])
 
 ; A sector that won't read (the OS's SIO has tried it again already): red,
 ; a low tone (on the console speaker too: dl_in) and the message; SPACE,

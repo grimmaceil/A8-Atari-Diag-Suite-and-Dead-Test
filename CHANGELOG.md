@@ -17,7 +17,8 @@ name, and the dead test's screen shows it at the right of its bottom line.
       three tests, three results, three phrases and bank 1's code.
     - **The machine and all its RAM** stand at the right of the menu's last line: `400/800 48K`,
       `XL/XE 128K`. The size is counted bank by bank, an Axlon-type card's, an Incognito's and a bigger
-      XL/XE board's banks too (`800 INCOGNITO 1072K`); the count puts back every byte it turns over.
+      XL/XE board's banks too (`800 INCOGNITO 1072K`); the count puts back every byte it turns over, and a 52K 800's
+      byte at $CFFF stays its own through the RAM test and the long test.
     - **An Incognito is named** there and on the dead test's bottom line (`INCOGNITO V0.16.N`), found by
       two reads, never a write.
     - Test 1's CRC32 lines are under `BASIC`'s line now.
@@ -27,14 +28,17 @@ name, and the dead test's screen shows it at the right of its bottom line.
       Axlon-type card's and an Incognito's by $CFFF, a 256K to 1088K XL/XE board's by port B, with its size
       (`OK   1024K`) or the first bad bank and its bits (`BAD: BANK $E5 BIT 4`). An Incognito with its extra
       RAM off in its BIOS: `NONE: OFF IN SET-UP`, grey. Each extra bank gets a short write and read with its
-      address in every byte; the test writes every byte of every extra bank, so a RAM disk there is lost.
+      address in every byte; the test writes every byte of every extra bank, so a RAM disk there is lost. A
+      bank that keeps nothing is no bank of an expansion; a 130XE's four dead banks are `BANKS 5-8  BAD`. With
+      the picture's memory in the banks' window ($7C00, the 32k+ tape) the screen is off while a bank is in.
     - **The long memory test says how much RAM it tests and where it is**: `800 INCOGNITO 1072K: 48K +
       EXP. 1024K` under its `NOW:` line, which names the bank (`BANK 7, 3 OF 4`, `EXP. RAM BANK $E5, 38 OF
       64`). It marches every bank of an expansion too; the log's `X$E5 D4` line is such a bank's.
     - **An `MMU` line on an XL/XE**, where an 800 has its `OS $F000`: port B's bits must switch the OS, the
       self-test and BASIC (an XEGS's game) out and in with RAM beneath (`BAD: OS STAYS IN`, `BAD: OS AND
       RAM`), and Atari's four banks must be four or none (`BAD: BANK SWITCH`). With it bad, `BANK 4` and the
-      extra banks read `CAN'T TEST`. ANTIC's own access to a bank is not tested (no program can read it).
+      extra banks read `CAN'T TEST`. A window open all the time (PB4) is `BAD: BANK
+      SWITCH` too. ANTIC's own access to a bank (PB5) is not tested yet.
       FREDDIE has no register and no line; the guide says what its faults look like.
     - The boot disk's menu has the machine, the board and the total too; the 16k system tape's the machine
       or the board.

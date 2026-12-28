@@ -17,6 +17,7 @@ ATRACT	= $4D
 	sei
 	lda #0
 	sta ATRACT
+	sta HDT+1		; (the screen's name goes with this part, its text's: dload.asm's dl_go)
 	sta CUR
 	sta CUR+1
 	ldx SCRON

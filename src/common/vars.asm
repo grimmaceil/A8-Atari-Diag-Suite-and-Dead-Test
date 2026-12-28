@@ -234,6 +234,8 @@ DLANY	= $03C3		; makes from INSTAT (insamp.asm, DISK) and every piece's
 			; and put back, which no piece loads over (they start at
 			; $0800: mkatr.py's layout stops otherwise), no test
 			; writes, and the OS writes only for P:
+HDT	= $03C7			; screen.asm's header: the screen's name, its text's address (2; high 0: none; after
+			; board.asm's BSCR, BSENT, BFLD). Here for the loaders, which forget it
 ; The 8K tapes in parts (PARTS, the three-ways plan's Task 8: 8K won't hold
 ; a tape's tests with the start test and the three ways' reads, so each is a
 ; start part the OS boots, common/part1.asm, and its program, loaded over

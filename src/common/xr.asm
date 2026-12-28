@@ -10,7 +10,10 @@
 ; Axlon-type card's, an Incognito's in its 800 map). No size is taken from a list: a value is a REAL BANK when
 ;   1. it is not main RAM (its cell changes nothing in main RAM's), and
 ;   2. no value with one more bit set is the same bank (so of the values that pick one bank the highest counts:
-;      its unused bits are 1, on an XL/XE BASIC and the self-test out and ANTIC in main RAM).
+;      its unused bits are 1, on an XL/XE BASIC and the self-test out and ANTIC in main RAM), and
+;   3. its cell keeps a byte: one that keeps nothing (a bank's chips dead or out: every one of its values passes
+;      rules 1 and 2, 64 of them on a 130XE) is no bank. But Atari's four on an XL/XE: the window opens there, so
+;      they are banks, for their line to call BAD (a 130XE's four all dead: BANKS 5-8, never a 64K machine).
 ; "The same bank" is asked with one cell, $7FFF: read through one value, turned over through the other, read
 ; again, put back at once. The cell is past a screen block's text at $7C00 and outside $5000-$57FF, where a low
 ; bit 7 brings the self-test in. Rule 1 on an XL/XE asks with the value's bits 3 and 2 made 01: a 256K Rambo's
@@ -133,7 +136,13 @@ xn_b	lda XRB
 	bne xq_next		; a value above is this bank
 xn_k	lsr XRB
 	bne xn_b
-	lda XRV
+	lda XRV			; rule 3: turned over through the value itself, it reads turned over
+	tay
+	jsr XRAT+xr_same-xr_src
+	bne xn_v
+	jsr xfour		; (main RAM is in, and so the library, which the window can hold)
+	bne xq_next
+xn_v	lda XRV
 xn_x	rts
 xr_main	lda XRM
 	jmp XR_SEL
@@ -201,7 +210,10 @@ xr_len	= *-xr_src
 ; xcount: the walk: X4, how many of Atari's four are real banks, and NXB, the expansion's. At every start
 ; (tape1/main.asm: the menu's total needs them when the RAM test is skipped) and before the test (xrun0). XRV 0
 ; after it. A 400/800's byte at $CFFF is kept: it is the register's, 0 after the walk, or with no card a 52K
-; board's RAM, which gets its byte back. C set: no walk (xrset's).
+; board's RAM, which gets its byte back (and no bank found is no walk again: xrun0, the long test's xpand).
+; An XL/XE's window open with bit 4 high (PB4 stuck low at the MMU): main RAM's $7FFF is then another cell with
+; bits 3 and 2 turned over, and the walk found nothing (rule 2: every value's one with bit 4 set is the same
+; bank): X4 1, not four, which is mmu's BANK SWITCH, never a good 64K machine. C set: no walk (xrset's).
 xcount	lda #0
 	sta X4
 	sta NXB
@@ -220,12 +232,20 @@ xc_n	jsr XR_NEXT
 	bne xc_n		; (255 at most)
 xc_e	pla
 	ldx MACHINE
-	bne xc_k
+	bne xc_w
 	ldx NXB
 	bne xc_k
 	sta $CFFF
 xc_k	clc
 xc_x	rts
+xc_w	lda XRM
+	eor #$0C
+	tay
+	eor #$0C
+	jsr XRAT+xr_same-xr_src
+	bne xc_k
+	inc X4			; (0 till now)
+	bne xc_k		; (always)
 ; xfour: is XRV one of Atari's four, $E3 $E7 $EB $EF on an XL/XE? Z: yes.
 xfour	lda MACHINE
 	eor #1
@@ -239,15 +259,27 @@ xo_x	rts
 ; The short test of every extra bank (stage2.asm's loop; S is looked for between two banks there): each real
 ; one filled, then each read, about 0.3 s a bank each way.
 ;   xrun0   the walk again and the test's start; XNOFF: no expansion on an Incognito in its 800 map (by
-;           BOARDID's reads): its extra RAM is off in its set-up
+;           BOARDID's reads): its extra RAM is off in its set-up. With the screen block in the window (SCRPG
+;           $40-$7F: the 32k+ tape's always, any format's where the blocks below it are bad) the picture is off
+;           from here, the walk's banks too, till xstep is done (or S: stage2.asm's skip2), the border alone:
+;           ANTIC shows the bank that is in, on every board but one that leaves it bit 5
 ;   xstep   the next bank's write, and with every bank written the next one's read. Z: every bank read: done
 ; A miss goes to the errors' tables as merr's: one of Atari's four, all four there, to its bank, 5 to 8; any
 ; other to the expansion's entry, XRIDX, its first bad bank's value and bits kept for line 13 (XBV, DT_XRAM+15),
 ; and that another was bad too (XMORE). ramrow.asm's xrow makes the two lines from that. With an expansion,
 ; line 13 says where a pass is: WRITE n OF N, then READ n OF N (255 banks take 80 s each way).
-xrun0	jsr xcount
-	lda #0			; (no walk: XPH $80, and xstep is done at once: XR_NEXT is not there)
-	ror
+xrun0	lda SCRPG
+	asl
+	bcs xu_i
+	bpl xu_i
+	lda #0
+	sta DMACTL
+xu_i	jsr xcount
+	lda X4			; no bank (no walk too): XPH $FF, and xstep is done at once: XR_NEXT may not be there,
+	ora NXB			; and a walk again would leave its 0 at a 52K board's $CFFF
+	cmp #1
+	lda #$FF
+	adc #0
 	sta XPH
 	ldx #0
 	stx XNO
@@ -270,7 +302,9 @@ xstep	bit XPH
 	inc XPH
 	sta XNO
 	bne xstep		; (always: XPH 1)
-xu_z	lda #0
+xu_z	lda SCRON		; (the picture again: xrun0)
+	sta DMACTL
+	lda #0
 	rts
 xu_b	inc XNO
 	lda NXB
@@ -375,10 +409,9 @@ s_xof	dta d' OF ',$FF
 ;   $00, then r            ROM and RAM answer at once, a low wins: AND RAM
 ;   anything else          no RAM beneath (a 16K 600XL): good, BANK 4 says NONE
 ; A ROM that never comes in is its own line's to say. Then the banks, from the walk: Atari's four must be four
-; or none (one to three: a select bit, PB2 or PB3, stuck, or the window open with bit 4 high): BANK SWITCH.
-; The first fault found is the line's. CAN'T TEST with the PIA bad (no port B). ANTIC's own access to a bank
-; (bit 5) is not looked at: no register tells a program what ANTIC fetched. With the line BAD, stage 2 tests
-; neither bank 4 nor an extra bank: CAN'T TEST.
+; or none (one to three: a select bit, PB2 or PB3, stuck; or the window open with bit 4 high, xcount's 1): BANK
+; SWITCH. The first fault found is the line's. CAN'T TEST with the PIA bad (no port B). ANTIC's own access to a
+; bank (bit 5) is not tested yet. With the line BAD, stage 2 tests neither bank 4 nor an extra bank: CAN'T TEST.
 MMP	= XRS			; the page looked at (2, XRW with it: its low byte 0)
 MMI	= XRT			; port B with the ROM in, and
 MMO	= XRC			; out
