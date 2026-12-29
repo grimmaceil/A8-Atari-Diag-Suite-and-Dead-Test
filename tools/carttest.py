@@ -1440,7 +1440,7 @@ CHECKS = {
     # is short and high, G5 (780 Hz, the charge's last note's pitch) for
     # 0.2 s, one per bank tested, 2 s after the charge (and again 5 s after
     # them): the 32K tape's RAM summary on a good 48K 400/800 (three banks,
-    # the charge from 15.40 s) and on XL3 (four, from 19.98 s), measured;
+    # the charge from 14.99 s) and on XL3 (four, from 19.81 s), measured;
     # never a long beep at 438 Hz (AUDF1 72) in the pass, the fault's
     # "where" beep, which v0.16's pass beep was (0.6 s). Its window and its
     # pin from the file (the signals' Task 15: a --signals v16 build's
@@ -1473,7 +1473,7 @@ CHECKS = {
                                    sig_notes(3) + sig_notes(4, 'suite', n=n)),
                              *([] if sig_audf('passbeep') == sig_audf('long') else
                                [('ev', t, t + 15, 0xD200, sig_audf('long'), 'max', 0)])])
-       for x, m, t, n in (('', [], 15, 3), ('-xl', XL3, 19.5, 4))},
+       for x, m, t, n in (('', [], 14.7, 3), ('-xl', XL3, 19.5, 4))},
     **{f'rep-closer{x}': ('diag-32k-xl-xe.cas', m + ['--stuck', '3:5:0'],
                           [notes(t, round(t + 1 + sig_span(20, 'suite', n=3, d=4), 2),
                                  sig_notes(20, 'suite', n=3, d=4)),

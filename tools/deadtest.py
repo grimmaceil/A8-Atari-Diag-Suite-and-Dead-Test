@@ -3202,7 +3202,7 @@ def op_suite_page(machine, screens, events, out):
     """Every screen of the suite: no title line (row 0 the verdict's or empty, never an inverse bar), a name or keys on row 22
     or 23; the menu's row 23, and row 22 of every other page of the board, ends with the machine and its RAM; no FOUND line, no CHAR ROM
     line, and no chip named but on the menu, at any look. (The run's final screen, printed under the last look, is another moment's.)"""
-    miss, n, menus = [], 0, 0
+    miss, n, menus, part = [], 0, 0, None
     for t, sc in sorted(screens.items()):
         rows = [ln for ln in sc.split('--- final screen')[0].splitlines() if re.match(r'[ \d]\d\|', ln)]
         keys = {ln[:2]: ln[3:] for ln in rows if ln[:2] in ('22', '23')}
@@ -3213,12 +3213,16 @@ def op_suite_page(machine, screens, events, out):
         menu = keys.get('23', '').startswith(mkrows.table()['lines']['PICK'][:8])
         if menu or re.search(r'^21\|.* (RAM TEST|TEST \d: \w+)$', sc, re.M):     # (the board's: the menu, and a test's page with its name on row 21)
             menus, chips, at = menus + menu, '' if menu else chips, '23' if menu else '22'
-            if not re.search(rf' {re.escape(machine)} \d+K$', keys.get(at, '')):
-                miss.append(f"{t} s: {keys.get(at)!r}: no {machine} and its RAM")
+            whole = re.search(rf' {re.escape(machine)} \d+K$', keys.get(at, ''))
+            if part and not (whole and keys[at].startswith(part[0])):
+                miss.append(part[1])
+            part = None if whole else (keys.get(at, ''), f"{t} s: {keys.get(at)!r}: no {machine} and its RAM")     # (a look as the row
+            #   is drawn: its beginning, and the next look has it all)
         elif keys.get('22', '').rstrip().endswith('#menu'):     # (the old menu, the boot disk's and the 16k system tape's: the machine at its row's left)
             menus += 1
             miss += [f"{t} s: {keys['22']!r}: no {machine}"] * (not keys['22'].startswith(machine + ' '))
         miss += [f'{t} s: {ln!r}' for ln in rows if re.search(r'FOUND: |CHAR ROM|DEAD TEST|\((PIA|GTIA|POKEY)\)' + chips, ln, re.I)]
+    miss += [part[1]] if part else []
     return miss[:8] + ['no screen of the suite'] * (n < 5) + ['no menu'] * (not menus)
 
 

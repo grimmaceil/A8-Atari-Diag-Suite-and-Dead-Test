@@ -601,7 +601,8 @@ def _nopic(t1, nt, screens, events, out, end=None):
     $F0, tests 1-6 less nt) and none whose part is out (nt: NTRUN's, and 7, which needs the
     picture). The results reached: TEST 8, or the menu since (MMODE 0: with no picture the
     menu comes only after the results, final's go-on; with no input left at all its NOIN
-    runs the tests again). From --peek E0-F0."""
+    runs the tests again). A test picked there clears its own bit until it ends again (menu8.asm's mr_t, tend): in the
+    menu (MMODE 0, TEST under 8) the test running is not missed. From --peek E0-F0."""
     m = re.search(r'^BSS \$[0-9A-F]{4} \+E0:((?: [0-9A-F]{2}){17})', out, re.M)
     if not m:
         return ['no peek of BSS $E0-$F0 in the output (--bss, --peek E0-F0)']
@@ -610,7 +611,7 @@ def _nopic(t1, nt, screens, events, out, end=None):
     # (end: the 32k+ tape's own look at the end, in place of TEST: the same menu, no bank to see it by, and TEST is the round's
     # after it)
     again = len(re.findall(rf' s bank {_menubk()}\b', next((ln for ln in out.splitlines() if ln.startswith('cartridge:')), ''))) > 1
-    need = 0x3F & ~nt & ~again
+    need = 0x3F & ~nt & ~again & ~(0 if t[15] or not 0 < t[0] < 8 else 1 << t[0] - 1)
     return ([f'by {t1} s: never the results page (TEST {t[0]}, not 8; MMODE {t[15]}, not 0)']
             * (t[0] != 8 and t[15] != 0 and not again and not end)
             + (end(events) if end else [])
@@ -1082,10 +1083,11 @@ def _nocount(t1, screens, events, out):
 
 
 def _countseen(screens, events, out):
-    """The count on the screen: its line, 15 down to 0, nothing skipped, then the test's result."""
+    """The count on the screen: its line, from 15 (or 14) down to 0, at most two less a look (the looks are 2 s apart),
+    then the test's result."""
     n = [int(m[1]) for t, sc in sorted(screens.items()) for m in re.finditer(r'(?m)^16\|NO START OR STICK: GOING ON IN (\d+)$', sc)]
     seen = [a for a, b in zip(n, [None] + n) if a != b]
-    return [f'the count on the screen: {seen}'] * (not set(range(1, 16)) <= set(seen) or seen != sorted(seen, reverse=True)) + \
+    return [f'the count on the screen: {seen}'] * (not seen or seen[0] < 14 or seen[-1] or any(not 0 < a - b <= 2 for a, b in zip(seen, seen[1:]))) + \
         ['no result of test 2'] * (not any('INVERSE = PRESSED' in sc for sc in screens.values()))
 
 
