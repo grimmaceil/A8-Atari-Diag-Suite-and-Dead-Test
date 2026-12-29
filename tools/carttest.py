@@ -872,6 +872,9 @@ CHECKS = {
                                     ('-basic', 'cfff', 'diag-16k-memtest.cas', ['--basic', '@BASIC'], 0, 160, 2),
                                     ('-cart', 'core', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 0, 190, 1),
                                     ('-cart-basic', 'cfff', 'diag-cart-8mbit.car', [*GO8M, '--basic', '@BASIC', '--auto', '--walk', '9'], 0, 190, 1))},
+    # a select bit of the card stuck (--axstuck): said from the first pass on, red, the summary's too, and no pass of its own
+    **{f'mem-axlon-sel{n}': (f, ['--axlon', 'cfff', '--axbanks', '8', '--axstuck', '0:1'] + a, [(t, 'EXP. RAM   BAD: BANK SWITCH'), (t, '!X$'), ('ev', t0, t, 0xD01A, 0x34, 'min', 1)])
+       for n, f, a, t0, t in (('', 'diag-16k-memtest.cas', [], 0, 20), ('-cart', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 40, 60))},
     'mem-axlon-bit': ('diag-16k-memtest.cas', ['--axlon', 'core', '--axbanks', '8', '--stuck', 'ax:3:1'],
                       [(250, 'B2 D2  FIRST 1  FAILED 2/2'), (250, 'X$FF+ D2  FIRST 1  FAILED 2/2'), *((250, f'!B{b} D') for b in (1, 3, 4, 9)), (250, '!B2 D1')]),     # (a pass with every byte of eight banks bad: 116 s)
     # ... the RAM test's tapes and the 8K memory test: guards. The RAM test asks for no bank, its own writes to page $0F
@@ -1351,7 +1354,8 @@ CHECKS = {
                              (90, '! 0|PASS'), (90, ' 0|NOT ALL TESTED'),
                              (15, 30, 'COLBK $1C'),
                              *([('ev', 15, 30, 0xD200, 79, 'min', 1)] if sig_sound(7) else
-                               [notes(15, 30, sig_notes(7)), ('ev', 15, 30, 0xD200, 79, 'max', 0)]),
+                               [notes(14.5, 30, sig_notes(7)), ('ev', 14.5, 30, 0xD200, 79, 'max', 0)]     # (0.2 s sooner than v0.16.38's: xr.asm longer, less RAM left to march)
+                               ),
                              ('ev', 15, 19, 0xD01A, 0x00, 'max', 0),
                              (90, 'OS         OK   REV 3\n'), (90, "SELF-TEST  CAN'T TEST\n"),
                              (90, ' 0|NOT ALL TESTED\n'),
@@ -1524,7 +1528,7 @@ CHECKS = {
     # rep-items-3-xl holds the XL/XE's rhythm
     'rep-items-3-spk': ('diag-32k-xl-xe.cas', ['--nopokey', '--stuck', '3:5:0', '--stuck', '3:6:0',
                                                '--stuck', '3:7:0'],
-                        [spknotes(23.1, round(24.1 + notes_span(RI3), 2),     # (Task 9b: the doom
+                        [spknotes(22.6, round(24.1 + notes_span(RI3), 2),     # (Task 9b: the doom
                                   # at 23.60 s, measured, as before Task 19: the three-ways start
                                   # test asks POKEY first, so its bus is no held key, no 2 s warning)
                                   sig_speaker_items(20, [dict(n=3, d=d) for d in (4, 5, 6)]))]),
@@ -1572,7 +1576,7 @@ CHECKS = {
     # says so). The release disk (diag-disk.atr: the slow patterns too).
     # rep-final-banks-disk: rep-final-banks' faults, banks 2 and 3 D4 at 0
     # (all of them: no piece and no screen is there); START at the RAM
-    # summary (up from 33.0 s; 38.0 s on XL3), test 1 NOT JUDGED (the
+    # summary (up from 33.0 s; 38.0 s on XL3; past 35 and 40 s since the bank select's test: RAM16 two sectors longer, all a second later), test 1 NOT JUDGED (the
     # notice from 44.37 s; 49.07 s), START the menu, 8 the results and the
     # final: the doom (from 62.38 s; 67.37 s, measured: 0.22 s later than
     # with V16CODES, RESULTS two sectors longer), 2 long and the closer, 3
@@ -1596,7 +1600,7 @@ CHECKS = {
                                                           '--kb', f'35:{k}:0.3'],
                                     [(k + 1, k + 9, '0 RAM, BANKS      fail 2 3'),
                                      notes(t, round(t + 5 + notes_span(RFB), 2), RFB, quiet=True)])
-       for x, m, s1, s2, k, t in (('', [], 35, 49, 57, 58), ('-xl', XL3, 40, 54, 62, 63))},
+       for x, m, s1, s2, k, t in (('', [], 36, 50, 58, 59), ('-xl', XL3, 41, 55, 63, 64))},
     **{f'rep-t1-final-disk{x}': ('diag-disk.atr', m + ['--romflaky', flaky, '--con', f'START:{st}',
                                                        '--kb', f'35:{st + 8}:0.3'],
                                  [(t1 + 2, f'TEST 1 fail, ITEMS {its}'),

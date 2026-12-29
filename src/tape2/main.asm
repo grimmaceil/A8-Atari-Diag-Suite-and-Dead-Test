@@ -211,7 +211,11 @@ cl_log	sta FIRSTLO,x
 	lda DISPOK		; no video check here: the display checks passing
 	sta VIDEOOK		; counts as the picture confirmed (report.asm)
 	.ifdef XR
-	jsr xcount		; every extra bank: X4, NXB (row 7's total; each pass walks them again)
+	.ifndef CART
+	lda #$FF		; (the cartridge's: the menu's)
+	sta DT_XRAM
+	.endif
+	jsr xcount		; every extra bank: X4, NXB (row 7's total; each pass walks them again), DT_XRAM
 	lda #0
 	sta XBV
 	sta XMORE
@@ -241,8 +245,7 @@ nt_cp	lda pgsrc,x
 	lda #50
 bi_fps	sta FPSV
 	sta TFRM
-	lda #C_GREEN
-	sta BCOL
+	jsr logcnt		; (the log is empty: green, or red with the expansion's BANK SWITCH)
 	sta RPCOL
 	.if .def FAULT_EVERY
 	lda #FAULT_EVERY
@@ -252,6 +255,9 @@ bi_fps	sta FPSV
 	beq bi_vbi
 	jsr scr_on
 	jsr bscreen
+	.ifdef XR
+	jsr showlog		; (that fault's line, from the start: a pass can be twenty minutes)
+	.endif
 
 bi_vbi
 	.ifdef NOXL		; the 8K tape has no test for an XL/XE's bank 4
@@ -519,6 +525,11 @@ st_any	lda BADMASK,x
 	bne st_bad
 	dex
 	bne st_any
+	.ifdef XR
+	lda DT_XRAM		; (no bank's fault, but the expansion's select: the doom alone, as the RAM test's)
+	cmp #RS_XRAM_SWITCH
+	beq st_bad
+	.endif
 	.ifdef XSWEEP
 	lda OSRAM		; none, but bank 4 NOT CHECKED (the PIA, osoff):
 	cmp #3			; not a pass (R66)
@@ -864,10 +875,16 @@ lp_next	inx
 	bne lp_bank
 
 ; The border: yellow once anything intermittent, else red if anything, else
-; green. Also counts both kinds for the summary.
-	lda #0
-	sta NSOLID
+; green. Also counts both kinds for the summary; the expansion's BANK SWITCH is a solid one.
+logcnt	lda #0
 	sta NINT
+	.ifdef XR
+	ldx DT_XRAM
+	cpx #RS_XRAM_SWITCH
+	bne *+4
+	lda #1
+	.endif
+	sta NSOLID
 	ldy #LOGN-1
 lc_lp	lda FIRSTLO,y
 	ora FIRSTHI,y
@@ -1010,7 +1027,7 @@ p2_x	pha
 	jmp putc
 
 ; showlog: the log from row 9: "B2 D4  FIRST 3  FAILED 5/7", up to 12
-; entries, then "+n MORE".
+; entries, then "+n MORE". First the expansion's BANK SWITCH, line 13's of the RAM test (xr.asm's xcount).
 LOGTOP	= 9
 LOGMAX	= 12
 showlog	lda #LOGTOP
@@ -1018,6 +1035,13 @@ showlog	lda #LOGTOP
 	lda #0
 	sta LOGIX
 	sta CNT			; entries not shown
+	.ifdef XR
+	lda DT_XRAM
+	cmp #RS_XRAM_SWITCH
+	bne sl_lp
+	PRINT LOGTOP, 0, s_xsw
+	inc LOGROW
+	.endif
 sl_lp	ldy LOGIX
 	lda FIRSTLO,y
 	ora FIRSTHI,y
@@ -1819,6 +1843,7 @@ s_cs	dta d', ',$FF
 s_of4	dta d' OF 4',$FF
 s_of	dta d' OF ',$FF
 s_xlog	dta d'X$',$FF
+s_xsw	dta d'EXP. RAM   BAD: BANK SWITCH',$FF
 	.endif
 	.endif
 

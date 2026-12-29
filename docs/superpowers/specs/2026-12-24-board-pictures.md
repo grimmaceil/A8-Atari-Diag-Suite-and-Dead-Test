@@ -1608,6 +1608,7 @@ XRAM OK               | OK   {size}K
 XRAM NONE             | NONE{off}
 XRAM BAD              | BAD: BANK ${bank} BIT{bits}
 XRAM MORE             | BAD: BANK ${bank} BIT{bits} +
+XRAM SWITCH           | BAD: BANK SWITCH
 XRAM CANT, XL/XE      | CAN'T TEST: PIA BAD
 XRAM CANT2, XL/XE     | CAN'T TEST: MMU BAD
 BASIC OK              | OK   REV A

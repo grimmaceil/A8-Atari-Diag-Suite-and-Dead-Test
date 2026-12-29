@@ -9,6 +9,17 @@ name, and the dead test's screen shows it at the right of its bottom line.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
+  - **After v0.16.38:** after Mike's run of v0.16.38 on the MiSTer fault core with "Bank select stuck" ("no error
+    detected"). In the simulator only.
+    - **The dead test finds a stuck bank select** on a 130XE and every bigger XL/XE board: `MMU        BAD: BANK
+      SWITCH`, and so the menu before the RAM test has run. Until now only the RAM test asked, at its end. A bank
+      window that never shuts reads the same. A 64K machine has no banks to select, and passes.
+    - **An 800's RAM card with a dead select bit is a fault,** not a smaller card: `EXP. RAM   BAD: BANK SWITCH` on
+      the RAM test, on the menu even with that test skipped, and in the long memory test, red. An Incognito with its
+      extra RAM on must have its 64 banks. A plain card's highest select bit can't be told from a card of half the
+      size, nor most of a bigger XL/XE board's: there the size is what to compare.
+    - A 130XE with one extra bank missing was called `BAD: BANK SWITCH` when the empty bus read at random: it is
+      `BANKS 5-8  BAD: BANK 7 BITS 01234567` now, as with a steady bus.
   - **After v0.16.37:** after Mike's run of v0.16.37 on the MiSTer ("MMU test should be part of deadtest but
     not cause it to halt", "OS stays in. Short test caught it"). In the simulator only.
     - **The dead test tests an XL/XE's MMU too.** `MMU` stands on line 7 of its page, under `SELF-TEST`, green
@@ -23,7 +34,8 @@ name, and the dead test's screen shows it at the right of its bottom line.
       menu, and the verdict is `FAULT: MMU`.
     - With the PIA bad the line reads `CAN'T TEST: PIA BAD`. With bank 1 bad it reads `CAN'T TEST: BANK 1 BAD`:
       the test must run in RAM (BASIC lies under the cartridge), and nothing goes on with bank 1 bad anyway.
-    - `BAD: BANK SWITCH` (a 130XE's bank select) stays the RAM test's alone: it needs the count of the banks.
+    - `BAD: BANK SWITCH` (a 130XE's bank select) stays the RAM test's alone: it needs the count of the banks. (Not
+      since: the entry above.)
     - One word more, "M M U" (the same voice), and one more word bank: the cartridge's own check counts 95
       banks. The 8K standalone dead test is as it was: it tests the RAM alone.
     - **The keyboard test counts 15 seconds down where no way out may be left** (Mike: "15 seconds count

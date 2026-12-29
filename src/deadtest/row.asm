@@ -66,6 +66,7 @@ RA_NEXT	= 5
 LOOK	= 180			; a line's frames before its words: 3 s (PAL 3.6)
 XRAT	= $0200			; RT_MMU's: mmu.asm's copy, in bank 1 under the store's $0400; its nine bytes of
 MMZ	= $86			; page zero (the suite's own places: vars.asm); the cartridge on again after
+XRCELL	= $7FFF			; (its banks' question: vars.asm's)
 MMCART	= ROWB+ROW		; BASIC's look under it: this bank; and store.asm's look at the keys in its
 MMLOOK	= 1			; search for a ROM's byte (NOTEK: the store is bank 1's there)
 
@@ -547,9 +548,9 @@ os_z
 ; the rows (S is free in a row's test). Else CAN'T TEST: BANK 1 BAD (no store at all too: the bank is bad), and
 ; with the PIA bad CAN'T TEST: PIA BAD (no port B). Port B as RT_SELF has it: its latch $FF before its direction,
 ; all eight outputs for the test (pulled up before, driven high now: no pin moves), then inputs and the direction
-; register selected again, as the round left it. Atari's four banks (BANK SWITCH) need the count of the banks,
-; which needs RAM at $7FFF and a walk of every value: the RAM test's (xr.asm). 99 ms on an XL/XE with no BASIC in
-; (measured, cycle by cycle: two searches of 4K of RAM for a ROM's byte, the keys looked at a page: MMLOOK).
+; register selected again, as the round left it. The banks' question (BANK SWITCH) uses one byte of bank 2,
+; $7FFF: with that bank bad or not there it finds no mark, or the banks' own, and blames nothing wrongly. 100 ms on an
+; XL/XE with no BASIC in (measured, cycle by cycle: two searches of 4K of RAM for a ROM's byte, the keys looked at a page: MMLOOK).
 .macro RT_MMU
 	P_PIAF mu_p,mu_c,mu_c
 mu_c	ldy #RS_CANT
@@ -568,14 +569,9 @@ mu_r	lda #$3C
 	sta DDRB
 	lda #$3C
 	sta PBCTL
-	ldx #mm_len
-mu_1	lda mm_src-1,x
-	sta XRAT-1,x
-	dex
-	bne mu_1
-	dex
+	ldx #$FF
 	txs
-	jsr XRAT		; Y the result: the line's index
+	jsr mm_go		; Y the result: the line's index
 	lda #$38
 	sta PBCTL
 	lda #0

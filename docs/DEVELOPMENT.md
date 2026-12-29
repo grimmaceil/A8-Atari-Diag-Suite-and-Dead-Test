@@ -666,7 +666,7 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   rows and the verdicts' one (`build.py`'s `ROWN`; the page's `pg_cd`, `pg_cm`, `pg_part`, `pg_only`, `pg_vl`,
   `pg_vh` have an entry a row, and `pg_on` puts the rows where the suite has them).
 - **An XL/XE's MMU** (`RT_MMU`, row 11, line 7; Mike, 2026-12-28: "MMU test should be part of deadtest but not
-  cause it to halt"): `common/mmu.asm`, the RAM test's own test of the ROMs' selects, as a copy at $0200 (bank 1,
+  cause it to halt"): `common/mmu.asm`, the RAM test's own test of the ROMs' selects and Atari's four banks, as copies at $0200 (bank 1,
   under the store), with page zero and the rows' one JSR: BASIC and an XEGS's game are under the cartridge, which
   must go off for the look. So only with the store in bank 1 (`FIND1 $0400`: `RFIND` proved the bank this round,
   page zero and the stack with it); with any other store or none `CAN'T TEST: BANK 1 BAD` (nothing goes on there
@@ -674,8 +674,7 @@ S = $80 | its result). A row not on this machine's page (`ROWOFF`) is passed ove
   PIA bad `CAN'T TEST: PIA BAD`. Port B is made all outputs at $FF for it and inputs again after, as the round has
   it. A fault is the line's alone: its code the fail tune by itself (`signals.txt`'s row 32: no number in the
   scheme), "M M U bad" and the ROM where the voice has its name, and the round and the way on as with any other
-  line. Atari's four banks (`BANK SWITCH`) are the RAM test's: they need the walk of every bank value and RAM at
-  $7FFF. 0.1 s where BASIC's place is RAM (a 4K search for a ROM's byte, twice, a look at the keys a page).
+  line. 0.1 s where BASIC's place is RAM (a 4K search for a ROM's byte, twice, a look at the keys a page).
 - **The border** is `RC_WORK`, $84, while any row's test runs (Mike: red for faults
   alone), and red with a no-store row's bad line.
 - **The PIA's line is row 2,** under the verdict: its pointer goes in the verdict's row,
@@ -1036,9 +1035,17 @@ a beep code for the expansion's and the MMU's faults.
   two reads), no RAM at $7FFF, the 32k+ tape on a 400/800 (its program is in the window, in a bank that $CFFF
   can't tell). It ends on main RAM's value, 0 on a 400/800; a 52K board's byte at $CFFF gets its own back (with a
   card, `NXB` not 0, the register stays 0), and with no bank found nothing walks again (`xrun0`'s `XPH` $FF, the
-  long test's `xpand`: `xr-cfff-52k`). An XL/XE's window open with bit 4 high (`--pbstuck 4:0`): main RAM's $7FFF
-  is another cell with bits 3 and 2 turned over, and rule 2 threw every value out: `X4` 1, the MMU line's `BANK
-  SWITCH` (`xr-count-xe-pb4`, `op-suite-ram-mmu-pb4`).
+  long test's `xpand`: `xr-cfff-52k`). The cell is read once more
+  after the put-back: a bank that isn't there on a random bus (the fault core's "One extra bank" with its random empty
+  reads, `--xgone`) read as changed, and so as the same as every other: `X4` was 3 up to v0.16.38 (`xr-count-xe-gone`).
+- **A 400/800's dead select bit** (`xcount`; Mike, 2026-12-28, the fault core's "Bank select stuck": "no error
+  detected"): `XNO` keeps the AND of every real bank's value. A value is the highest of its bank's, so a bit the card
+  doesn't decode is 1 in all of them, and so is one that is stuck. Every $CFFF card with a document (Axlon 128K, the
+  Newell and CCP boards, SuperRAM, Magna, the 512K and 1056K ones, Mega 4) takes the bank from the byte's low bits:
+  a smaller card drops the high ones. 1s over 0s is a size; a 1 under a 0 is `RS_XRAM_SWITCH` in `DT_XRAM`, there and
+  then, so the menu has it with the RAM test skipped; `xrow` leaves it. An Incognito's 64 banks make it $C0, and
+  nothing else will do. Not told: a plain card's highest bit (half the size), and a 4-bank card with one of its two
+  dead (a 2-bank card); a bigger port B board's bits 1, 5, 6 and 7, each lost one another documented size.
 - **The short test** (`xrun0`, `xstep`; stage2.asm's loop looks for S between two banks): `XR_FILL` writes every
   byte of a bank with (its page EOR the bank's value) + its place in the page, every real bank, then `XR_READ`
   reads every one: 15 and 16 cycles a byte, 0.28 s a bank for both. A miss in one of Atari's four, all four
@@ -1058,22 +1065,29 @@ a beep code for the expansion's and the MMU's faults.
   `{bits}`; $F7 is every fault text's `BAD: ` in one byte (103 texts: the menu's bank had 44 bytes left without it).
 - **The MMU test** (`common/mmu.asm`, the one test: `xr.asm`'s `mmu` runs its copy at `XRAT`, before bank 4, and the
   cartridge's dead test in the MMU's row, `row.asm`'s `RT_MMU`, at $0200 with page zero $86-$8E and the one JSR of
-  the rows, only where the store says bank 1 is good; what the dead test found BAD stays, else the RAM test asks again
-  and adds the banks' rule, which needs the count): for the OS (bit 0; $C000 and $E000), the self-test
+  the rows, only where the store says bank 1 is good; what the dead test found BAD stays, else the RAM test asks
+  again; `mm_go` copies and runs it in two pieces, a page doesn't hold both): for the OS (bit 0; $C000 and $E000), the self-test
   (bit 7, $5000), BASIC (bit 1) and an XEGS's game (bit 6; both $A000, the diag cartridge off, not with another
   cartridge in: `CARTIN`): a byte of the ROM that is no $00 or $FF (sixteen pages looked through: the game starts
   with 2K of zeros), then with the ROM out $00 and $FF written and read, the byte put back: both as written is
   RAM beneath, both the ROM's byte `STAYS IN`, $00 and the ROM's byte `AND RAM`, anything else no RAM beneath.
-  Then `X4` of 1 to 3: `BANK SWITCH`. With the line BAD stage 2 tests neither bank 4 nor an extra bank
+  Then the banks (`mb_src`, 0.3 ms and 0.9 for its copy; up to v0.16.38 `X4` of 1 to 3, the RAM test's alone): a mark at $7FFF through
+  $E3 $E7 $EB $EF and last through main RAM's $FF, each read again through its own value. Another's mark is another's
+  bank: none (four banks) or all four (main RAM: a 64K machine) is good, one to three `BANK SWITCH`: PB2 or PB3 stuck,
+  or PB4 low, where main RAM is one of the four. No mark, or not the same byte twice: a dead bank or none, its own
+  line's to call. The marks are four bits apart or more. The bytes go back in the opposite order. With the screen
+  block in the window the picture is off (`xdark`). With the line BAD stage 2 tests neither bank 4 nor an extra bank
   (`OSRAM` 4, `xrow`: `RS_CANT`+1, the menu's `CAN'T TEST: MMU BAD` by rows.txt's NEEDS), and BANK 2's fault with
   the self-test in its place is `CAN'T TEST: MMU BAD` too (`ramrow`'s `rr_d`, asked again by `ramdone`: a tape's
   MMU test comes after bank 2's). In the dead test's copy the search for a ROM's byte looks at the keys a page
-  (`MMLOOK`: `NOTEK`), 99 ms in all where BASIC's and the game's place is RAM with no such byte (two searches of 4K).
+  (`MMLOOK`: `NOTEK`), 100 ms in all where BASIC's and the game's place is RAM with no such byte (two searches of 4K).
   FREDDIE has no register: nothing is claimed.
 - **The long test** (tape2/main.asm, `XR` with `BOUNCE`): `showsize` writes row 7 (`800 INCOGNITO 1072K: 48K +
   EXP. 1024K`); `xebprog` and `xpand` name the bank on row 6; `xpand`, in copy A's half after `xebanks`, marches
   each real bank that is not one of Atari's four with `march2` (the bank in by `XR_SEL`, main RAM after), its
-  misses to the log's entry 10 (`LOGN` 80), shown as `X$E5 D4` (`X$E5+`: `XMORE`). Not in the refresh check. The
+  misses to the log's entry 10 (`LOGN` 80), shown as `X$E5 D4` (`X$E5+`: `XMORE`). `DT_XRAM`'s
+  `BANK SWITCH` is the log's first line from the start (a pass can take twenty minutes), counted solid by `logcnt`:
+  red, never `NO ERRORS`, the end the doom alone. Not in the refresh check. The
   images are three or four pages longer.
 - **The cartridge's bank for it** (`cart/xrbank.asm`, `XRBK`, between test 7's bank and the menu's; `build_car`):
   xr.asm, undercart.asm with ramat.asm, screen.asm for line 13's progress, the font at `SFONT` (the RAM test's page
@@ -1087,7 +1101,8 @@ a beep code for the expansion's and the MMU's faults.
   disk alone (the 16k system tape is a load of its own, with no count).
 - **The simulator** (`sim.py`): the PIA again at $D304-$D3FF (reads and writes); `--incog colleen|colleen-axlon|
   xl1088` ($D383 $A1, $D384 $90 or $80, the rest of $D380-$D3FF the empty bus; a write there prints `incog: WRITE`
-  and fails the run; 64 banks by $CFFF, $40 and $80 bank 0, only 0 main RAM); `--axbanks N` (a card of N banks,
+  and fails the run; 64 banks by $CFFF, $40 and $80 bank 0, only 0 main RAM); `--axstuck BIT:LEVEL` (a bit of that register or an Axlon's
+  held where the card reads it: 2:1 is the fault core's "Bank select stuck"; an XL/XE's is `--pbstuck 2:1`); `--axbanks N` (a card of N banks,
   the register's higher bits not decoded, bank 0 main RAM); `--xram rambo256|rambo320|compy320|rambo576|compy576|
   meg1088` (the MiSTer core's `address_decoder.vhdl`: the bank bits, ANTIC by bit 5 or with the CPU, no self-test
   in a window whose bit 7 is a bank's; the 256K's $8x group main RAM's four blocks); `--stuck xN:BIT:LEVEL` (a bit

@@ -149,8 +149,8 @@ GTIA   | COLL   | BAD: COLLISIONS      | bad
 # "MMU test should be part of deadtest but not cause it to halt"): port B's bits really switch the OS, the self-test and BASIC
 # (an XEGS's game with it) out and in with RAM beneath: a ROM that STAYS IN, or answers together with the RAM beneath it (AND
 # RAM): one test, common/mmu.asm, the dead test's row's and the RAM test's, run from low RAM (CAN'T TEST with bank 1 bad: no
-# RAM to run it in). The RAM test's alone, which has the count of the banks: Atari's four banks one to three (BANK SWITCH: a
-# select bit, or the window open with bit 4 high). ANTIC's own access to a bank (bit 5) is not tested yet. A line never
+# RAM to run it in). BANK SWITCH: Atari's four banks are not four different ones, nor none (a 64K machine): a select bit
+# stuck, or the window open with bit 4 high. ANTIC's own access to a bank (bit 5) is not tested yet. A line never
 # blames a part that a bad part explains: with the self-test in bank 2's place, BANK 2's fault is CAN'T TEST: MMU BAD.
 # An AND RAM is the number after its STAYS IN (mmu.asm). The words: which ROM, where the voice has it. FREDDIE has no
 # register: no line.)
@@ -164,10 +164,11 @@ MMU    | BASRAM | BAD: BASIC AND RAM   | bad
 # (the suite's: no words. Mike, 2026-12-28: three lines for the RAM past bank 3, each its own, their sizes adding up to the
 # machine's total on the menu's row 23 and the long test's row 7. BANK 4 the main 64K's last bank alone: the RAM under an XL/XE's
 # OS, never more than 64K; a 400/800's RAM at $C000-$CEFF where a board has it, 52K. BANKS 5-8 Atari's own extra 64K, a 130XE's:
-# four or none (one to three is the MMU line's BANK SWITCH). EXP. RAM every bank beyond those: an Axlon-type card's or an
+# four or none. EXP. RAM every bank beyond those: an Axlon-type card's or an
 # Incognito's by $CFFF, the bigger XL/XE sizes' by port B; its size, 16K a bank. A text's {bits} is the bad bank's bits, BIT 4 or
 # BITS 06; {bank} the byte that selects the first bad bank, in hex, a + after the bits when another bank is bad too; {size} the
-# expansion's K; {off} an Incognito in its 800 map with none: ": OFF IN SET-UP", its extra RAM is off in its BIOS.
+# expansion's K; {off} an Incognito in its 800 map with none: ": OFF IN SET-UP", its extra RAM is off in its BIOS. BANK SWITCH there: a
+# 400/800's card with a select bit that switches nothing below one that does, or an Incognito with fewer than its 64 banks (xr.asm).
 # With the MMU's line BAD, BANK 4 and the extra banks are not tested and read CAN'T TEST (NEEDS).)
 B4     | OK     | OK   64K
 B4     | 52K    | OK   52K
@@ -182,6 +183,7 @@ XRAM   | OK     | OK   {size}K
 XRAM   | NONE   | NONE{off}
 XRAM   | BAD    | BAD: BANK ${bank} BIT{bits}
 XRAM   | MORE   | BAD: BANK ${bank} BIT{bits} +
+XRAM   | SWITCH | BAD: BANK SWITCH
 BASIC  | OK     | OK   REV A
 BASIC  | REVB   | OK   REV B
 BASIC  | REVC   | OK   REV C

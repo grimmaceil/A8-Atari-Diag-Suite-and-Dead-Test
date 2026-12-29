@@ -2169,10 +2169,13 @@ CHECKS.update({f'op-{k}-{part}-line{x}': ('diag-cart-8mbit.car', a + opt, [op_pa
 # ROM that answers with the RAM beneath): its line red with the RAM test's texts, the fail tune alone for its code, its words,
 # and the round goes on. The self-test in bank 2's place: BANK 2 is CAN'T TEST: MMU BAD, never the RAM's fault. Good on a
 # 130XE, a 16K 600XL (no RAM beneath BASIC nor the OS: the high-byte rule), an XEGS (its game), an Incognito in its XL/XE map,
-# with BASIC there. Atari's four banks (BANK SWITCH) are the RAM test's, which counts them: OK here. (No PIA: op-xl-pia-line*;
+# with BASIC there. Atari's four banks (BANK SWITCH: Mike, 2026-12-28, the fault core's "Bank select stuck": "no error detected"):
+# PB2 or PB3 stuck, two banks one, the window open with PB4 high, on a 130XE and every bigger board; none of it on a good one, a
+# 64K machine, nor for a bank that is dead or not there (its own line's, the RAM test's). (No PIA: op-xl-pia-line*;
 # no RAM, bank 1 bad: CAN'T TEST: BANK 1 BAD, op-xl-good-line-noram, op-store-2-xl, op-keys-*-b1bad: op_res.)
 OPXE, OPXEGS = ['--xe', *XL3[1:]] + NOPICK, ['--xl', '--xegs', '--osrom', '@D50260D1'] + NOPICK
 MMUBAD = dict.fromkeys(('B4', 'B58', 'XRAM'), 'CANT2')      # (the MMU's line BAD: what it switches is not tested)
+XDEAD = lambda banks: [x for n in banks for b in range(1, 9) for x in ('--stuck', f'x{n}:{b}:0')]       # (130XE extra banks that keep nothing)
 OPMMU = (('os-in', OPM['xl'][1], ['--pbstuck', '0:1'], {'MMU': 'OSIN'}), ('os-ram', OPM['xl'][1], ['--mmufight', 'os'], {'MMU': 'OSRAM'}),
          ('self-in', OPM['xl'][1], ['--pbstuck', '7:0'], {'MMU': 'SELFIN', 'B2': 'CANT2'}),
          ('self-ram', OPM['xl'][1], ['--mmufight', 'self'], {'MMU': 'SELFRAM', 'B2': 'CANT2'}),
@@ -2182,26 +2185,37 @@ OPMMU = (('os-in', OPM['xl'][1], ['--pbstuck', '0:1'], {'MMU': 'OSIN'}), ('os-ra
          ('good-basic', OPM['xl'][1], ['--basic', '@BASIC'], {}), ('good-xe', OPXE, [], {}), ('good-xegs', OPXEGS, [], {'XOS': 'K3'}),
          ('good-600xl', OPM['xl'][1], ['--basic', '@BASIC', '--ram', '0x4000'], {'B2': 'NONE', 'B3': 'NONE'}),
          ('good-incog', OPM['xl'][1], ['--incog', 'xl1088'], {'BOARD': 'INCOG'}),
-         ('xe-pb2', OPXE, ['--pbstuck', '2:1'], {}), ('xe-pb4', OPXE, ['--pbstuck', '4:0'], {}), ('xe-alias', OPXE, ['--xealias'], {}))
+         *((f'xe-{x}', OPXE, o, {'MMU': 'SWITCH'}) for x, o in (('pb2', ['--pbstuck', '2:1']), ('pb2-low', ['--pbstuck', '2:0']), ('pb3', ['--pbstuck', '3:1']),
+                                                                ('pb23', ['--pbstuck', '2:1', '--pbstuck', '3:0']), ('pb4', ['--pbstuck', '4:0']), ('alias', ['--xealias']))),
+         *((f'{x}-pb2', OPM['xl'][1], ['--xram', x, '--pbstuck', '2:1'], {'MMU': 'SWITCH'}) for x in ('rambo320', 'compy320', 'rambo576', 'compy576', 'meg1088')),
+         ('incog-pb2', OPM['xl'][1], ['--incog', 'xl1088', '--pbstuck', '2:1'], {'MMU': 'SWITCH', 'BOARD': 'INCOG'}),
+         *((f'good-{x}', OPM['xl'][1], ['--xram', x], {}) for x in ('rambo256', 'rambo320', 'compy320', 'rambo576', 'compy576', 'meg1088')),
+         ('good-xl-pb2', OPM['xl'][1], ['--pbstuck', '2:1'], {}), ('good-xe-dead', OPXE, XDEAD(range(4)), {}), ('good-xe-onedead', OPXE, XDEAD([2]), {}),
+         ('good-xe-gone', OPXE, ['--xgone', '2'], {}))
 CHECKS.update({f'op-mmu-{x}': ('diag-cart-8mbit.car', m + opt, [op_page('XL/XE', OPGOOD['xl'] | r)]) for x, m, opt, r in OPMMU})
 
 
 # ... and on the menu before the RAM test ran (the hand-over's DT_MMU): SPACE on the dead test's page, S as the RAM test's page
 # comes up (skipped: BANK 4 has no result of its own), S again at test 1's and SPACE on its result, then the menu's lines 0 to 13 as the table has them: the MMU's line the dead
 # test's, BANK 4 and the extra banks not tested for it where it is BAD.
-def op_mmu_menu(res, screens, events, out):
-    want = mkrows.page('XL/XE', {k: v for k, v in (OPGOOD['xl'] | res).items()}, 'MENU')
+def op_mmu_menu(res, screens, events, out, m='xl'):
+    want = mkrows.page(OPM[m][0], OPGOOD[m] | res, 'MENU')
     looks = board_looks('MENU', screens)
     if not looks:
         return ['no menu']
     return [f'the menu, line {n}: {looks[-1][1][n]!r}, not {want[n]!r}' for n in range(14) if looks[-1][1][n] != want[n]]
 
 
-CHECKS.update({f'op-mmu-menu-{x}': ('diag-cart-8mbit.car', XL3 + NOPICK + opt + [
+CHECKS.update({f'op-mmu-menu-{x}': ('diag-cart-8mbit.car', (OPXE if x == 'pb2' else [*OPM[m][1]]) + opt + [
     '--on', '~=GO ON@1', 'KB:21:0.2', '--on', '~RAM TEST', 'KB:3E:0.4', '--on', '~TEST 1: ROM@0.3', 'KB:3E:0.4', '--on', '~=GO ON@1.5', 'KB:21:0.3',
-    '--on', '~|0-7=TEST@0.8', '-', '--onend', '0.1'], [('fn', 40, functools.partial(op_mmu_menu, r))])
-               for x, opt, r in (('good', [], {}), ('os-in', ['--pbstuck', '0:1'], {'MMU': 'OSIN', **MMUBAD}),
-                                 ('self-in', ['--pbstuck', '7:0'], {'MMU': 'SELFIN', 'B2': 'CANT2', **MMUBAD}))})
+    '--on', '~|0-7=TEST@0.8', '-', '--onend', '0.1'], [('fn', 40, functools.partial(op_mmu_menu, r, m=m))])
+               for x, m, opt, r in (('good', 'xl', [], {}), ('os-in', 'xl', ['--pbstuck', '0:1'], {'MMU': 'OSIN', **MMUBAD}),
+                                    ('self-in', 'xl', ['--pbstuck', '7:0'], {'MMU': 'SELFIN', 'B2': 'CANT2', **MMUBAD}),
+                                    ('pb2', 'xl', ['--pbstuck', '2:1'], {'MMU': 'SWITCH', **MMUBAD}),
+                                    # an 800's expansion with a select bit stuck: the start's walk has it, no RAM test run
+                                    ('axlon', '800', ['--axlon', 'core', '--axstuck', '2:1'], {'B58': 'NONE', 'XRAM': 'SWITCH'}),
+                                    ('axlon-good', '800', ['--axlon', 'core'], {'B58': 'NONE'}),
+                                    ('incog', '800', ['--incog', 'colleen-axlon', '--axstuck', '2:1'], {'B58': 'NONE', 'XRAM': 'SWITCH', 'BOARD': 'INCOG'}))})
 for _k in OPM:                          # (with no store the font is the bank's: start.asm's CHBASE)
     CHECKS[f'op-{_k}-good-line-noram'][2].append(('fn', 1, op_nofont))
 # (cycle by cycle, ANTIC's share of the time with it: the round as long as it really is)
@@ -2833,15 +2847,17 @@ CHECKS.update({f'op-name-{x}': ('diag-cart-8mbit.car', OPM[k][1] + ['--incog', v
     for x, k, v in (('incog-800', '800', 'colleen'), ('incog-axlon', '800', 'colleen-axlon'), ('incog-xl', 'xl', 'xl1088'))})
 
 
-def xr_count(x4, nxb, walk, screens, events, out):
-    """xr.asm's walk at the suite's start: X4 and NXB ($0361, $0362: --bss 0x340 --peek 0-2F); every byte of main RAM, all 64K
+def xr_count(x4, nxb, walk, sel, screens, events, out):
+    """xr.asm's walk at the suite's start: X4 and NXB ($0361, $0362: --bss 0x340 --peek 0-2F), and line 13's BANK SWITCH ($0360) where
+    sel, else not; every byte of main RAM, all 64K
     of it, and of every extra bank as it was when xcount was entered, at its end (sim.py's --snapram, between its two
     labels in the extra banks' bank; not its own scratch, stack and copy), with the bank register written in between where
     there is a walk and not at all where there is none; no write to an Incognito's registers."""
     m = re.search(r'(?m)^BSS \$0340 \+00:((?: \w\w)+)', out)
     got = list(bytes.fromhex(m[1]))[0x21:0x23] if m else None
     s = re.search(r'(?m)^snapram: the same \(\d+ extra banks, (\d+) writes', out)
-    return ([f'X4, NXB {got}, not {[x4, nxb]}'] * (got != [x4, nxb]) + [f"{re.findall(r'^snapram.*', out, re.M) or 'no snapram line'}"] * (
+    sw = m and int(m[1].split()[0x20], 16) == {r['sym']: r['results'] for r in mkrows.table()['rows']}['XRAM']['SWITCH'][0]
+    return ([f'X4, NXB {got}, not {[x4, nxb]}'] * (got != [x4, nxb]) + [f'BANK SWITCH: {sw}'] * (sw != sel) + [f"{re.findall(r'^snapram.*', out, re.M) or 'no snapram line'}"] * (
         not s or bool(int(s[1])) != walk) + re.findall(r'^incog: .*', out, re.M)[:2])
 
 
@@ -2852,7 +2868,6 @@ def xr_cfff(screens, events, out):
         f"$CFFF {m and m[1]}, not FC, or no BANK 4 OK 52K:\n{screens[max(screens)]}"]
 
 
-XDEAD = lambda banks: [x for n in banks for b in range(1, 9) for x in ('--stuck', f'x{n}:{b}:0')]       # (130XE extra banks that keep nothing)
 
 
 def xr_span():
@@ -2866,21 +2881,25 @@ def xr_span():
 # Each machine's real banks (design-every-bank.md 4.2's table): Atari's four, and the expansion's, 16K each. A select bit stuck
 # (--xealias: bank 8 is bank 7) leaves three of the four. No walk: a PIA out, a 16K machine (no RAM at $7FFF).
 XRCOUNT = {'800': ('800', [], 0, 0), '800-52k': ('800', ['--ramc000'], 0, 0), 'axlon8': ('800', ['--axlon', 'cfff', '--axbanks', '8'], 0, 7),
-           'axlon-core': ('800', ['--axlon', 'core'], 0, 255), 'incog-off': ('800', ['--incog', 'colleen'], 0, 0),
+           'axlon64': ('800', ['--axlon', 'cfff', '--axbanks', '64'], 0, 63), 'axlon256': ('800', ['--axlon', 'cfff', '--axbanks', '256'], 0, 255),
+           'axlon-core': ('800', ['--axlon', 'core'], 0, 255), 'axlon-sel': ('800', ['--axlon', 'core', '--axstuck', '2:1'], 0, 127),
+           'incog-sel': ('800', ['--incog', 'colleen-axlon', '--axstuck', '2:1'], 0, 31), 'incog-off': ('800', ['--incog', 'colleen'], 0, 0),
            'incog-on': ('800', ['--incog', 'colleen-axlon'], 0, 64), 'xl': ('xl', [], 0, 0), 'xl16k': ('xl', ['--ram', '0x4000'], 0, 0),
            'xl-nopia': ('xl', ['--nopia'], 0, 0), 'xe': ('xl', ['--xe'], 4, 0),
            'xe-alias': ('xl', ['--xe', '--xealias'], 3, 0),
            # a cell that keeps nothing is no bank (a dead bank's other values are not an expansion's 64), but Atari's four where
-           # the window opens: four, their line's to call BAD; the window open with bit 4 high: not four (1), the MMU's line's
+           # the window opens: four, their line's to call BAD (a bank not there, the bus random: the same); the window open with
+           # bit 4 high: none (every value's one with bit 4 set is the same bank), the MMU's own test's to say
+           'xe-gone': ('xl', ['--xe', '--xgone', '2'], 4, 0),
            'xe-dead': ('xl', ['--xe', *XDEAD(range(4))], 4, 0), 'xe-onedead': ('xl', ['--xe', *XDEAD([2])], 4, 0),
-           'xe-pb4': ('xl', ['--xe', '--pbstuck', '4:0'], 1, 0),
+           'xe-pb4': ('xl', ['--xe', '--pbstuck', '4:0'], 0, 0),
            'rambo256': ('xl', ['--xram', 'rambo256'], 4, 8), 'rambo320': ('xl', ['--xram', 'rambo320'], 4, 12),
            'compy320': ('xl', ['--xram', 'compy320'], 4, 12), 'rambo576': ('xl', ['--xram', 'rambo576'], 4, 28),
            'compy576': ('xl', ['--xram', 'compy576'], 4, 28), 'meg1088': ('xl', ['--xram', 'meg1088'], 4, 60),
            'incog-xl': ('xl', ['--incog', 'xl1088'], 4, 60)}
 CHECKS.update({f'xr-count-{x}': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in NOPICK] + opt + [
     '--pick', 'START:7', '--kb', '21:7:0.1', '--bss', '0x340', '--peek', '0-2F', '--snapram', xr_span()],
-    [('fn', 10, functools.partial(xr_count, x4, nxb, x not in ('xl16k', 'xl-nopia')))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
+    [('fn', 10, functools.partial(xr_count, x4, nxb, x not in ('xl16k', 'xl-nopia'), x.endswith('-sel')))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
 CHECKS['xr-cfff-52k'] = ('diag-cart-8mbit.car', SUITE + ['--ramc000', '--bss', '0xCF00', '--peek', 'FF-FF'], [('fn', 30, xr_cfff)])
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
@@ -3525,6 +3544,9 @@ RAMPEEK = ['--bss', '0x0384', '--peek', '0-18']
 BANKAT = {1: r' 2\|.*BANK 1 ', 2: r' 3\|BANK 2     ', 3: r' 4\|BANK 3     '}      # (a bank's place on the board: 1 is line 2's last field)
 # BANK 2's line where the RAM test itself finds the self-test in its place (an image with no dead test: the MMU's test comes after
 # bank 2's): red till the MMU's line is known, then CAN'T TEST, and the verdict the MMU's (ramrow.asm's rr_d, asked again by ramdone)
+# An extra bank that isn't there on a random bus (the fault core's "One extra bank"): BANKS 5-8's own fault, never the MMU's
+CHECKS['op-suite-ram-xe-gone'] = ('diag-cart-8mbit.car', ['--xe', *XL3[1:]] + SUITE + ['--xgone', '2'], [
+    ever(r"^ 0\|FAULT: BANKS 5-8\n[\s\S]*^ 7\|MMU        OK\n[\s\S]*^12\|BANKS 5-8  BAD: BANK 7 BITS 01234567\n", 40)])
 CHECKS['op-suite-ram-mmu-self-late'] = ('diag-cart-8mbit.car', XL3 + SUITE + ['--mmufight', 'self'], [
     ever(r"^ 0\|FAULT: MMU\n[\s\S]*^ 3\|BANK 2     CAN'T TEST\n[\s\S]*^ 7\|MMU        BAD: SELF-TEST AND RAM\n", 30),
     never(r"^ 0\|FAULT: BANK 2", 30)])
@@ -3576,6 +3598,15 @@ CHECKS.update({
            ('mmu-pb2', ['--xe', *XL3[1:]], ['--pbstuck', '2:1'], 30, {'MMU': 'SWITCH', **MMUBAD, 'SIZE': '64K'}, {}),
            # the window open with PB4 high (the walk finds no bank then: every value's one with bit 4 set is the same bank)
            ('mmu-pb4', ['--xe', *XL3[1:]], ['--pbstuck', '4:0'], 30, {'MMU': 'SWITCH', **MMUBAD, 'SIZE': '64K'}, {}),
+           # an 800's expansion, a select bit that switches nothing below one that does (sim.py's --axstuck, the fault core's "Bank
+           # select stuck"): half its banks, line 13's fault, never a smaller card. Its highest bit dead is a card of half the size,
+           # but an Incognito's: 64 banks, always
+           ('x-axlon-sel', [], ['--axlon', 'core', '--axstuck', '2:1'], 70, {'B4': 'NONE', 'XRAM': 'SWITCH', 'SIZE': '2080K'}, {}),
+           ('x-axlon64-sel0', [], ['--axlon', 'cfff', '--axbanks', '64', '--axstuck', '0:0'], 38, {'B4': 'NONE', 'XRAM': 'SWITCH', 'SIZE': '544K'}, {}),
+           ('x-axlon64-top', [], ['--axlon', 'cfff', '--axbanks', '64', '--axstuck', '5:0'], 45, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '496', 'SIZE': '544K'}, {}),
+           ('x-axlon64', [], ['--axlon', 'cfff', '--axbanks', '64'], 50, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '1008'}, {}),
+           ('x-incog-sel', [], ['--incog', 'colleen-axlon', '--axstuck', '2:1'], 40, {'B4': 'NONE', 'XRAM': 'SWITCH', 'SIZE': '544K', 'BOARD': 'INCOG'}, {}),
+           ('x-incog-top', [], ['--incog', 'colleen-axlon', '--axstuck', '5:0'], 40, {'B4': 'NONE', 'XRAM': 'SWITCH', 'SIZE': '560K', 'BOARD': 'INCOG'}, {}),
            ('axlon', [], ['--axlon', 'core'], 110, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '4080'}, {}),      # (the MiSTer's 4MB (Axlon): 255 banks)
            ('held-800', [], ['--con', 'START:0:12'], 30, {'B4': 'NONE'}, {'HELD': 'HELD: START'}),
            ('b2-xl', XL3, ['--stuck', '2:5:1'], 50, {'B2': 16, 'B4': 'OK'},
@@ -4625,7 +4656,7 @@ def site_of(labels, pc):
 # standalone's sbdone DDRA $FF (its md5).
 PIA_SITES = [(r'(ROWTEST\d+\.RT_(PIA|XOS|SELF|MMU)\d+\.)?P_PIAF\d+\.', 'P_PIAF'),
              (r'ROWTEST\d+\.RT_SELF\d+\.SE_[1O]$', 'SELF'),       # (port B: the self-test in, all back)
-             (r'ROWTEST\d+\.RT_MMU\d+\.(MU_[R1]|MM_[DGX])$', 'MMU'),     # (port B all outputs, each ROM out and in by mmu.asm's copy, all back)
+             (r'ROWTEST\d+\.RT_MMU\d+\.(MU_[R1]|MM_[DGX]|MB_[126])$', 'MMU'),     # (port B all outputs, each ROM out and in by mmu.asm's copy, Atari's four banks and main RAM by its second, all back)
              (r'RD_SET$', 'the start'), (r'PG_K1$', 'the page'),     # (the page's: PACTL, the PIA found good)
              (r'C_PK$', 'W1'), (r'STAGEB$', 'W2-W4'), (r'C(23|3|21)[BC]$', 'W5'), (r'C3[US]$', 'W6'),   # (the standalone's)
              (r'SB_8F$', 'sbdone'), (r'TK_(L|PA)$', 'W10')]

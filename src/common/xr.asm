@@ -15,7 +15,8 @@
 ;      rules 1 and 2, 64 of them on a 130XE) is no bank. But Atari's four on an XL/XE: the window opens there, so
 ;      they are banks, for their line to call BAD (a 130XE's four all dead: BANKS 5-8, never a 64K machine).
 ; "The same bank" is asked with one cell, $7FFF: read through one value, turned over through the other, read
-; again, put back at once. The cell is past a screen block's text at $7C00 and outside $5000-$57FF, where a low
+; again, put back at once, and read once more: a bank that isn't there on a bus that is random (the fault core's empty
+; reads) must not pass for a changed one (1 in 256). The cell is past a screen block's text at $7C00 and outside $5000-$57FF, where a low
 ; bit 7 brings the self-test in. Rule 1 on an XL/XE asks with the value's bits 3 and 2 made 01: a 256K Rambo's
 ; $8x group is main RAM's own four blocks, and that one is $4000-$7FFF itself, so the byte turned over there is
 ; main RAM's $7FFF and never one at $3FFF, $BFFF or $FFFF. An Incognito's $40 and $80 are its $C0 again, 64 banks
@@ -107,7 +108,13 @@ xr_same	sta XRS
 	jsr XR_SEL
 	lda XRT
 	sta XRCELL		; put back before anything else
+	lda XRW
+	jsr XR_SEL
+	ldy XRCELL
 	jsr XRAT+xr_main-xr_src
+	cpy XRC			; (Y's cell isn't what it was: no bank's)
+	beq *+4
+	ldx XRC
 	cpx XRC
 	rts
 xq_next	dec XRV
@@ -211,19 +218,26 @@ xr_len	= *-xr_src
 ; (tape1/main.asm: the menu's total needs them when the RAM test is skipped) and before the test (xrun0). XRV 0
 ; after it. A 400/800's byte at $CFFF is kept: it is the register's, 0 after the walk, or with no card a 52K
 ; board's RAM, which gets its byte back (and no bank found is no walk again: xrun0, the long test's xpand).
-; An XL/XE's window open with bit 4 high (PB4 stuck low at the MMU): main RAM's $7FFF is then another cell with
-; bits 3 and 2 turned over, and the walk found nothing (rule 2: every value's one with bit 4 set is the same
-; bank): X4 1, not four, which is mmu's BANK SWITCH, never a good 64K machine. C set: no walk (xrset's).
+; C set: no walk (xrset's).
+; Line 13's BANK SWITCH too (DT_XRAM; with the RAM test skipped the menu has it): a 400/800's register with a bit that switches
+; nothing. A smaller card leaves its HIGH bits out: every $CFFF card documented takes the bank from the byte's low bits. So the
+; bits every real bank's value has set (XNO: a value is the highest of its bank's) are 1s over 0s; a 1 under a 0 is a dead
+; select bit, never a size. An Incognito has 64 banks, always: $C0, no other. A plain card's highest bit dead can't be told
+; from half its size. A port B board's lost bit is another documented size as well: its two of Atari's are mmu.asm's.
 xcount	lda #0
 	sta X4
 	sta NXB
 	sta XRV
+	lda #$FF
+	sta XNO
 	jsr xrset
 	bcs xc_x
 	lda $CFFF
 	pha
 xc_n	jsr XR_NEXT
 	beq xc_e
+	and XNO
+	sta XNO
 	jsr xfour
 	bne *+7
 	inc X4
@@ -232,20 +246,28 @@ xc_n	jsr XR_NEXT
 	bne xc_n		; (255 at most)
 xc_e	pla
 	ldx MACHINE
-	bne xc_w
-	ldx NXB
 	bne xc_k
-	sta $CFFF
+	ldx NXB
+	bne xc_a
+	sta $CFFF		; (X 0: Z as LDX left it)
+	beq xc_k		; (always)
+xc_a	BOARDID
+	cmp #$90
+	bne xc_l
+	lda XNO
+	cmp #$C0
+	beq xc_k
+	bne xc_b		; (always)
+xc_l	ldx XNO			; 1s over 0s: the lowest 1 taken off and ORed in again leaves no 0
+	dex
+	txa
+	ora XNO
+	eor #$FF
+	beq xc_k
+xc_b	lda #RS_XRAM_SWITCH
+	sta DT_XRAM
 xc_k	clc
 xc_x	rts
-xc_w	lda XRM
-	eor #$0C
-	tay
-	eor #$0C
-	jsr XRAT+xr_same-xr_src
-	bne xc_k
-	inc X4			; (0 till now)
-	bne xc_k		; (always)
 ; xfour: is XRV one of Atari's four, $E3 $E7 $EB $EF on an XL/XE? Z: yes.
 xfour	lda MACHINE
 	eor #1
@@ -268,13 +290,8 @@ xo_x	rts
 ; other to the expansion's entry, XRIDX, its first bad bank's value and bits kept for line 13 (XBV, DT_XRAM+15),
 ; and that another was bad too (XMORE). ramrow.asm's xrow makes the two lines from that. With an expansion,
 ; line 13 says where a pass is: WRITE n OF N, then READ n OF N (255 banks take 80 s each way).
-xrun0	lda SCRPG
-	asl
-	bcs xu_i
-	bpl xu_i
-	lda #0
-	sta DMACTL
-xu_i	jsr xcount
+xrun0	jsr xdark
+	jsr xcount
 	lda X4			; (the pass's beeps, one a bank: banks 5 to 8 are four more; an expansion's, up to 255, aren't beeped)
 	and #4
 	clc
@@ -298,6 +315,13 @@ xu_i	jsr xcount
 	inx
 xu_f	stx XNOFF
 	rts
+xdark	lda SCRPG
+	asl
+	bcs xu_i
+	bpl xu_i
+	lda #0
+	sta DMACTL
+xu_i	rts
 xstep	bit XPH
 	bmi xu_z
 	jsr XR_NEXT
@@ -403,13 +427,11 @@ s_xwr	dta d'WRITE ',$FF
 s_xrd	dta d'READ  ',$FF	; (as long as WRITE: over it; two blanks after the numbers for a pass's first, shorter by two)
 s_xof	dta d' OF ',$FF
 
-; mmu: an XL/XE's MMU (line 7, DT_MMU: rows.txt's results), after the start's walk: the ROMs' selects by mmu.asm's
-; test (its header: the one test, the dead test's row's too), from its copy at XRAT, then the banks, from the walk:
-; Atari's four must be four or none (one to three: a select bit, PB2 or PB3, stuck; or the window open with bit 4
-; high, xcount's 1): BANK SWITCH, this test's alone (the dead test has no count). The first fault found is the
-; line's. What the cartridge's dead test found BAD stays (ramrow.asm's rule: never made better); else it is asked
-; again here, with the banks. CAN'T TEST with the PIA bad (no port B). ANTIC's own access to a bank (bit 5) is not
-; tested yet. With the line BAD, stage 2 tests neither bank 4 nor an extra bank: CAN'T TEST.
+; mmu: an XL/XE's MMU (line 7, DT_MMU: rows.txt's results), after the start's walk: mmu.asm's test (its header: the one
+; test, the dead test's row's too), from its copies at XRAT: the ROMs' selects, then the banks'. The first fault found is
+; the line's. What the cartridge's dead test found BAD stays (ramrow.asm's rule: never made better); else it is asked
+; again here. CAN'T TEST with the PIA bad (no port B). ANTIC's own access to a bank (bit 5) is not tested yet. With the
+; line BAD, stage 2 tests neither bank 4 nor an extra bank: CAN'T TEST. The banks come in: xdark.
 mmu	ldy DT_MMU
 	bmi mm_r		; ($FF: not run)
 	cpy #RS_BAD
@@ -419,21 +441,12 @@ mm_r	ldy #RS_CANT
 	bne mm_s
 	jsr xlive		; (port B no live port: the PIA's too)
 	bcs mm_s
-	ldx #0
-mm_c	lda mm_src,x
-	sta XRAT,x
-	inx
-	cpx #mm_len
-	bne mm_c
+	jsr xdark
 	lda PORTB
 	sta XRM
-	jsr XRAT
-	bne mm_s
-	lda X4			; (Y 0: RS_OK)
-	beq mm_s
-	cmp #4
-	beq mm_s
-	ldy #RS_MMU_SWITCH
+	jsr mm_go
+	lda SCRON
+	sta DMACTL
 mm_s	sty DT_MMU
 	rts
 	.ifdef ROM

@@ -37,6 +37,11 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
                            $FF at power-on, bank 0 main RAM. An axlon: line
                            gives the writes and the bank at the end. --stuck
                            ax:BIT:LEVEL: a bit of the card, in every bank
+  --axstuck BIT:LEVEL      a bit of that register (0-7) held where the card's
+                           decoder reads it, an Incognito's too: 2:1 is the
+                           fault core's "Bank select stuck" (address_decoder's
+                           axlon_bank, incognito.vhd's r(2): bank n is bank
+                           n + 4, and an Incognito's 0, main RAM, is 4)
 Cartridges and the empty bus:
   --basic FILE --slot      the 8K ROM is a cartridge in the slot on an XL/XE
                            too: TRIG3 reads 1 and PORTB bit 1 can't switch it
@@ -771,10 +776,12 @@ class Atari:
         self.ext = bytearray(0x10000)
         self.xstuck = [] if xstuck is None else [xstuck] if isinstance(xstuck, tuple)             else list(xstuck)    # [(bank, andmask, ormask)] in extended RAM
         self.xealias = False
+        self.xgone = set()       # --xgone: extra banks that aren't there (a read is random; what is written stays unread)
         self.pband, self.pbor = 0xFF, 0      # --pbstuck: port B's bits as the MMU sees them (mpb)
         self.mmufight = ()       # --mmufight: the ROMs that answer with the RAM beneath while they are out
         self.bankw = 0
         self.incogw = False
+        self.axband, self.axbor = 0xFF, 0    # --axstuck: the register's bits as the card's decoder sees them
         self.axlon = None        # --axlon: core or cfff; the bank in; the writes to its register
         self.axbank = self.axn = 0
         self.axsel = self.axmask = 0xFF     # the register's bits that open the window (0 in all: main RAM), and that pick the bank
@@ -1590,6 +1597,8 @@ class Atari:
         if x is not None and x < 0:
             return self.ram[~x]          # (a 256K Rambo's main RAM through the window)
         if x is not None:
+            if x >> 14 in self.xgone:
+                return random.randrange(256)
             v = self.ext[x]
             for bank, am, om in self.xstuck:      # (none: no loop)
                 if bank in (x >> 14, 'ax'):
@@ -1785,7 +1794,8 @@ class Atari:
             return
         x = self._ext(a)
         if x is not None:
-            (self.ram if x < 0 else self.ext)[~x if x < 0 else x] = v
+            if x >> 14 not in self.xgone:
+                (self.ram if x < 0 else self.ext)[~x if x < 0 else x] = v
             return
         if self.leak:
             self._leak(self._map(a))
@@ -1811,7 +1821,8 @@ class Atari:
         if not 0x4000 <= a < 0x8000:
             return None
         if self.axlon:
-            return (self.axbank & self.axmask) * 0x4000 + a - 0x4000 if self.axbank & self.axsel or self.axlon == 'core' else None
+            n = self.axbank & self.axband | self.axbor
+            return (n & self.axmask) * 0x4000 + a - 0x4000 if n & self.axsel or self.axlon == 'core' else None
         if self.xe or self.xram:
             pb = self.mpb()
             bits, apart, main = self.xram or ((3, 2), True, False)
@@ -2601,6 +2612,11 @@ def _main():
     ap.add_argument('--pbstuck', metavar='BIT:LEVEL', action='append', default=[],
                     help="a port B bit as the MMU sees it (a select line stuck: the bank decoder's, and the OS's, bit 0, BASIC's, 1, "
                          "the game's, 6, the self-test's, 7; a read of port B still gives the latch)")
+    ap.add_argument('--xgone', type=int, action='append', default=[], metavar='N',
+                    help='extra bank N (from 0) is not there and the empty bus is random, as the fault core\'s One extra bank with its Empty reads')
+    ap.add_argument('--axstuck', metavar='BIT:LEVEL', action='append', default=[],
+                    help="--axlon's and --incog colleen-axlon's: a bit of the bank register as the card's decoder sees it (the fault "
+                         "core's Bank select stuck: 2:1)")
     ap.add_argument('--mmufight', action='append', default=[], choices=('os', 'self', 'basic'),
                     help='that ROM switched out still answers, together with the RAM beneath it: each bit reads low if either '
                          'has it low (the fault suite\'s N18); writes reach the RAM')
@@ -3196,6 +3212,9 @@ def _main():
     hw.mmufight = tuple(a.mmufight)
     for b, lv in (x.split(':') for x in a.pbstuck):
         hw.pband, hw.pbor = hw.pband & ~(1 << int(b)), hw.pbor | int(lv) << int(b)
+    hw.xgone = {*a.xgone}
+    for b, lv in (x.split(':') for x in a.axstuck):
+        hw.axband, hw.axbor = hw.axband & ~(1 << int(b)), hw.axbor | int(lv) << int(b)
     if a.axlon:
         if hw.xl:
             ap.error('--axlon: a 400/800 only (no --xl or --xe)')
@@ -3562,7 +3581,7 @@ def _main():
             if snapram[3] is None:
                 snapram[3] = now
             else:
-                skip = lambda k, i: k == 0 and (i >> 8 in (0, 1, 6) or i in (0x361, 0x362))
+                skip = lambda k, i: k == 0 and (i >> 8 in (0, 1, 6) or i in (0x360, 0x361, 0x362))
                 d = [f"main ${i:04X}" if k == 0 else f'bank {i >> 14} ${0x4000 + (i & 0x3FFF):04X}'
                      for k in (0, 1) for i, (x, y) in enumerate(zip(snapram[3][k], now[k])) if x != y and not skip(k, i)]
                 print(f"snapram: {'DIFFER: ' + str(len(d)) + ' bytes, ' + ', '.join(d[:4]) if d else 'the same'} "

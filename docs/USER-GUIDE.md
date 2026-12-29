@@ -1485,7 +1485,11 @@ the machine with all its RAM at the right of them: `800 INCOGNITO 1072K` on an I
   another bank is bad too). The bank's number is the byte that selects it,
   written to $CFFF on a 400/800 and to port B ($D301) on an XL/XE, so you can
   switch it in by hand. Grey `NONE` without one; `NONE: OFF IN SET-UP` on an
-  Incognito whose extra RAM is off in its BIOS.
+  Incognito whose extra RAM is off in its BIOS. `BAD: BANK SWITCH` on a 400/800:
+  a select bit of the card switches nothing, though a bit above it does (or an
+  Incognito has fewer than its 64 banks): the card's bank register or its
+  wiring, not a RAM chip. The menu has it even when the RAM test was skipped,
+  and the long memory test says it too, in red.
 - **Each extra bank gets a short test**: every byte written with a value that
   holds its place in its page, its page and its bank, then every bank read
   back, a fraction of a second a bank each way. A bank or a page that answers
@@ -1500,25 +1504,25 @@ the machine with all its RAM at the right of them: `800 INCOGNITO 1072K` on an I
   the 16k tape). The 8k tape's part 3 tests a 130XE's four as before, a march
   and an address test, and has no line for an expansion.
 - **A size smaller than the board's** means some banks are not there for the
-  program: a select line of the board stuck (half the banks are then the other
-  half again), the board set to less, or a bank of an expansion that keeps
-  nothing at all (dead or pulled chips: it can't be told from no bank). They are
-  not counted and not called bad. A 130XE's own four are always its four: dead,
+  program: the board set to less, a bank of an expansion that keeps nothing at
+  all (dead or pulled chips: it can't be told from no bank), or a select line
+  stuck that looks like a smaller board: the highest one of a plain card in a
+  400/800, or on a bigger XL/XE board any but PB2 and PB3. They are not counted
+  and not called bad: compare the size with your board's. A 130XE's own four are always its four: dead,
   they are `BANKS 5-8  BAD: BANK 5 BITS 01234567`.
 - **`MMU`** (an XL/XE): port B's bits really switch the OS, the self-test and
   BASIC (on an XE Game System the game too) out and in, with RAM beneath:
   `BAD: OS STAYS IN` (or `SELF-TEST`, `BASIC`: the ROM did not go: the line
   from the PIA to the MMU, or the MMU), `BAD: OS AND RAM` (the ROM and the RAM
-  beneath both answer: the MMU's select of one of them), `BAD: BANK SWITCH` (of
-  Atari's four extra banks one to three answer: a bank select line, PB2 or PB3,
-  or the window open with PB4 high). With the MMU's line bad, `BANK 4` and the
+  beneath both answer: the MMU's select of one of them), `BAD: BANK SWITCH` (Atari's
+  four extra banks are not four different ones: a bank select line, PB2 or PB3,
+  stuck, or the window open with PB4 high). With the MMU's line bad, `BANK 4` and the
   extra banks are not tested: `CAN'T TEST` (on the menu `CAN'T TEST: MMU BAD`):
   fix the MMU first. A self-test that stays in sits in bank 2's place: `BANK 2`
   is `CAN'T TEST` then too, grey, not red, and the `MMU` line says why. On the
-  cartridge the dead test has asked the ROMs' part of this already, and the
-  menu shows the line before the RAM test has run; the RAM test asks again and
-  adds the banks (`BANK SWITCH` is this test's alone: it needs the count of the
-  banks). A window that is open all the
+  cartridge the dead test has asked all of this already, and the
+  menu shows the line before the RAM test has run; the RAM test asks again.
+  A window that is open all the
   time (PB4 stuck low at the MMU) is `BAD: BANK SWITCH` too: bank 2's place then
   changes with the bank select bits. What it can't tell: a window that
   never opens (PB4 stuck high) is a machine with no extra RAM. Not tested yet:
