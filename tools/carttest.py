@@ -875,6 +875,16 @@ CHECKS = {
     # a select bit of the card stuck (--axstuck): said from the first pass on, red, the summary's too, and no pass of its own
     **{f'mem-axlon-sel{n}': (f, ['--axlon', 'cfff', '--axbanks', '8', '--axstuck', '0:1'] + a, [(t, 'EXP. RAM   BAD: BANK SWITCH'), (t, '!X$'), ('ev', t0, t, 0xD01A, 0x34, 'min', 1)])
        for n, f, a, t0, t in (('', 'diag-16k-memtest.cas', [], 0, 20), ('-cart', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 40, 60))},
+    # ... and the 16K at $D7FF (sim.py's --axlon d7xx: Buchholz's 64K 400, its flip-flop either way at power-on): counted, marched, main
+    # RAM in after it; a bit of it alone bad: the X line's, never BANK 2's
+    **{f'mem-d7-{x}': (f, ['--axlon', 'd7xx', '--axstart', s] + a, [(t, f'PASSES {p}'), (t, '400/800 64K: 48K + EXP. 16K'), ('out', 'writes to $D700-$D7FF, $00 the last', t),
+                           *((t, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B4', 'B9', 'X$')), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
+       for x, s, f, a, t0, t, p in (('0', '0', 'diag-16k-memtest.cas', [], 0, 140, 2), ('1', '1', 'diag-16k-memtest.cas', [], 0, 140, 2),
+                                    ('cart', '1', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 0, 190, 1))},
+    'mem-d7-bit': ('diag-16k-memtest.cas', ['--axlon', 'd7xx', '--axstart', '1', '--stuck', 'x1:5:1'],
+                   [(140, 'X$FF D4  FIRST 1'), *((140, f'!B{b} D') for b in (1, 2, 3, 4, 9))]),
+    'ram16k-d7': ('diag-16k-01-ram.cas', BUS800 + ['--axlon', 'd7xx', '--axstart', '1'],
+                  [(40, ' 0|PASS'), (40, '13|EXP. RAM   OK   16K\n'), (40, '400/800 64K')]),
     'mem-axlon-bit': ('diag-16k-memtest.cas', ['--axlon', 'core', '--axbanks', '8', '--stuck', 'ax:3:1'],
                       [(250, 'B2 D2  FIRST 1  FAILED 2/2'), (250, 'X$FF+ D2  FIRST 1  FAILED 2/2'), *((250, f'!B{b} D') for b in (1, 3, 4, 9)), (250, '!B2 D1')]),     # (a pass with every byte of eight banks bad: 116 s)
     # ... the RAM test's tapes and the 8K memory test: guards. The RAM test asks for no bank, its own writes to page $0F

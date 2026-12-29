@@ -375,6 +375,15 @@ from the wiring (and the core's model), not from a printed equation. The
 fault core cross-check (the co-sim plan's Task 3) is where it meets a
 second model.
 
+### The extra 16K of a 400's 64K upgrade (added 2026-12-29)
+
+What `xr.asm`'s second walk, the register at $D7FF, rests on (DEVELOPMENT.md, "The register at $D7FF").
+
+| Document | Where in it | URL |
+|---|---|---|
+| Claus Buchholz's article on a 48K upgrade of the Atari 400 (one set of eight 64K chips) | "Suggestions for a 64K modification" and fig. 8: a write to $D700-$D7FF, bit 0 into a flip-flop, puts the extra 16K at $4000-$7FFF; no reset is drawn, and he had not built it then | https://archive.org/details/Atari40048KUpgrade |
+| Atari 400/800 Home Computer Field Service Manual, FD100001 rev 02, May 1983 | Fig 2-2A (the 400's schematic): the I/O decoder Z105's eighth output, $D7xx, goes nowhere on a stock 400 | https://archive.org/details/atari400800fieldservicemanualmay1983 |
+
 ### Not downloaded
 
 `1400xl.zip` on the same page (https://jsobola.atari8.info/DEREATARI/schematy.htm)

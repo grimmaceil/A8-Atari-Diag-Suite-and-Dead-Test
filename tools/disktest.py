@@ -301,6 +301,9 @@ CHECKS = {
     # (a card of 8 banks, each marched: 30 s a pass more, the stop 65 s later)
     'mem-axlon': (real_disk, ['--osrom', OS800, '--axlon', 'core', '--axbanks', '8', '--auto', '--walk', '9', '--kb', '21:215:0.25'],
                   [(205, 'PASSES 2'), *((205, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B9', 'X$')), (470, ' 0 RAM              SKIPPED')]),
+    # ... on Buchholz's 64K 400 (its extra 16K in at power-on: the loads went there), counted by the disk's start too
+    'mem-d7': (real_disk, ['--osrom', OS800, '--axlon', 'd7xx', '--axstart', '1', '--auto', '--walk', '9'],
+               [(185, 'PASSES 2'), (185, '400/800 64K: 48K + EXP. 16K'), *((185, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B9', 'X$'))]),
     # ... with 16K, no room for its copy B: the image's sum compared at every pass (carttest.py's mem-600xl), nothing red
     # (looked at in a march, 95.4 to 96.8 s with no card: at 110 s the screen is off for the refresh check, but for a moment)
     **{f'mem-16k{x}': (real_disk, m + ['--ram', '0x4000', '--auto', '--walk', '9'],

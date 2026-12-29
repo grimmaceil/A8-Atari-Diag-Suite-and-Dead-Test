@@ -9,6 +9,15 @@ name, and the dead test's screen shows it at the right of its bottom line.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
+  - **After v0.16.39:** in the simulator only.
+    - **The extra 16K of a 400's 64K upgrade is found and tested.** With no bank at $CFFF a 400/800 (not an Incognito)
+      is asked once more with the register at $D7FF, Claus Buchholz's
+      (<https://archive.org/details/Atari40048KUpgrade>): `EXP. RAM   OK   16K`, `400/800 64K`, or its bad bit, in the RAM test, the
+      long memory test and the totals. An Atari 800 Plus 256K, whose register is there too, should show `240K`. A board
+      whose select is dead can't be told from a 48K one: `NONE`.
+    - The arrow in the RAM test's `S/SELECT` line was a solid block while the extra banks were counted and tested, on
+      the cartridge.
+    - The guide says what a bad bit means on a 400 with one set of eight RAM chips.
   - **After v0.16.38:** after Mike's run of v0.16.38 on the MiSTer fault core with "Bank select stuck" ("no error
     detected"). In the simulator only.
     - **The dead test finds a stuck bank select** on a 130XE and every bigger XL/XE board: `MMU        BAD: BANK

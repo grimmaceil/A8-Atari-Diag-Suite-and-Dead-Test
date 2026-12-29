@@ -188,6 +188,7 @@ NXB	= $0362			; the expansion's banks: every other real bank, 16K each
 XBV	= $0363			; its first bad bank's value (0: none), and
 XMORE	= $0364			; nonzero: another of its banks is bad too
 XNOFF	= $0365			; 1: none found on an Incognito in its 800 map: its extra RAM is off in its set-up (xrun0)
+XRG	= $0366			; a 400/800's bank register, high byte (low $FF): $CF, or $D7 where only that one has banks (xcount)
 XRIDX	= 10			; its entry in BADMASK and the errors' tables (5 to 8 Atari's four, 9 the loader's)
 	.ifdef XSWEEP		; xr.asm's copy in low RAM (the walk and the test's two passes; in its turn the MMU's), its
 XRAT	= $0700			; entries, its cell and its zero page (the start's and the RAM test's alone). The long

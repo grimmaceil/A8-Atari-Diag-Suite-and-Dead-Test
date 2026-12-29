@@ -2507,6 +2507,11 @@ CHECKS.update({f"op-ram-{n}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram(k, r, *
 CHECKS.update({f'op-axlon-{n}-{x}': op_ram('800', r, '--axlon', x, *opt) for x, at in (('core', 'ax'), ('cfff', '4000-8000'))
                for n, r, opt in (('good', {}, []), ('bit', {'B2': 8}, ['--stuck', at + ':4:1']),
                                  ('store', {'ZP': 8, 'STACK': 8, 'B1': 8}, ['--stuck', '0000-4000:4:1']))})
+D7 = lambda n, *opt: ['--axlon', 'd7xx', '--axstart', str(n), *opt]     # (Buchholz's 64K 400, its flip-flop n at power-on)
+# Buchholz's 64K 400: the dead test writes no $D7xx: BANK 2's is the 16K that its flip-flop woke with, good either way; a bad bit
+# of the extra 16K woken in is BANK 2's here, and the same chip (his board has one set of eight)
+CHECKS.update({f'op-d7-{n}': op_ram('800', r, *D7(at, *opt)) for n, at, r, opt in (
+    ('0', 0, {}, []), ('1', 1, {}, []), ('0-bit', 0, {}, ['--stuck', 'x1:4:1']), ('1-bit', 1, {'B2': 8}, ['--stuck', 'x1:4:1']))})
 # (Half a bank 2 with no store, bank 1 bad: the same.)
 CHECKS.update({f'op-ram-24k-nostore{n}': op_ram('800', {'ZP': 8, 'STACK': 8, 'B1': 8, 'B2': r, 'B3': 'NONE'}, '--ram', '0x6000', '--stuck', '0000-4000:4:1', *opt)
                for n, r, opt in (('', '8K', []), ('-bit', 16, ['--stuck', '4000-6000:5:1']))})
@@ -2833,6 +2838,7 @@ OPJOIN = {**{f'{x}-{k}': (k, r, opt) for x, r, opt in (
           'incog-800': ('800', {'BOARD': 'INCOG', 'SIZE': '1072K'}, ['--incog', 'colleen-axlon']),
           'incog-xl': ('xl', {'BOARD': 'INCOG', 'SIZE': '1088K'}, ['--incog', 'xl1088']),
           'xe': ('xl', {'SIZE': '128K'}, ['--xe']),
+          'd7': ('800', {'SIZE': '64K'}, D7(1)),         # (Buchholz's 64K 400, its extra 16K in at power-on)
           **{x: OPCODES[x] for x in ('od8', 'oe0', 'of0', 'xos', 'self')},
           'b2-none': ('800', {'B2': 'NORAM', 'SIZE': '16K'}, OPCODES['b2-none'][2])}      # (the count stops at the hole: 16K)
 CHECKS.update({f'op-join-{x}': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in NOPICK] + opt + [
@@ -2847,18 +2853,26 @@ CHECKS.update({f'op-name-{x}': ('diag-cart-8mbit.car', OPM[k][1] + ['--incog', v
     for x, k, v in (('incog-800', '800', 'colleen'), ('incog-axlon', '800', 'colleen-axlon'), ('incog-xl', 'xl', 'xl1088'))})
 
 
-def xr_count(x4, nxb, walk, sel, screens, events, out):
+def d7_wrong(on, out):
+    """$D700-$D7FF written where on (a 400/800 with nothing at $CFFF: xr.asm's second walk), its last byte 0, the main RAM in; else
+    never: an XL/XE, an Incognito, a machine with no walk or with a card at $CFFF."""
+    d = re.search(r'(?m)^d7xx: .*', out)
+    return [f"{d and d[0]}: {'a walk there, 0 the last' if on else 'no write there'} wanted"] * (
+        bool(d) != on or on and not d[0].endswith('$00 the last'))
+
+
+def xr_count(x4, nxb, walk, sel, d7, screens, events, out):
     """xr.asm's walk at the suite's start: X4 and NXB ($0361, $0362: --bss 0x340 --peek 0-2F), and line 13's BANK SWITCH ($0360) where
     sel, else not; every byte of main RAM, all 64K
     of it, and of every extra bank as it was when xcount was entered, at its end (sim.py's --snapram, between its two
     labels in the extra banks' bank; not its own scratch, stack and copy), with the bank register written in between where
-    there is a walk and not at all where there is none; no write to an Incognito's registers."""
+    there is a walk and not at all where there is none; no write to an Incognito's registers; $D7FF only where d7."""
     m = re.search(r'(?m)^BSS \$0340 \+00:((?: \w\w)+)', out)
     got = list(bytes.fromhex(m[1]))[0x21:0x23] if m else None
     s = re.search(r'(?m)^snapram: the same \(\d+ extra banks, (\d+) writes', out)
     sw = m and int(m[1].split()[0x20], 16) == {r['sym']: r['results'] for r in mkrows.table()['rows']}['XRAM']['SWITCH'][0]
     return ([f'X4, NXB {got}, not {[x4, nxb]}'] * (got != [x4, nxb]) + [f'BANK SWITCH: {sw}'] * (sw != sel) + [f"{re.findall(r'^snapram.*', out, re.M) or 'no snapram line'}"] * (
-        not s or bool(int(s[1])) != walk) + re.findall(r'^incog: .*', out, re.M)[:2])
+        not s or bool(int(s[1])) != walk) + re.findall(r'^incog: .*', out, re.M)[:2]) + d7_wrong(d7, out)
 
 
 def xr_cfff(screens, events, out):
@@ -2880,7 +2894,11 @@ def xr_span():
 
 # Each machine's real banks (design-every-bank.md 4.2's table): Atari's four, and the expansion's, 16K each. A select bit stuck
 # (--xealias: bank 8 is bank 7) leaves three of the four. No walk: a PIA out, a 16K machine (no RAM at $7FFF).
-XRCOUNT = {'800': ('800', [], 0, 0), '800-52k': ('800', ['--ramc000'], 0, 0), 'axlon8': ('800', ['--axlon', 'cfff', '--axbanks', '8'], 0, 7),
+XRCOUNT = {'d7-0': ('800', D7(0), 0, 1), 'd7-1': ('800', D7(1), 0, 1),
+           # (its select dead is a 48K machine, whatever bank is in; Byrd's 800 Plus 256K: 15 banks, 0 main RAM; its high bits not decoded, by us)
+           'd7-dead0': ('800', D7(1, '--axstuck', '0:0'), 0, 0), 'd7-dead1': ('800', D7(0, '--axstuck', '0:1'), 0, 0),
+           'd7-byrd': ('800', D7(5, '--axbanks', '16'), 0, 15), '800-32k': ('800', ['--ram', '0x8000'], 0, 0), '800-16k': ('800', ['--ram', '0x4000'], 0, 0),
+           '800': ('800', [], 0, 0), '800-52k': ('800', ['--ramc000'], 0, 0), 'axlon8': ('800', ['--axlon', 'cfff', '--axbanks', '8'], 0, 7),
            'axlon64': ('800', ['--axlon', 'cfff', '--axbanks', '64'], 0, 63), 'axlon256': ('800', ['--axlon', 'cfff', '--axbanks', '256'], 0, 255),
            'axlon-core': ('800', ['--axlon', 'core'], 0, 255), 'axlon-sel': ('800', ['--axlon', 'core', '--axstuck', '2:1'], 0, 127),
            'incog-sel': ('800', ['--incog', 'colleen-axlon', '--axstuck', '2:1'], 0, 31), 'incog-off': ('800', ['--incog', 'colleen'], 0, 0),
@@ -2899,7 +2917,8 @@ XRCOUNT = {'800': ('800', [], 0, 0), '800-52k': ('800', ['--ramc000'], 0, 0), 'a
            'incog-xl': ('xl', ['--incog', 'xl1088'], 4, 60)}
 CHECKS.update({f'xr-count-{x}': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in NOPICK] + opt + [
     '--pick', 'START:7', '--kb', '21:7:0.1', '--bss', '0x340', '--peek', '0-2F', '--snapram', xr_span()],
-    [('fn', 10, functools.partial(xr_count, x4, nxb, x not in ('xl16k', 'xl-nopia'), x.endswith('-sel')))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
+    [('fn', 10, functools.partial(xr_count, x4, nxb, x not in ('xl16k', 'xl-nopia', '800-16k'), x.endswith('-sel'),
+                                    k == '800' and x[:2] in ('d7', '80') and x != '800-16k'))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
 CHECKS['xr-cfff-52k'] = ('diag-cart-8mbit.car', SUITE + ['--ramc000', '--bss', '0xCF00', '--peek', 'FF-FF'], [('fn', 30, xr_cfff)])
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
@@ -3431,14 +3450,16 @@ def board_looks(title, screens):
 
 
 def board_still(seen, done, late=()):
-    """The page holds still: every look of board_looks' has TESTING or the verdict on line 0, never blank; at work
+    """The page holds still: every look of board_looks' has TESTING or the verdict on line 0, never blank (but in the one look between the two, the
+    verdict being written: the next look has it); at work
     one line in one look may be blank (its own redraw), no more in the whole run (late: lines not there from the start, the finished
     page's keys, 23, too: blank till first seen); from the verdict on every look is done, the finished page."""
     miss, up, blank, over = [], set(range(23)) - {*late}, [], False
     for i, (t, p) in enumerate(seen):
         first, over = not over, over or p[0] == done[0]
         if p[0] not in ('TESTING', done[0]):
-            miss.append(f'{t} s, no page: {p[0]!r}')
+            if p[0] or [q[0] for _, q in seen[max(i - 1, 0):i + 2:2]] != ['TESTING', done[0]]:
+                miss.append(f'{t} s, no page: {p[0]!r}')
         elif over:      # (the keys follow the verdict in the same millisecond: the look that has the verdict first may be before
             miss += [f'{t} s, finished, line {n}: {g!r}, not {w!r}' for n, (g, w) in enumerate(zip(p, done))   # them, or in one)
                      if g != w and not (first and n >= 21 and (not g or not g[:19].strip() or w.startswith(g)))]
@@ -3481,6 +3502,7 @@ def op_suite_ram(machine, res, own, screens, events, out):
         had |= done.keys()
     miss += part * (len(part) > 1)       # (a line caught as it is written, blank or to a column: one look of one line in a run, as board_still's)
     miss += [f'never seen: {k}' for k in ('start', 'half way') if k not in phases] + ['never finished'] * (not end)
+    miss += d7_wrong(machine != 'XL/XE' and not res.get('BOARD') and '\nd7xx: ' in out, out)      # ($D7FF: its 0 last; never on an XL/XE or an Incognito)
     if not work or not end:
         return miss[:12]
     seen = {v for ln, r, v in events if r == 0xD01A and work[0] * LPS <= ln < work[-1] * LPS}
@@ -3530,7 +3552,7 @@ def ramsize(opt):
     val, xl = lambda k, d: opt[opt.index(k) + 1] if k in opt else d, bool({'--xl', '--xe', '--xegs'} & {*opt})
     k = min([int(val('--ram', '0xC000'), 0)] + [int(h.split('-')[0], 16) for i, h in enumerate(opt) if opt[i - 1] == '--hole']) >> 10
     k += (k == 48 and xl and '--nopia' not in opt) * 16 + 4 * ('--ramc000' in opt) + 64 * ('--xe' in opt)
-    k += {'core': 255, 'cfff': int(val('--axbanks', 256)) - 1}.get(val('--axlon', ''), 0) * 16
+    k += {'core': 255, 'cfff': int(val('--axbanks', 256)) - 1, 'd7xx': int(val('--axbanks', 2)) - 1}.get(val('--axlon', ''), 0) * 16
     return f"{k + {'colleen-axlon': 1024, 'xl1088': 1024}.get(val('--incog', ''), 0) + int(re.sub('[a-z]+', '', val('--xram', '64'))) - 64}K"
 
 
@@ -3547,6 +3569,8 @@ BANKAT = {1: r' 2\|.*BANK 1 ', 2: r' 3\|BANK 2     ', 3: r' 4\|BANK 3     '}    
 # An extra bank that isn't there on a random bus (the fault core's "One extra bank"): BANKS 5-8's own fault, never the MMU's
 CHECKS['op-suite-ram-xe-gone'] = ('diag-cart-8mbit.car', ['--xe', *XL3[1:]] + SUITE + ['--xgone', '2'], [
     ever(r"^ 0\|FAULT: BANKS 5-8\n[\s\S]*^ 7\|MMU        OK\n[\s\S]*^12\|BANKS 5-8  BAD: BANK 7 BITS 01234567\n", 40)])
+# The RAM test's page while the extra banks' bank is in: its font has the keys' arrows too (a solid block up to v0.16.39)
+CHECKS['op-suite-ram-x-font'] = ('diag-cart-8mbit.car', SUITE + SFONT + ['--incog', 'colleen-axlon'], [('out', '!font:', 44), (44, 'EXP. RAM   OK   1024K')])
 CHECKS['op-suite-ram-mmu-self-late'] = ('diag-cart-8mbit.car', XL3 + SUITE + ['--mmufight', 'self'], [
     ever(r"^ 0\|FAULT: MMU\n[\s\S]*^ 3\|BANK 2     CAN'T TEST\n[\s\S]*^ 7\|MMU        BAD: SELF-TEST AND RAM\n", 30),
     never(r"^ 0\|FAULT: BANK 2", 30)])
@@ -3568,6 +3592,14 @@ CHECKS.update({
             {16: 'FIRST $4000  WROTE $A5  READ $B5', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('x-axlon-two', [], ['--axlon', 'cfff', '--axbanks', '8', '--stuck', 'x3:1:0', '--stuck', 'x3:7:0', '--stuck', 'x5:2:1'], 30,
             {'B4': 'NONE', 'XRAM': 'MORE:02:FD', 'XK': '112'}, {16: 'FIRST $4000  WROTE $BD  READ $BF', 17: 'ERRORS 20480', 18: 'ONE BIT: ONE RAM CHIP'}),
+           # no card at $CFFF: the register at $D7FF, Buchholz's 64K 400, whatever its flip-flop woke with (D7): 16K, a bad bit of it, the
+           # select dead (not told from a 48K board); Byrd's 800 Plus 256K
+           ('x-d7-0', [], D7(0), 30, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '16'}, {}),
+           ('x-d7-1', [], D7(1), 30, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '16'}, {}),
+           ('x-d7-bit', [], D7(1, '--stuck', 'x1:4:1'), 30, {'B4': 'NONE', 'XRAM': 'BAD:08:FF', 'XK': '16'},
+            {16: 'FIRST $4001  WROTE $C0  READ $C8', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('x-d7-dead', [], D7(1, '--axstuck', '0:0'), 30, {'B4': 'NONE', 'XRAM': 'NONE', 'SIZE': '48K'}, {}),
+           ('x-d7-byrd', [], D7(5, '--axbanks', '16'), 36, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '240'}, {}),
            # port B's bigger sizes: Atari's four stay BANKS 5-8, the rest is the expansion's
            ('x-rambo256', XL3, ['--xram', 'rambo256'], 32, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '128'}, {}),
            ('x-compy576', XL3, ['--xram', 'compy576'], 40, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '448'}, {}),

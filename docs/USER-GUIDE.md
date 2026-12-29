@@ -915,6 +915,27 @@ $0FC0-$0FFF, as Axlon's own do, and the long memory test stopped on a blank
 screen; the standalone dead test still says `NO RAM` for it. The long memory test
 needs 48K, and no BASIC cartridge, with such a card.
 
+**A 400 with one set of eight 64K RAM chips** (Claus Buchholz's upgrade,
+<https://archive.org/details/Atari40048KUpgrade>; other one-board 48K upgrades
+are alike). To the diag the 48K version is a plain `400/800 48K`. Two things read
+differently on it:
+
+- **One chip is one bit of all three banks.** The same bad bit in `BANK 1`,
+  `BANK 2` and `BANK 3` is that bit's one chip, not a data line; a bad bit in one
+  bank alone is the same chip too. There is no 16K board to swap.
+- **`BANK 3     NONE` and a total of `32K` is a fault there,** not a smaller
+  machine: the board should have 48K. Look at the wires and the gate that select
+  $8000-$BFFF.
+
+His 64K version has 16K more, which a write to $D700-$D7FF puts in BANK 2's place.
+It is `EXP. RAM   OK   16K` and the total `400/800 64K`; a bad bit in it reads
+`BAD: BANK $FF BIT 3` (the article calls that bank 1). The board wakes with either
+16K in, and the dead test tests the one that is in as `BANK 2`. If the select is
+dead the line says `NONE` and the total `48K`: the diag can't tell that from the 48K
+version, so on a board that should have 64K it is a fault. The 32k+ tape doesn't look for
+it. An Atari 800 Plus 256K (Byrd's), whose register is there too, should show `240K`.
+All this is from the article and the simulator: no such board has been tried.
+
 **A RAM disk in an expansion is lost.** The RAM test and the long memory test
 write every byte of every extra bank. (The count at each start writes one byte a
 bank and puts it back.)
@@ -1040,7 +1061,8 @@ show the machine, but the RAM tape's part 3 has its name, without a size.
 **All its RAM** is counted, not looked up: the main RAM (48K, 52K with RAM at $C000,
 64K on an XL/XE with RAM under the OS), 64K more with a 130XE's four extra banks, and
 16K more for every other bank that can be switched in at $4000-$7FFF: an Axlon-type
-card's or an Incognito's in an 800 (by the byte at $CFFF), a bigger XL/XE board's (by
+card's or an Incognito's in an 800 (by the byte at $CFFF; with no bank there, by the
+one at $D7FF: a 400's own 64K upgrade), a bigger XL/XE board's (by
 port B). So a 130XE is 64 + 64 = `128K`, a 1088K XL/XE 64 + 64 + 60 x 16, an Incognito
 with its megabyte on 48 + 64 x 16 = `1072K`, the MiSTer's "4MB (Axlon)" 48 + 255 x 16 = `4128K`.
 A bank counts when it is not main RAM, no other value of the switch byte is the same
@@ -1479,11 +1501,12 @@ the machine with all its RAM at the right of them: `800 INCOGNITO 1072K` on an I
   `BAD: BANK 7 BIT 2`. Grey `NONE` on a machine without them. A bigger XL/XE
   board has these four too, and they stay on this line.
 - **`EXP. RAM`** is every other bank that can be switched in at $4000-$7FFF:
-  an Axlon-type card's or an Incognito's in an 800, a 256K to 1088K board's
+  an Axlon-type card's or an Incognito's in an 800, the 16K more of a 400's 64K
+  upgrade ([On an upgraded machine](#on-an-upgraded-machine)), a 256K to 1088K board's
   in an XL/XE. `OK   1024K` is its size, 16K a bank. Red, it names the first bad
   bank and its bits, `BAD: BANK $E5 BIT 4` (`BITS 06` for two; a `+` at the end:
   another bank is bad too). The bank's number is the byte that selects it,
-  written to $CFFF on a 400/800 and to port B ($D301) on an XL/XE, so you can
+  written to $CFFF on a 400/800 ($D7FF where nothing answers at $CFFF) and to port B ($D301) on an XL/XE, so you can
   switch it in by hand. Grey `NONE` without one; `NONE: OFF IN SET-UP` on an
   Incognito whose extra RAM is off in its BIOS. `BAD: BANK SWITCH` on a 400/800:
   a select bit of the card switches nothing, though a bit above it does (or an
@@ -2314,7 +2337,8 @@ blaming a chip.
   where one board holds it all, such as an Incognito or a 48K board: see
   [On an upgraded machine](#on-an-upgraded-machine)). The
   same bad bit in every bank points at something shared: a data line, a
-  socket, or a buffer chip. The same bits bad in two banks: a select or
+  socket, or a buffer chip (on a 400 upgraded with one set of eight chips: that
+  bit's chip). The same bits bad in two banks: a select or
   address fault, not those chips.
 - **Run the memory test** on a machine that passes but misbehaves, or
   after a repair. Intermittent faults often only show when the machine is

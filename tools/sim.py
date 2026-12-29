@@ -26,7 +26,7 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
   --leak LO-HI:SECS        e.g. 8000-9000:3 = a refresh fault: a page there
                            forgets (reads $00) once SECS pass with no CPU
                            access to it (any access refreshes its row)
-  --axlon core|cfff        a 400/800's Axlon-type card: a byte written to its
+  --axlon core|cfff|d7xx   a 400/800's Axlon-type card: a byte written to its
                            register puts one of 256 banks of 16K at
                            $4000-$7FFF, and lands in the RAM there too. core:
                            the MiSTer core's (address_decoder.vhdl), the
@@ -36,7 +36,15 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
                            Incognito's (its CPLD's equations), $CFFF alone, bank
                            $FF at power-on, bank 0 main RAM. An axlon: line
                            gives the writes and the bank at the end. --stuck
-                           ax:BIT:LEVEL: a bit of the card, in every bank
+                           ax:BIT:LEVEL: a bit of the card, in every bank.
+                           d7xx: a write to any of $D700-$D7FF, no read back,
+                           no RAM there, never cleared (RESET neither); two
+                           banks by bit 0, 0 main RAM: Buchholz's 64K 400
+                           (his article's fig. 8:
+                           archive.org/details/Atari40048KUpgrade), or by
+                           --axbanks
+  --axstart N              the register at power-on (that 400's flip-flop has
+                           no reset: 0 or 1)
   --axstuck BIT:LEVEL      a bit of that register (0-7) held where the card's
                            decoder reads it, an Incognito's too: 2:1 is the
                            fault core's "Bank select stuck" (address_decoder's
@@ -784,6 +792,7 @@ class Atari:
         self.axband, self.axbor = 0xFF, 0    # --axstuck: the register's bits as the card's decoder sees them
         self.axlon = None        # --axlon: core or cfff; the bank in; the writes to its register
         self.axbank = self.axn = 0
+        self.d7n, self.d7v = 0, 0            # the writes to $D700-$D7FF, whatever is there, and the last one's byte
         self.axsel = self.axmask = 0xFF     # the register's bits that open the window (0 in all: main RAM), and that pick the bank
         self.xram = None         # --xram: a port B expansion (XRAM's row)
         self.incog = None        # --incog: an Incognito board: its two bytes at $D383 and $D384
@@ -1625,7 +1634,9 @@ class Atari:
         if 0xD304 <= a < 0xD400:
             a = 0xD300 | a & 3           # (the PIA's mirrors)
         self.bankw += a == (0xD301 if self.xl else 0xCFFF)      # (--snapram's count: the writes to the bank register)
-        if self.axlon and (a == 0xCFFF or self.axlon == 'core' and a & 0x3FC0 == 0x0FC0 and a >> 14 in (0, 3)):
+        if a >> 8 == 0xD7:
+            self.d7n, self.d7v = self.d7n + 1, v
+        if self.axlon and (a >> 8 == 0xD7 if self.axlon == 'd7xx' else a == 0xCFFF or self.axlon == 'core' and a & 0x3FC0 == 0x0FC0 and a >> 14 in (0, 3)):
             self.axbank = v      # (and on: the RAM at that address gets the byte too)
             self.axn += 1
         if self.pialog is not None and 0xD300 <= a < 0xD400:     # (the PIA write log)
@@ -2592,10 +2603,11 @@ def _main():
                     help='.xex: MEMLO as DOS leaves it (DOS 2.5: $1CFC)')
     ap.add_argument('--stuck', action='append', default=[],
                     help='BANK:BIT:LEVEL, LO-HI:BIT:LEVEL, xN:BIT:LEVEL or ax:BIT:LEVEL (repeatable)')
-    ap.add_argument('--axlon', choices=('core', 'cfff'),
-                    help="a 400/800's Axlon-type RAM card: the MiSTer core's, or the Incognito's")
-    ap.add_argument('--axbanks', type=int, choices=(8, 16, 32, 64, 128, 256),
-                    help='--axlon cfff: a card of so many banks; the register\'s bits above them are not decoded, and bank 0 is main RAM')
+    ap.add_argument('--axlon', choices=('core', 'cfff', 'd7xx'),
+                    help="a 400/800's Axlon-type RAM card: the MiSTer core's, or the Incognito's; d7xx: its register at $D700-$D7FF, 2 banks")
+    ap.add_argument('--axstart', type=int, help="--axlon: the register's byte at power-on (core, d7xx 0; cfff 255)")
+    ap.add_argument('--axbanks', type=int, choices=(2, 4, 8, 16, 32, 64, 128, 256),
+                    help='--axlon cfff, d7xx: a card of so many banks; the register\'s bits above them are not decoded, and bank 0 is main RAM')
     ap.add_argument('--xram', choices=sorted(XRAM),
                     help='an XL/XE with a port B RAM expansion (the MiSTer core\'s decode, address_decoder.vhdl): the bank bits, ANTIC with the '
                          'CPU or by bit 5, a 256K Rambo\'s $8x group main RAM; --stuck xN:BIT:LEVEL a bit of its bank N (from 0)')
@@ -2608,7 +2620,7 @@ def _main():
                          'cartridge bank BANK (hex addresses), against the same when it first fetches at HI after that: one line, '
                          '"snapram: the same" or "snapram: DIFFER" with the first places, and the writes to the bank register between '
                          'the two ($D301, a 400/800\'s $CFFF). Not compared: pages 0, 1 and 6 (xr.asm\'s scratch, the stack, its '
-                         'copy) and $0361-$0362, its two counts (a walk of the banks puts every byte back)')
+                         'copy) and $0361-$0362, $0366, its two counts and its register (a walk of the banks puts every byte back)')
     ap.add_argument('--pbstuck', metavar='BIT:LEVEL', action='append', default=[],
                     help="a port B bit as the MMU sees it (a select line stuck: the bank decoder's, and the OS's, bit 0, BASIC's, 1, "
                          "the game's, 6, the self-test's, 7; a read of port B still gives the latch)")
@@ -3218,11 +3230,11 @@ def _main():
     if a.axlon:
         if hw.xl:
             ap.error('--axlon: a 400/800 only (no --xl or --xe)')
-        hw.axlon, hw.axbank = a.axlon, 0 if a.axlon == 'core' else 0xFF
+        hw.axlon, hw.axbank = a.axlon, (0xFF if a.axlon == 'cfff' else 0) if a.axstart is None else a.axstart
         if a.incog:
             hw.axmask = 0x3F                     # (all eight bits open the window, six pick the bank: $40, $80, $C0 are bank 0)
-        elif a.axbanks:
-            hw.axsel = hw.axmask = a.axbanks - 1
+        elif a.axbanks or a.axlon == 'd7xx':
+            hw.axsel = hw.axmask = (a.axbanks or 2) - 1
         hw.ext = bytearray(random.Random(7).randbytes(256 * 0x4000))      # (4 MB; at power-on: anything)
     if a.flaky:
         bank, bit, prob, *at = a.flaky.split(':')
@@ -3581,7 +3593,7 @@ def _main():
             if snapram[3] is None:
                 snapram[3] = now
             else:
-                skip = lambda k, i: k == 0 and (i >> 8 in (0, 1, 6) or i in (0x360, 0x361, 0x362))
+                skip = lambda k, i: k == 0 and (i >> 8 in (0, 1, 6) or i in (0x360, 0x361, 0x362, 0x366))
                 d = [f"main ${i:04X}" if k == 0 else f'bank {i >> 14} ${0x4000 + (i & 0x3FFF):04X}'
                      for k in (0, 1) for i, (x, y) in enumerate(zip(snapram[3][k], now[k])) if x != y and not skip(k, i)]
                 print(f"snapram: {'DIFFER: ' + str(len(d)) + ' bytes, ' + ', '.join(d[:4]) if d else 'the same'} "
@@ -3708,6 +3720,8 @@ def _main():
         print('incog: FAIL, a write to $D380-$D3FF')
     if hw.axlon:
         print(f'axlon: {hw.axn} writes to its register, bank {hw.axbank} in at the end')
+    if hw.d7n:
+        print(f'd7xx: {hw.d7n} writes to $D700-$D7FF, ${hw.d7v:02X} the last')
     print(f'first result at {t_done:.1f} s, {steps} steps, {hw.nmis} VBIs, '
           f'ended at {hw.line / LINES_PER_MS / 1000:.0f} s, PC ${mpu.pc:04X}, PORTB ${hw.regs.get(0xD301, 0xFF):02X}')
     print('--- final screen'); print(hw.screen())

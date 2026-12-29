@@ -224,7 +224,7 @@ longer made.
   line is the verdict, the bottom two the keys.
 - **Every extra bank tested**, on three lines: `BANK 4` (the main RAM's
   last part), `BANKS 5-8` (a 130XE's own four) and `EXP. RAM` (an
-  Axlon-type card, an Incognito, a 256K to 1088K XL/XE board), with the
+  Axlon-type card, an Incognito, a 400's 64K upgrade, a 256K to 1088K XL/XE board), with the
   bad bank and bit. An XL/XE has an `MMU` line: port B really switches
   the OS, the self-test and BASIC, and the bank select bits work. The
   cartridge's dead test tests the ROMs' part of it first, shows and says

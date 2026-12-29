@@ -5,7 +5,7 @@
 ; and the way back at the next addresses: a bank is picked by the address written, the next instruction comes
 ; from the new bank. A, X, Y and the flags go back as the entry left them. The test of the RAM under the
 ; cartridge (undercart.asm) is here too, for the room: 44 bytes are left in bank 0 with it out. The RAM test's page is up meanwhile:
-; its font is here too, at the address bank 0's is (SFONT, characters 0-63, all that page shows), as test 2's
+; its font is here too, at the address bank 0's is (SFONT, characters 0-63, and at SFONTX the keys' arrows), as test 2's
 ; bank has it for the chips' probes; the line 13's progress is written by this bank's own screen.asm.
 ; Everything else is RAM's: the results page (BSS, $0800), the board's results in page 3, xr.asm's copy in page 6.
 	icl '../common/hw.asm'
@@ -40,4 +40,5 @@ CODEEND
 	.endif
 	org SFONT
 	ins '../../build/sfont.bin',0,$200
+	ins '../../build/sfont.bin',+$2E0,$20	; and the keys' arrows, $40-$43, as bank 0's
 BSS	= $0800

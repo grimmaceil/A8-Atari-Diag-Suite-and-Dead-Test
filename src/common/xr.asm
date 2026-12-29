@@ -7,7 +7,7 @@
 ;
 ; A bank is switched into $4000-$7FFF by a byte, its value, written to one register: an XL/XE's port B (bit 4 low
 ; opens the window; bits 2 and 3 a 130XE's four, 1, 5, 6 and 7 a bigger board's), a 400/800's $CFFF (an
-; Axlon-type card's, an Incognito's in its 800 map). No size is taken from a list: a value is a REAL BANK when
+; Axlon-type card's, an Incognito's in its 800 map) or, with no bank there, $D7FF (xcount). No size is taken from a list: a value is a REAL BANK when
 ;   1. it is not main RAM (its cell changes nothing in main RAM's), and
 ;   2. no value with one more bit set is the same bank (so of the values that pick one bank the highest counts:
 ;      its unused bits are 1, on an XL/XE BASIC and the self-test out and ANTIC in main RAM), and
@@ -26,8 +26,8 @@
 ;
 ; The code is copied to XRAT, tested low RAM (page 6: never in the window, under the cartridge or under a ROM a
 ; value brings in), and runs there: the window can hold this program. Interrupts are off (the start's, stage
-; 2's). Every entry ends with main RAM in again, XRM: port B as found, or 0, on which an Axlon's register always
-; ends. $D380-$D3FF is never touched.
+; 2's). Every entry ends with main RAM in again, XRM: port B as found, or 0, on which a 400/800's register always
+; ends, $D7FF's flip-flop too, which nothing resets. $D380-$D3FF is never touched.
 ;   xrset   the copy, the machine's register in it; XRM. C set: no walk (an XL/XE's PIA bad, or its port B no live
 ;           port: xlive; no RAM at $7FFF; the
 ;           32k+ tape on a 400/800: its program lies in the window and may be in a bank: $CFFF can't be read, so
@@ -56,13 +56,15 @@ xs_c	lda xr_src,x
 	cpx #xr_len
 	bne xs_c
 	lda PORTB		; (an XL/XE's: bit 4 high, the window shut)
+	.ifndef ONE32
 	ldx MACHINE
 	bne xs_m
-	lda #$FF		; a 400/800: the register is $CFFF, main RAM its 0
+	lda #$FF		; a 400/800: the register is $CFFF or $D7FF, main RAM its 0
 	sta XR_SEL+1
-	lda #$CF
+	lda XRG
 	sta XR_SEL+2
 	txa
+	.endif
 xs_m	sta XRM
 	clc
 	rts
@@ -86,7 +88,7 @@ xlive	lda PORTB
 xr_src	jmp XRAT+xq_next-xr_src	; (XR_NEXT, XR_FILL, XR_READ: vars.asm's)
 	jmp XRAT+xq_fill-xr_src
 	jmp XRAT+xq_read-xr_src
-xq_sel	sta PORTB		; (xrset: a 400/800's $CFFF)
+xq_sel	sta PORTB		; (xrset: a 400/800's $CFFF or $D7FF)
 	rts
 ; xr_same: are values A and Y one bank? NE: yes. X, Y used.
 xr_same	sta XRS
@@ -219,6 +221,11 @@ xr_len	= *-xr_src
 ; after it. A 400/800's byte at $CFFF is kept: it is the register's, 0 after the walk, or with no card a 52K
 ; board's RAM, which gets its byte back (and no bank found is no walk again: xrun0, the long test's xpand).
 ; C set: no walk (xrset's).
+; A 400/800 with no bank at $CFFF is walked once more, 30 ms, with the register at $D7FF: Buchholz's 64K 400 (the 400's I/O decoder's
+; eighth output, $D700-$D7FF; bit 0 of a write into a flip-flop: 1 the extra 16K, 0 main RAM; it wakes with either, no reset clears it,
+; a read gives the empty bus: archive.org/details/Atari40048KUpgrade, fig. 8) and Byrd's 800 Plus 256K (15 banks, 0 main RAM). On every other 400/800
+; nothing is there. Never on an Incognito (its own page) nor an XL/XE. XRG keeps the register found for the tests after; none: $CF
+; again. The flip-flop's select dead can't be told from a 48K board: no bank.
 ; Line 13's BANK SWITCH too (DT_XRAM; with the RAM test skipped the menu has it): a 400/800's register with a bit that switches
 ; nothing. A smaller card leaves its HIGH bits out: every $CFFF card documented takes the bank from the byte's low bits. So the
 ; bits every real bank's value has set (XNO: a value is the highest of its bank's) are 1s over 0s; a 1 under a 0 is a dead
@@ -230,7 +237,11 @@ xcount	lda #0
 	sta XRV
 	lda #$FF
 	sta XNO
-	jsr xrset
+	.ifndef ONE32
+	lda #$CF
+	sta XRG
+	.endif
+xc_w	jsr xrset
 	bcs xc_x
 	lda $CFFF
 	pha
@@ -248,12 +259,22 @@ xc_e	pla
 	ldx MACHINE
 	bne xc_k
 	ldx NXB
+	bne *+5
+	sta $CFFF
+	BOARDID			; (X kept; not 0 on a 400/800: an Incognito in its 800 map)
 	bne xc_a
-	sta $CFFF		; (X 0: Z as LDX left it)
-	beq xc_k		; (always)
-xc_a	BOARDID
-	cmp #$90
+	txa
 	bne xc_l
+	.ifndef ONE32
+	lda XRG
+	eor #$CF^$D7		; $D7FF's turn (X4, NXB, XRV 0 and XNO $FF, as the first walk began); after it $CFFF again
+	sta XRG
+	cmp #$D7
+	beq xc_w
+	.endif
+	bne xc_k		; (always)
+xc_a	txa
+	beq xc_k		; (its extra RAM off in its set-up)
 	lda XNO
 	cmp #$C0
 	beq xc_k
