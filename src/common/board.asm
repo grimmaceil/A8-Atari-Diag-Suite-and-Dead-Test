@@ -274,7 +274,7 @@ bl_q	jsr putc
 	.ifdef BMARKS
 ; An in-line mark, lines 12 and 13's (rows.txt's {off}, {size}, {bank}, {bits}), then on with the text:
 ;   $F8  ": OFF IN SET-UP" on an Incognito in its 800 map (XNOFF): no expansion found, its extra RAM is off
-;   $F9  the expansion's size, 16K a bank (NXB)
+;   $F9  the expansion's size, NXB banks of 16K, a Mosaic's 4K (XRU)
 ;   $FA  its first bad bank's value, two hex digits (XBV)
 ;   $FB  after BIT: the bad bits in MTMP, " 4" or "S 06"
 ; (BMARKX: an image with line 13's results, the first three; the 8K RAM tape's part 3 has line 12's alone)
@@ -296,7 +296,7 @@ bj_o	lda bt_off,x
 bj_k	lda NXB
 	sta DVAL
 	lda #0
-	ldx #4
+	ldx XRU
 bj_m	asl DVAL
 	rol
 	dex

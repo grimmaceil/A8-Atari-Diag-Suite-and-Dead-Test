@@ -904,7 +904,7 @@ SET-UP`: nothing is wrong, turn it on there to have it tested. In its XL/XE mode
 its 1088K is `BANKS 5-8` (64K) and `EXP. RAM` (960K), as any 1088K XL/XE's.
 With its Mosaic RAM on and its Axlon RAM off, the count leaves the bank register
 at whatever byte it read at $CFFF, and `BANK 4` shows the 4K at $C000 of the
-Mosaic bank that is then in (`OK   52K`); Mosaic's own banks are not walked.
+Mosaic bank that is then in (`OK   52K`); an Incognito's Mosaic banks are not walked.
 
 **An Axlon-type RAM card in an 800** is `EXP. RAM`: every bank it switches in at
 $4000-$7FFF but the one that is main RAM (`BANK 2`), found by what answers and
@@ -914,6 +914,33 @@ good card `BANK 2     BAD: NO RAM` where it also takes its bank number at
 $0FC0-$0FFF, as Axlon's own do, and the long memory test stopped on a blank
 screen; the standalone dead test still says `NO RAM` for it. The long memory test
 needs 48K, and no BASIC cartridge, with such a card.
+
+**A Mosaic 64K RAM Select in a 400/800** is `EXP. RAM   OK   16K` and the total
+`400/800 64K`: its four banks of 4K at $C000-$CFFF, chosen by a write of anything to $FFC0
+to $FFC3 ([its manual](https://archive.org/details/mosaic-64-k-select-ram-owners-manual-with-updates-and-insert)).
+`BANK 4` is `NONE`: the 4K are counted once, as the board's. A bad bit reads
+`BAD: BANK $C1 BIT 3`, the bank that a write to $FFC1 brings in. More such boards in
+one machine add 16K each. `BAD: BANK SWITCH`: one of the two select lines switches nothing. The
+test leaves the board's RAM out, as a write to $FFE4 does, until the next power-on or
+write to $FFC0. A board strapped as the second one ($FFD0 up) and alone isn't found.
+
+**A bank register at $CFFF in an XL/XE** (the MiSTer core's "RAM XL 4MB(Axlon)", an
+Antonia set so) is `EXP. RAM` too, looked for where port B switches no bank: `XL/XE 4144K`,
+64K + 255 x 16K. The 32k+ tape doesn't look for it.
+
+**Newell's 4 MB in an XL/XE** is `BANKS 5-8  OK   64K`, `EXP. RAM   OK   4016K` and `XL/XE
+4128K`. All eight bits of port B are its bank's, and its window is always open, so
+three lines read differently on a good one: `SELF-TEST  NONE` and `BANK 4     NONE` (port B
+can't bring the self-test in or put the OS out), and test 1's BASIC is `NONE`. With the
+board's PB7 switch closed, as Atari's OS wants it at power-up, `SELF-TEST` is `OK`, and
+the self-test covers part of every bank with bit 7 low: their first 6K are then left
+out, so open the switch for the whole test. Up to v0.16.40
+the diag called it bad (`MMU        BAD: OS STAYS IN`, `SELF-TEST  BAD: NOT THERE`). Use the
+cartridge: the 32k+ tape's program lies in that window and doesn't run with this board, and the ROM test of the
+8k and 16k tapes and the boot disk calls the OS unknown.
+
+All of these are from the boards' documents and the simulator: none has been tried on
+a real one.
 
 **A 400 with one set of eight 64K RAM chips** (Claus Buchholz's upgrade,
 <https://archive.org/details/Atari40048KUpgrade>; other one-board 48K upgrades
@@ -1062,8 +1089,8 @@ show the machine, but the RAM tape's part 3 has its name, without a size.
 64K on an XL/XE with RAM under the OS), 64K more with a 130XE's four extra banks, and
 16K more for every other bank that can be switched in at $4000-$7FFF: an Axlon-type
 card's or an Incognito's in an 800 (by the byte at $CFFF; with no bank there, by the
-one at $D7FF: a 400's own 64K upgrade), a bigger XL/XE board's (by
-port B). So a 130XE is 64 + 64 = `128K`, a 1088K XL/XE 64 + 64 + 60 x 16, an Incognito
+one at $D7FF: a 400's own 64K upgrade; and with none there, 4K for each of a Mosaic's at $C000), a bigger XL/XE board's (by
+port B; with no bank there, by the byte at $CFFF). So a 130XE is 64 + 64 = `128K`, a 1088K XL/XE 64 + 64 + 60 x 16, an Incognito
 with its megabyte on 48 + 64 x 16 = `1072K`, the MiSTer's "4MB (Axlon)" 48 + 255 x 16 = `4128K`.
 A bank counts when it is not main RAM, no other value of the switch byte is the same
 bank and it keeps a byte, so a board of half the size, or one with a select line stuck, shows as the smaller
@@ -1079,7 +1106,7 @@ under the OS included: the size is then the `48K` that is left.
 
 **The three sizes on the page add up to it.** `BANK 4` is the main RAM's last part
 (with banks 1 to 3: 48K, 52K or 64K); `BANKS 5-8` Atari's own extra 64K, a 130XE's;
-`EXP. RAM` everything else, 16K a bank. A 1088K XL/XE: 64K + 64K + 960K. An 800 with
+`EXP. RAM` everything else, 16K a bank, a Mosaic's 4K. A 1088K XL/XE: 64K + 64K + 960K. An 800 with
 an Incognito: 48K + 1024K = 1072K. The long memory test writes the sum out on its
 seventh line.
 
@@ -1495,22 +1522,22 @@ the machine with all its RAM at the right of them: `800 INCOGNITO 1072K` on an I
 - **`BANK 4`** is the last part of the main RAM, alone: an XL/XE's RAM under
   the OS (`OK   64K`); on a 400/800 the RAM at $C000-$CEFF where a board has it
   (`OK   52K`; page $CF is left alone, an Axlon-type card's bank register is
-  there), else grey `NONE`.
+  there), else grey `NONE`, with a Mosaic too: its 4K banks are `EXP. RAM`.
 - **`BANKS 5-8`** is Atari's own extra 64K, a 130XE's four banks, numbered as
   the beep code and the long memory test number them: `OK   64K`, or
   `BAD: BANK 7 BIT 2`. Grey `NONE` on a machine without them. A bigger XL/XE
   board has these four too, and they stay on this line.
 - **`EXP. RAM`** is every other bank that can be switched in at $4000-$7FFF:
   an Axlon-type card's or an Incognito's in an 800, the 16K more of a 400's 64K
-  upgrade ([On an upgraded machine](#on-an-upgraded-machine)), a 256K to 1088K board's
-  in an XL/XE. `OK   1024K` is its size, 16K a bank. Red, it names the first bad
+  upgrade ([On an upgraded machine](#on-an-upgraded-machine)), a 256K to 4 MB board's
+  in an XL/XE; and a Mosaic 64K's at $C000-$CFFF. `OK   1024K` is its size, 16K a bank, a Mosaic's 4K. Red, it names the first bad
   bank and its bits, `BAD: BANK $E5 BIT 4` (`BITS 06` for two; a `+` at the end:
   another bank is bad too). The bank's number is the byte that selects it,
-  written to $CFFF on a 400/800 ($D7FF where nothing answers at $CFFF) and to port B ($D301) on an XL/XE, so you can
-  switch it in by hand. Grey `NONE` without one; `NONE: OFF IN SET-UP` on an
-  Incognito whose extra RAM is off in its BIOS. `BAD: BANK SWITCH` on a 400/800:
+  written to $CFFF on a 400/800 ($D7FF where nothing answers at $CFFF) and to port B ($D301) on an XL/XE ($CFFF where port B
+  switches no bank), so you can switch it in by hand; a Mosaic's is the address, `$C1` a write to $FFC1. Grey `NONE` without one; `NONE: OFF IN SET-UP` on an
+  Incognito whose extra RAM is off in its BIOS. `BAD: BANK SWITCH` there:
   a select bit of the card switches nothing, though a bit above it does (or an
-  Incognito has fewer than its 64 banks): the card's bank register or its
+  Incognito has fewer than its 64 banks, a Mosaic than four a board): the card's bank register or its
   wiring, not a RAM chip. The menu has it even when the RAM test was skipped,
   and the long memory test says it too, in red.
 - **Each extra bank gets a short test**: every byte written with a value that
@@ -1534,7 +1561,8 @@ the machine with all its RAM at the right of them: `800 INCOGNITO 1072K` on an I
   and not called bad: compare the size with your board's. A 130XE's own four are always its four: dead,
   they are `BANKS 5-8  BAD: BANK 5 BITS 01234567`.
 - **`MMU`** (an XL/XE): port B's bits really switch the OS, the self-test and
-  BASIC (on an XE Game System the game too) out and in, with RAM beneath:
+  BASIC (on an XE Game System the game too) out and in, with RAM beneath
+  (Newell's 4 MB, whose port B is all the bank's, passes with the OS always in):
   `BAD: OS STAYS IN` (or `SELF-TEST`, `BASIC`: the ROM did not go: the line
   from the PIA to the MMU, or the MMU), `BAD: OS AND RAM` (the ROM and the RAM
   beneath both answer: the MMU's select of one of them), `BAD: BANK SWITCH` (Atari's
@@ -2254,7 +2282,7 @@ A pass, as the `NOW:` line shows it. **`diag-16k-memtest`:**
    `BANKS 5-8, ONE AGAINST ANOTHER` (with the same 5-second wait, so the screen
    goes off once more).
 5. `EXP. RAM BANK $E5, 38 OF 64`: each bank of an expansion (an Axlon-type
-   card, an Incognito, a bigger XL/XE board), the same march, about 5 seconds a
+   card, a Mosaic, an Incognito, a bigger XL/XE board), the same march, about 5 seconds a
    bank: 5 minutes more a pass for a megabyte, 20 for the MiSTer's 4 MB. They
    are not in the refresh check. A stop is taken at the pass's end, as ever.
 

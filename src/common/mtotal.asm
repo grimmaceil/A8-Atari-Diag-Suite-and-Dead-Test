@@ -1,10 +1,10 @@
 ; mtotal: all the machine's RAM in K, in DVAL: every screen's of the board (board.asm) and the boot disk's older menu's
-; (menu8.asm's row 22): the main RAM (RAMK), 64K with all four of Atari's banks, 16K a bank of an expansion (xr.asm's
-; count at the start: X4, NXB). Uses A and X.
+; (menu8.asm's row 22): the main RAM (RAMK), 64K with all four of Atari's banks, 16K a bank of an expansion, a Mosaic's 4K (xr.asm's
+; count at the start: X4, NXB, XRU). Uses A and X.
 mtotal	lda NXB
 	sta DVAL
 	lda #0
-	ldx #4
+	ldx XRU
 mt_x	asl DVAL
 	rol
 	dex

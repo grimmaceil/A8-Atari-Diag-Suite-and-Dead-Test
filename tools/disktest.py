@@ -304,6 +304,8 @@ CHECKS = {
     # ... on Buchholz's 64K 400 (its extra 16K in at power-on: the loads went there), counted by the disk's start too
     'mem-d7': (real_disk, ['--osrom', OS800, '--axlon', 'd7xx', '--axstart', '1', '--auto', '--walk', '9'],
                [(185, 'PASSES 2'), (185, '400/800 64K: 48K + EXP. 16K'), *((185, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B9', 'X$'))]),
+    'mem-mosaic': (real_disk, ['--osrom', OS800, '--axlon', 'mosaic', '--auto', '--walk', '9'],
+                   [(185, 'PASSES 2'), (185, '400/800 64K: 48K + EXP. 16K'), *((185, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B9', 'X$'))]),
     # ... with 16K, no room for its copy B: the image's sum compared at every pass (carttest.py's mem-600xl), nothing red
     # (looked at in a march, 95.4 to 96.8 s with no card: at 110 s the screen is off for the refresh check, but for a moment)
     **{f'mem-16k{x}': (real_disk, m + ['--ram', '0x4000', '--auto', '--walk', '9'],
@@ -386,7 +388,7 @@ CHECKS = {
     # with the chirp, 0.15 s at each piece's start: RAM16's at 7.95 s);
     # START at 30 the menu, 8 at 36 the results: line 0 SKIPPED and row 20
     # there too
-    't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:10.4:1,35:36:0.3',
+    't1-skipram': (real_disk, ['--xl', '--osrom', OSXL, '--kb', 'BE:10.8:1,35:36:0.3',
                                '--con', 'START:30'],
                    [(28, 'OS XL/XE   REV 2             $1F9CD270'), (28, 'RAM NOT TESTED'),
                     (28, '22|SPACE/START/]=MENU               #1#roms\n'),  # (the result is another piece's: the name its own text)
@@ -396,14 +398,14 @@ CHECKS = {
     # test 1 run again after the RAM test, run again from the menu through
     # the RAM piece (0: xram), found a fault: NOT JUDGED, and its earlier
     # run's PASS gone, on its line and the menu's (carttest.py's t1-rerun,
-    # the cartridge's). S at 10.4 s (t1-skipram's: the flow-first plan's Task
+    # the cartridge's). S at 10.8 s (t1-skipram's: the flow-first plan's Task
     # 19), test 1 judged (its result from 21.1 s
     # since 0.16's Task 5b; the presses after it were set for Task 5's
     # 26.9 s, which stays inside them); START at 29 the menu (up at 35 s: the pieces are longer); 0 at 35 the RAM test again, bank 2
     # D4 (its summary by 62.2 s); START at 63 the menu; 1 at 71 test 1;
     # START at 85 the menu
     't1-rerun': (real_disk, ['--xl', '--osrom', OSXL, '--stuck', '2:5:0',
-                             '--kb', 'BE:10.4:1,32:35:0.3,1F:71:0.3',
+                             '--kb', 'BE:10.8:1,32:35:0.3,1F:71:0.3',
                              '--con', 'START:29,START:63,START:85'],
                  [(16, 29, 'TEST 1 PASS'), (29, 36, ' 1 ROMS             PASS'),
                   (61, 71, ' 0 RAM              fail 2'),
@@ -475,8 +477,8 @@ CHECKS = {
                 [(110, ' 0 RAM              CART IN WAY'), (110, '|SPACE/START/]=RUN')]),
     'cartres': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--walk', '8'],
                 [(40, 70, '0 RAM, BANKS      CART IN WAY')]),
-    # (cartskip: S at 10.4 s, t1-skipram's: the flow-first plan's Task 19)
-    'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:10.4:1'],
+    # (cartskip: S at 10.8 s, t1-skipram's: the flow-first plan's Task 19)
+    'cartskip': (real_disk, ['--xl', '--basic', BASIC, '--slot', '--auto', '--kb', 'BE:10.8:1'],
                  [(110, ' 0 RAM              SKIPPED')]),
     # a 130XE (--xe; --xejunk: its extended RAM full of random bytes, as at
     # power-on): found as 128K, the four extended banks tested (BANK 4's
@@ -572,7 +574,7 @@ CHECKS = {
     # XL/XE), which another chip's way at 90 s leaves: the menu, test 1's line set, by 100 s
     # (from 94 s). START held, SPACE goes on; a key (A) held, START; SELECT held, SPACE
     **{f'si-disk-stuck{h}{x}': (real_disk, m + held + on,
-                                [(14, f'21|HELD: {name}'), (80, 'TEST 1 '),
+                                [(16, f'21|HELD: {name}'), (80, 'TEST 1 '),
                                  (90, 100, '|SPACE/START/]=RUN'), (90, 100, ' 1 ROMS  ')])
        for x, m in (('', []), ('-xl', XL3))
        for h, name, held, on in (('', 'START', ['--con', 'START:0:999'], ['--kb', '21:90:0.3']),

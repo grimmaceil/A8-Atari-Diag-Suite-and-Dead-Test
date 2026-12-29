@@ -210,10 +210,10 @@ xw_x	lda NXB
 	cpy #RS_XRAM_SWITCH
 	beq xw_0
 	ldy #RS_OK
-	lda XBV
+	lda XMORE
 	beq xw_s
 	ldy #RS_XRAM_BAD
-	lda XMORE
+	cmp #1
 	beq *+3
 	iny
 	lda DT_XRAM+15

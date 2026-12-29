@@ -185,20 +185,18 @@ DT_B58	= DTRES+31		; $035F: line 12's result, BANKS 5-8; its bad bank's bits 15 
 DT_XRAM	= DTRES+32		; $0360: line 13's, EXP. RAM; its first bad bank's bits $036F
 X4	= $0361			; how many of Atari's four ($E3 $E7 $EB $EF) are real banks: 4 a 130XE's, 0 none
 NXB	= $0362			; the expansion's banks: every other real bank, 16K each
-XBV	= $0363			; its first bad bank's value (0: none), and
-XMORE	= $0364			; nonzero: another of its banks is bad too
+XBV	= $0363			; its first bad bank's value, and
+XMORE	= $0364			; its bad banks: 0 none (XBV nothing's), 1, or more (the long test: 2)
 XNOFF	= $0365			; 1: none found on an Incognito in its 800 map: its extra RAM is off in its set-up (xrun0)
-XRG	= $0366			; a 400/800's bank register, high byte (low $FF): $CF, or $D7 where only that one has banks (xcount)
+XRG	= $0366			; the bank register that has them: 0 port B, 1 $CFFF, 2 $D7FF, 3 a Mosaic's (xcount)
+XRU	= $0367			; an expansion's bank is 2^XRU K: 4, a Mosaic's 2 (xrset)
 XRIDX	= 10			; its entry in BADMASK and the errors' tables (5 to 8 Atari's four, 9 the loader's)
 	.ifdef XSWEEP		; xr.asm's copy in low RAM (the walk and the test's two passes; in its turn the MMU's), its
 XRAT	= $0700			; entries, its cell and its zero page (the start's and the RAM test's alone). The long
 	.else			; test's log is in pages 5 and 6: its copy, the walk alone, in page 7, under INSTKP ($07FD)
 XRAT	= $0600
 	.endif
-XR_NEXT	= XRAT
-XR_FILL	= XRAT+3
-XR_READ	= XRAT+6
-XR_SEL	= XRAT+9
+XR_SEL	= XRAT
 XRCELL	= $7FFF
 XRM	= $86			; main RAM's value
 XRV	= $87			; the bank's
@@ -212,6 +210,11 @@ XRN	= $8E			; 2: its bad bytes
 XRF	= $90			; 4: the first: low, high, written, read
 XPH	= $94			; the test's pass: 0 the writes, 1 the reads
 XNO	= $95			; the bank's number in it
+XRA	= $A7			; 1: only port B's values that open a window and keep the OS in; 0: every value
+XRD	= $A8			; xr_same: the ways still to ask
+XRP0	= $A9			; the window's first page, and
+XRP1	= $AA			; the page after its last
+XRPS	= $AB			; its first page with a value's bit 7 low: $58 past the self-test on a Newell 4 MB with its switch closed
 DT_T	= DTMASK+5		; +TEST: tests 2 to 7's rows, $0357-$035C (system/common.asm's tend); +1 DT_OWN
 	icl '../../build/results.asm'	; RS_*, the results' numbers, from rows.txt (mkrows.py): below RS_NONE every OK, from RS_BAD on every BAD
 WRLOW	= $0108		; the wait for release's time-out, in low RAM for the boot

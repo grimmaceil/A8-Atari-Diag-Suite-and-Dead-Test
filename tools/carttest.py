@@ -885,6 +885,27 @@ CHECKS = {
                    [(140, 'X$FF D4  FIRST 1'), *((140, f'!B{b} D') for b in (1, 2, 3, 4, 9))]),
     'ram16k-d7': ('diag-16k-01-ram.cas', BUS800 + ['--axlon', 'd7xx', '--axstart', '1'],
                   [(40, ' 0|PASS'), (40, '13|EXP. RAM   OK   16K\n'), (40, '400/800 64K')]),
+    # ... a Mosaic's four 4K banks at $C000 (sim.py's --axlon mosaic), marched, its RAM out at the end; one bit of one bank; a select bit dead
+    **{f'mem-mosaic{x}': (f, ['--axlon', 'mosaic', '--axstart', s] + a, [(t, f'PASSES {p}'), (t, '400/800 64K: 48K + EXP. 16K'),
+                           *((t, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B4', 'B9', 'X$')), ('ev', t0, t, 0xD01A, 0x34, 'max', 0)])
+       for x, s, f, a, t0, t, p in (('', '0', 'diag-16k-memtest.cas', [], 0, 140, 2), ('-out', '255', 'diag-16k-memtest.cas', BUS800, 0, 140, 2),
+                                    ('-cart', '0', 'diag-cart-8mbit.car', [*GO8M, '--auto', '--walk', '9'], 0, 190, 1))},
+    'mem-mosaic-bit': ('diag-16k-memtest.cas', ['--axlon', 'mosaic', '--stuck', 'x1:5:1'],
+                       [(140, 'X$C1 D4  FIRST 1'), *((140, f'!B{b} D') for b in (1, 2, 3, 4, 9))]),
+    'mem-mosaic-sel': ('diag-16k-memtest.cas', ['--axlon', 'mosaic', '--axstuck', '1:0'],
+                       [(20, 'EXP. RAM   BAD: BANK SWITCH'), (20, '!X$'), ('ev', 0, 20, 0xD01A, 0x34, 'min', 1)]),
+    # ... an XL/XE's card at $CFFF; Newell's 4 MB (18 minutes a pass, and the log shows at its end: its first banks, and XBV and XMORE
+    # ($0363), the first bad bank and how many: none, then the one with a bit stuck)
+    'mem-xl-axlon': ('diag-16k-memtest.cas', ['--xl', '--axlon', 'cfff', '--axbanks', '8'],
+                     [(190, 'PASSES 2'), (190, 'XL/XE 176K: 64K + EXP. 112K'), *((190, f'!{b} D') for b in ('B1', 'B2', 'B3', 'B4', 'B9', 'X$')), ('ev', 0, 190, 0xD01A, 0x34, 'max', 0)]),
+    'mem-xl-axlon-bit': ('diag-16k-memtest.cas', ['--xl', '--axlon', 'cfff', '--axbanks', '8', '--stuck', 'x3:5:1'],
+                         [(190, 'X$FB D4  FIRST 1'), *((190, f'!B{b} D') for b in (1, 2, 3, 4, 9))]),
+    'mem-newell': ('diag-16k-memtest.cas', ['--xl', '--xram', 'newell4128', '--bss', '0x363', '--peek', '1-1'],
+                   [('out', 'BSS $0363 +01: 00', 110), (110, 'NOW: EXP. RAM BANK $F'), (110, 'XL/XE 4128K: 48K + 5-8 64K + EXP. 4016K'), ('ev', 0, 110, 0xD01A, 0x34, 'max', 0)]),
+    'mem-newell-bit': ('diag-16k-memtest.cas', ['--xl', '--xram', 'newell4128', '--stuck', 'x253:5:1', '--bss', '0x363', '--peek', '0-1'],
+                       [('out', 'BSS $0363 +00: FD 01', 110)]),
+    **{f'ram16k-{n}': ('diag-16k-01-ram.cas', o, [(t, ' 0|PASS'), (t, f'13|EXP. RAM   OK   {k}\n'), (t, m)]) for n, o, t, k, m in (
+        ('mosaic', [*BUS800, '--axlon', 'mosaic'], 40, '16K', '400/800 64K'), ('xl-axlon', ['--xl', '--axlon', 'cfff', '--axbanks', '8'], 50, '112K', 'XL/XE 176K'))},
     'mem-axlon-bit': ('diag-16k-memtest.cas', ['--axlon', 'core', '--axbanks', '8', '--stuck', 'ax:3:1'],
                       [(250, 'B2 D2  FIRST 1  FAILED 2/2'), (250, 'X$FF+ D2  FIRST 1  FAILED 2/2'), *((250, f'!B{b} D') for b in (1, 3, 4, 9)), (250, '!B2 D1')]),     # (a pass with every byte of eight banks bad: 116 s)
     # ... the RAM test's tapes and the 8K memory test: guards. The RAM test asks for no bank, its own writes to page $0F
@@ -1613,7 +1634,7 @@ CHECKS = {
        for x, m, s1, s2, k, t in (('', [], 36, 50, 58, 59), ('-xl', XL3, 41, 55, 63, 64))},
     **{f'rep-t1-final-disk{x}': ('diag-disk.atr', m + ['--romflaky', flaky, '--con', f'START:{st}',
                                                        '--kb', f'35:{st + 8}:0.3'],
-                                 [(t1 + 2, f'TEST 1 fail, ITEMS {its}'),
+                                 [(t1 + 2.5, f'TEST 1 fail, ITEMS {its}'),
                                   notes(t1 - 1, round(t1 + 1 + notes_span(sig_items(
                                       30, [dict(i=i) for i in items])), 2),
                                         sig_items(30, [dict(i=i) for i in items]), quiet=True),
@@ -1622,11 +1643,11 @@ CHECKS = {
                                       30, [dict(i=i) for i in items])), 2),
                                         sig_items(30, [dict(i=i) for i in items]), quiet=True)])
        for x, m, flaky, items, its, st, t1, tf in (
-           ('', [], 'E000-E400:3', (1, 4), '1 4', 81, 61.16, 94.6),
-           ('-xl', XL3, 'CC00-D000:1', (1,), '1', 81.5, 70.76, 95.1))},
+           ('', [], 'E000-E400:3', (1, 4), '1 4', 81, 61.66, 94.6),
+           ('-xl', XL3, 'CC00-D000:1', (1,), '1', 81.5, 71.26, 95.1))},
     # (Task 9b: since the three-ways plan's Task 7 test 1's result is the CONSOLE piece's, which
     # plays the suite's codes as RESULTS does (the ROM piece's V16CODES went with it), 3.6 s
-    # later: its doom from 61.66 s, 71.26 s on the XL, measured; START after its 18.2 s (9.3 s)
+    # later: its doom from 63.33 s, 72.97 s on the XL, measured; START after its 18.2 s (9.3 s)
     # code, the final's doom 13.6 s after START, measured)
     # rep-passbeep-xe: "that many passed" in fours too (row 4, G5): the
     # 130XE's eight banks, four, 0.6 s, four, 2 s after the charge (from

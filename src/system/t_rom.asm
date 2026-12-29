@@ -226,6 +226,10 @@ t1_tn	.byte T1N_OD8, T1N_OE0, T1N_OF0, T1N_XOS, T1N_SELF, T1N_BASIC, T1N_GAME
 t1_nl	.byte <s_cd8, <s_ce0, <s_cf0, <s_cos, <s_cself, <s_cbas, <s_cgame
 t1_nh	.byte >s_cd8, >s_ce0, >s_cf0, >s_cos, >s_cself, >s_cbas, >s_cgame
 
+	.ifdef ROM		; (a tape's is the library's: mmu.asm)
+PBT	= MTMP
+	icl '../common/pbtwo.asm'
+	.endif
 ; t1_slot: slot T1SL read once more; after its last pass (or with no need of one) named, its result put
 ; and its lines drawn.
 t1_slot	ldx T1SL
@@ -261,7 +265,8 @@ ts_go
 	bne ts_rd
 	lda #RS_NONE		; none there; or gone since the first pass
 	bit STK
-	bpl ts_uns
+	bmi ts_pz
+	jmp ts_uns
 ts_pz	jmp ts_put
 ts_nz	jmp ts_no
 ts_rd	lda bitn,x
@@ -315,7 +320,20 @@ ts_f	lda t1_xos_f,y
 	pla
 	ldx #3
 	bne ts_put
-ts_unk	lda t1_un,x
+ts_unk	cpx #4			; the self-test: none where bit 7 is a bank's (Newell's 4 MB, always open): what was read is its RAM
+	bne ts_un
+	lda #$FF
+	ldy #$7F
+	jsr pbtwo
+	ldx #4
+	tay
+	bne ts_un
+	lda T1HAVE
+	and #$EF
+	sta T1HAVE
+	lda #RS_NONE
+	bne ts_put		; (always)
+ts_un	lda t1_un,x
 	bne ts_bad
 ts_uns	ldx T1SL
 	lda t1_us,x

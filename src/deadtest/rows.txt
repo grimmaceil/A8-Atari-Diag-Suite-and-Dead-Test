@@ -165,10 +165,12 @@ MMU    | BASRAM | BAD: BASIC AND RAM   | bad
 # machine's total on the menu's row 23 and the long test's row 7. BANK 4 the main 64K's last bank alone: the RAM under an XL/XE's
 # OS, never more than 64K; a 400/800's RAM at $C000-$CEFF where a board has it, 52K. BANKS 5-8 Atari's own extra 64K, a 130XE's:
 # four or none. EXP. RAM every bank beyond those: an Axlon-type card's or an
-# Incognito's by $CFFF, a 64K 400's 16K by $D7FF, the bigger XL/XE sizes' by port B; its size, 16K a bank. A text's {bits} is the bad bank's bits, BIT 4 or
+# Incognito's by $CFFF, a 64K 400's 16K by $D7FF, a Mosaic's 4K at $C000 by $FFC0 up (BANK 4 is NONE then), the bigger XL/XE sizes' by
+# port B, or by $CFFF; its size, 16K a bank, a Mosaic's 4K. A text's {bits} is the bad bank's bits, BIT 4 or
 # BITS 06; {bank} the byte that selects the first bad bank, in hex, a + after the bits when another bank is bad too; {size} the
 # expansion's K; {off} an Incognito in its 800 map with none: ": OFF IN SET-UP", its extra RAM is off in its BIOS. BANK SWITCH there: a
-# 400/800's card with a select bit that switches nothing below one that does, or an Incognito with fewer than its 64 banks (xr.asm).
+# card with a select bit that switches nothing below one that does, an Incognito with fewer than its 64 banks, a Mosaic with fewer than
+# four a board (xr.asm).
 # With the MMU's line BAD, BANK 4 and the extra banks are not tested and read CAN'T TEST (NEEDS).)
 B4     | OK     | OK   64K
 B4     | 52K    | OK   52K

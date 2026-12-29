@@ -9,6 +9,14 @@ name, and the dead test's screen shows it at the right of its bottom line.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
+  - **After v0.16.40:** in the simulator only (and the banks' count in the MiSTer core's own logic, simulated).
+    - **Three more RAM boards are found and tested**, in the RAM test, the long memory test and the totals. A Mosaic 64K
+      RAM Select in a 400/800, 4K banks at $C000: `EXP. RAM   OK   16K`, `400/800 64K` (one bank was `BANK 4     OK   52K`,
+      the others not seen). A card with its bank register at $CFFF in an XL/XE, as the MiSTer core's "RAM XL 4MB(Axlon)"
+      (`XL/XE 4144K`; it was `NONE`). Newell's 4 MB in an XL/XE: all 255 extra banks (`XL/XE 4128K`; 64 were found).
+    - **A good Newell 4 MB was called bad:** `MMU        BAD: OS STAYS IN` and `SELF-TEST  BAD: NOT THERE`, and so BANK 4 and
+      every extra bank untested. All of its port B is the bank's, so the OS never leaves and there is no self-test: `MMU
+      OK`, `SELF-TEST  NONE`; with its PB7 switch closed, `OK`. The 8K and 16K ROM tests of the tapes and the boot disk still call its OS unknown.
   - **After v0.16.39:** in the simulator only.
     - **The extra 16K of a 400's 64K upgrade is found and tested.** With no bank at $CFFF a 400/800 (not an Incognito)
       is asked once more with the register at $D7FF, Claus Buchholz's

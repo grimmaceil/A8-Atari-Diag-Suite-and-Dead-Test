@@ -2191,7 +2191,12 @@ OPMMU = (('os-in', OPM['xl'][1], ['--pbstuck', '0:1'], {'MMU': 'OSIN'}), ('os-ra
          ('incog-pb2', OPM['xl'][1], ['--incog', 'xl1088', '--pbstuck', '2:1'], {'MMU': 'SWITCH', 'BOARD': 'INCOG'}),
          *((f'good-{x}', OPM['xl'][1], ['--xram', x], {}) for x in ('rambo256', 'rambo320', 'compy320', 'rambo576', 'compy576', 'meg1088')),
          ('good-xl-pb2', OPM['xl'][1], ['--pbstuck', '2:1'], {}), ('good-xe-dead', OPXE, XDEAD(range(4)), {}), ('good-xe-onedead', OPXE, XDEAD([2]), {}),
-         ('good-xe-gone', OPXE, ['--xgone', '2'], {}))
+         ('good-xe-gone', OPXE, ['--xgone', '2'], {}),
+         # Newell's 4 MB: port B's bits are all the bank's, so the OS stays in and there is no self-test: no fault (v0.16.40: the MMU
+         # BAD: OS STAYS IN, SELF-TEST BAD: NOT THERE), its bank select stuck still one; a card at an XL/XE's $CFFF: nothing changes
+         ('good-newell', OPM['xl'][1], ['--xram', 'newell4128'], {'SELF': 'NONE'}), ('good-newell-sw', OPM['xl'][1], ['--xram', 'newell4128sw'], {}),
+         ('newell-pb2', OPM['xl'][1], ['--xram', 'newell4128', '--pbstuck', '2:1'], {'SELF': 'NONE', 'MMU': 'SWITCH'}),
+         ('good-xl-axlon', OPM['xl'][1], ['--axlon', 'core'], {}))
 CHECKS.update({f'op-mmu-{x}': ('diag-cart-8mbit.car', m + opt, [op_page('XL/XE', OPGOOD['xl'] | r)]) for x, m, opt, r in OPMMU})
 
 
@@ -2209,7 +2214,8 @@ def op_mmu_menu(res, screens, events, out, m='xl'):
 CHECKS.update({f'op-mmu-menu-{x}': ('diag-cart-8mbit.car', (OPXE if x == 'pb2' else [*OPM[m][1]]) + opt + [
     '--on', '~=GO ON@1', 'KB:21:0.2', '--on', '~RAM TEST', 'KB:3E:0.4', '--on', '~TEST 1: ROM@0.3', 'KB:3E:0.4', '--on', '~=GO ON@1.5', 'KB:21:0.3',
     '--on', '~|0-7=TEST@0.8', '-', '--onend', '0.1'], [('fn', 40, functools.partial(op_mmu_menu, r, m=m))])
-               for x, m, opt, r in (('good', 'xl', [], {}), ('os-in', 'xl', ['--pbstuck', '0:1'], {'MMU': 'OSIN', **MMUBAD}),
+               for x, m, opt, r in (('good', 'xl', [], {}), ('newell', 'xl', ['--xram', 'newell4128'], {'SELF': 'NONE'}), ('mosaic', '800', ['--axlon', 'mosaic'], {'B58': 'NONE'}),
+                                    ('os-in', 'xl', ['--pbstuck', '0:1'], {'MMU': 'OSIN', **MMUBAD}),
                                     ('self-in', 'xl', ['--pbstuck', '7:0'], {'MMU': 'SELFIN', 'B2': 'CANT2', **MMUBAD}),
                                     ('pb2', 'xl', ['--pbstuck', '2:1'], {'MMU': 'SWITCH', **MMUBAD}),
                                     # an 800's expansion with a select bit stuck: the start's walk has it, no RAM test run
@@ -2507,6 +2513,8 @@ CHECKS.update({f"op-ram-{n}{'-xl' * (k == 'xl')}{'-nopia' * np}": op_ram(k, r, *
 CHECKS.update({f'op-axlon-{n}-{x}': op_ram('800', r, '--axlon', x, *opt) for x, at in (('core', 'ax'), ('cfff', '4000-8000'))
                for n, r, opt in (('good', {}, []), ('bit', {'B2': 8}, ['--stuck', at + ':4:1']),
                                  ('store', {'ZP': 8, 'STACK': 8, 'B1': 8}, ['--stuck', '0000-4000:4:1']))})
+MOSAIC = lambda n, *opt: ['--axlon', 'mosaic', '--axstart', str(n), *opt]       # (a Mosaic 64K RAM Select, 4K bank n in, 255 none)
+CHECKS['op-mosaic'] = op_ram('800', {}, *MOSAIC(0))
 D7 = lambda n, *opt: ['--axlon', 'd7xx', '--axstart', str(n), *opt]     # (Buchholz's 64K 400, its flip-flop n at power-on)
 # Buchholz's 64K 400: the dead test writes no $D7xx: BANK 2's is the 16K that its flip-flop woke with, good either way; a bad bit
 # of the extra 16K woken in is BANK 2's here, and the same chip (his board has one set of eight)
@@ -2914,11 +2922,20 @@ XRCOUNT = {'d7-0': ('800', D7(0), 0, 1), 'd7-1': ('800', D7(1), 0, 1),
            'rambo256': ('xl', ['--xram', 'rambo256'], 4, 8), 'rambo320': ('xl', ['--xram', 'rambo320'], 4, 12),
            'compy320': ('xl', ['--xram', 'compy320'], 4, 12), 'rambo576': ('xl', ['--xram', 'rambo576'], 4, 28),
            'compy576': ('xl', ['--xram', 'compy576'], 4, 28), 'meg1088': ('xl', ['--xram', 'meg1088'], 4, 60),
-           'incog-xl': ('xl', ['--incog', 'xl1088'], 4, 60)}
+           'incog-xl': ('xl', ['--incog', 'xl1088'], 4, 60),
+           # a Mosaic's 4K banks at $C000, whichever is in at the start, on a steady empty bus and on a random one, one board and three;
+           # either select bit dead (four a board: no smaller one is made). A card at an XL/XE's $CFFF. Newell's 4 MB: all but main RAM's
+           # $FF, bank 0 with them
+           'mosaic': ('800', MOSAIC(0), 0, 4), 'mosaic-2': ('800', MOSAIC(2), 0, 4), 'mosaic-out': ('800', MOSAIC(255), 0, 4),
+           **{f'mosaic-noise{n}': ('800', MOSAIC(255, *carttest.BUS800, '--seed', str(n)), 0, 4) for n in range(1, 5)},
+           'mosaic-36': ('800', MOSAIC(0, '--axbanks', '36'), 0, 36), 'mosaic-0-sel': ('800', MOSAIC(0, '--axstuck', '0:0'), 0, 2),
+           'mosaic-1-sel': ('800', MOSAIC(0, '--axstuck', '1:1'), 0, 2), '800-noise': ('800', carttest.BUS800, 0, 0),
+           'xl-axlon': ('xl', ['--axlon', 'core'], 0, 255), 'xl-axlon8': ('xl', ['--axlon', 'cfff', '--axbanks', '8'], 0, 7),
+           'xl-axlon-sel': ('xl', ['--axlon', 'core', '--axstuck', '2:1'], 0, 127), 'newell': ('xl', ['--xram', 'newell4128'], 4, 251)}
 CHECKS.update({f'xr-count-{x}': ('diag-cart-8mbit.car', [a for a in OPM[k][1] if a not in NOPICK] + opt + [
     '--pick', 'START:7', '--kb', '21:7:0.1', '--bss', '0x340', '--peek', '0-2F', '--snapram', xr_span()],
     [('fn', 10, functools.partial(xr_count, x4, nxb, x not in ('xl16k', 'xl-nopia', '800-16k'), x.endswith('-sel'),
-                                    k == '800' and x[:2] in ('d7', '80') and x != '800-16k'))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
+                                    k == '800' and x[:2] in ('d7', '80', 'mo') and x != '800-16k'))]) for x, (k, opt, x4, nxb) in XRCOUNT.items()})
 CHECKS['xr-cfff-52k'] = ('diag-cart-8mbit.car', SUITE + ['--ramc000', '--bss', '0xCF00', '--peek', 'FF-FF'], [('fn', 30, xr_cfff)])
 # Every known OS by its name (op-os-<its CRC32>).
 CHECKS.update({f'op-os-{c}': (None, [], [('fn', 0, functools.partial(op_os, c))])
@@ -3004,7 +3021,7 @@ class SuiteRun:
         machine, lab, t = '400/800 XL/XE'.split()[self.hw.xl], self.lab, mkrows.table()
         k, xk = 64 if self.hw.xl else 48, int(res.get('XK', 0))
         res = {'SIZE': f'{k + xk}K'} | res                  # (the start's count, before any screen; the board by its two bytes)
-        self.put(RAMK=k, X4=0, NXB=xk // 16)
+        self.put(RAMK=k, X4=0, NXB=xk // 16, XRU=4)
         self.hw.incog = (0x80 if self.hw.xl else 0x90) * bool(res.get('BOARD')) or None
         self.call('BPAGE', lab[f'BS_{screen}'])
         want, cols = mkrows.page(machine, res if len(res) == 1 else {'OWN': 'OK', **res}, screen), [0] * 24
@@ -3549,6 +3566,8 @@ def ramsize(opt):
     """The machine's total, row 22's (Mike, v0.16.36: the machine on the RAM test's screen too), from the simulator's options alone:
     the RAM below the cartridge and under it, an XL/XE's under the OS, 52K's 4K, and every extra bank. (A check with a fault that
     takes RAM from the count gives its own SIZE: a ROM that stays in, no four banks, a bank gone, the RAM under the OS bad.)"""
+    if 'mosaic' in opt:
+        return f"{48 + 4 * int(opt[opt.index('--axbanks') + 1] if '--axbanks' in opt else 4)}K"
     val, xl = lambda k, d: opt[opt.index(k) + 1] if k in opt else d, bool({'--xl', '--xe', '--xegs'} & {*opt})
     k = min([int(val('--ram', '0xC000'), 0)] + [int(h.split('-')[0], 16) for i, h in enumerate(opt) if opt[i - 1] == '--hole']) >> 10
     k += (k == 48 and xl and '--nopia' not in opt) * 16 + 4 * ('--ramc000' in opt) + 64 * ('--xe' in opt)
@@ -3599,6 +3618,25 @@ CHECKS.update({
            ('x-d7-bit', [], D7(1, '--stuck', 'x1:4:1'), 30, {'B4': 'NONE', 'XRAM': 'BAD:08:FF', 'XK': '16'},
             {16: 'FIRST $4001  WROTE $C0  READ $C8', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('x-d7-dead', [], D7(1, '--axstuck', '0:0'), 30, {'B4': 'NONE', 'XRAM': 'NONE', 'SIZE': '48K'}, {}),
+           # a Mosaic 64K RAM Select: four banks of 4K at $C000, the expansion's, whatever was in; a bit of one; a select bit dead
+           ('x-mosaic', [], MOSAIC(0), 30, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '16'}, {}),
+           ('x-mosaic-out', [], MOSAIC(255), 30, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '16'}, {}),
+           ('x-mosaic-36', [], MOSAIC(3, '--axbanks', '36'), 36, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '144'}, {}),
+           ('x-mosaic-bit', [], MOSAIC(0, '--stuck', 'x1:4:1'), 30, {'B4': 'NONE', 'XRAM': 'BAD:08:C1', 'XK': '16'},
+            {16: 'FIRST $C000  WROTE $01  READ $09', 17: 'ERRORS 2048', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('x-mosaic-sel', [], MOSAIC(0, '--axstuck', '0:0'), 30, {'B4': 'NONE', 'XRAM': 'SWITCH', 'SIZE': '56K'}, {}),
+           # an XL/XE's card at $CFFF; Newell's 4 MB, two of its banks bad, one of them $00
+           ('x-xl-axlon8', XL3, ['--axlon', 'cfff', '--axbanks', '8'], 36, {'B4': 'OK', 'XRAM': 'OK', 'XK': '112'}, {}),
+           ('x-xl-axlon8-bit', XL3, ['--axlon', 'cfff', '--axbanks', '8', '--stuck', 'x5:2:1'], 36, {'B4': 'OK', 'XRAM': 'BAD:02:FD', 'XK': '112'},
+            {16: 'FIRST $4000  WROTE $BD  READ $BF', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
+           ('x-xl-axlon-sel', XL3, ['--axlon', 'cfff', '--axbanks', '64', '--axstuck', '0:0'], 45, {'B4': 'OK', 'XRAM': 'SWITCH', 'SIZE': '560K'}, {}),
+           ('x-newell', XL3, ['--xram', 'newell4128'], 110, {'B4': 'NONE', 'B58': 'OK', 'XRAM': 'OK', 'XK': '4016'}, {}),
+           ('x-newell-bit', XL3, ['--xram', 'newell4128', '--stuck', 'x0:4:1'], 110, {'B4': 'NONE', 'B58': 'OK', 'XRAM': 'BAD:08:00', 'XK': '4016'},
+            {16: 'FIRST $4000  WROTE $40  READ $48', 17: 'ERRORS 8192', 18: 'ONE BIT: ONE RAM CHIP'}),
+           # its PB7 switch closed, the self-test in every bank with bit 7 low: those from $5800 up, one of them bad
+           ('x-newell-sw', XL3, ['--xram', 'newell4128sw'], 95, {'B4': 'NONE', 'B58': 'OK', 'XRAM': 'OK', 'XK': '4016'}, {}),
+           ('x-newell-sw-bit', XL3, ['--xram', 'newell4128sw', '--stuck', 'x0:4:1'], 95, {'B4': 'NONE', 'B58': 'OK', 'XRAM': 'BAD:08:00', 'XK': '4016'},
+            {16: 'FIRST $5808  WROTE $60  READ $68', 17: 'ERRORS 5120', 18: 'ONE BIT: ONE RAM CHIP'}),
            ('x-d7-byrd', [], D7(5, '--axbanks', '16'), 36, {'B4': 'NONE', 'XRAM': 'OK', 'XK': '240'}, {}),
            # port B's bigger sizes: Atari's four stay BANKS 5-8, the rest is the expansion's
            ('x-rambo256', XL3, ['--xram', 'rambo256'], 32, {'B4': 'OK', 'B58': 'OK', 'XRAM': 'OK', 'XK': '128'}, {}),
@@ -3877,6 +3915,9 @@ def op_suite_roms():
                     ('xegs', good | {'XOS': 'K3', 'BASIC': 'REVC'}, t1_crcs(machine, xegs=True), {'XOS': 'K3'}, XEGS, 0xC8),
                     ('gamebad', good | {'XOS': 'K3', 'BASIC': 'GAME'}, t1_crcs(machine, xegs=True) | {19: r'^CRC32 GAME      \$(?!BDCA01FB).{8}'},
                      {'XOS': 'K3', 'BASIC': 'REVC'}, XEGS + ['--gamepoke', 'B000=00'], 0x34),
+                    # (Newell's 4 MB: bit 7 a bank's, no self-test; no BASIC either)
+                    ('newell', good | {'SELF': 'NONE', 'BASIC': 'NONE'}, crc | {17: 'CRC32 SELF-TEST NONE', 18: 'CRC32 BASIC     NONE'},
+                     {'SELF': 'NONE', **dict.fromkeys(('ZP', 'STACK', 'B1', 'B2', 'B3'), 0xFF)}, ['--xram', 'newell4128', '--con', 'SELECT:5:3'], 0xC8),
                     # (its self-test's bytes changed: no file's number is the chip's, so the 14K's; no BASIC, a 1200XL)
                     ('selfbad', good | {'SELF': 'UNKNOWN'}, t1_crcs(machine, (0xD123, 0x00)), {}, ['--rompoke', 'D123=00'], 0x34),
                     ('nobasic', good | {'BASIC': 'NONE'}, crc | {18: 'CRC32 BASIC     NONE'}, {}, ['--basic', ''], 0xC8),
@@ -4687,8 +4728,8 @@ def site_of(labels, pc):
 # phase); P_PIAF the probe (N2, N3, N5); the
 # standalone's sbdone DDRA $FF (its md5).
 PIA_SITES = [(r'(ROWTEST\d+\.RT_(PIA|XOS|SELF|MMU)\d+\.)?P_PIAF\d+\.', 'P_PIAF'),
-             (r'ROWTEST\d+\.RT_SELF\d+\.SE_[1O]$', 'SELF'),       # (port B: the self-test in, all back)
-             (r'ROWTEST\d+\.RT_MMU\d+\.(MU_[R1]|MM_[DGX]|MB_[126])$', 'MMU'),     # (port B all outputs, each ROM out and in by mmu.asm's copy, Atari's four banks and main RAM by its second, all back)
+             (r'ROWTEST\d+\.RT_SELF\d+\.SE_[1NO]$', 'SELF'),      # (port B: the self-test in; none: bit 7 high and low again, a bank's? all back)
+             (r'ROWTEST\d+\.RT_MMU\d+\.(MU_[R1]|MM_[DGX]|MB_[126]|PBTWO|PB_N)$', 'MMU'),     # (port B all outputs, each ROM out and in by mmu.asm's copy, OS STAYS IN: bit 0 a bank's? (pbtwo.asm), Atari's four banks and main RAM by its second, all back)
              (r'RD_SET$', 'the start'), (r'PG_K1$', 'the page'),     # (the page's: PACTL, the PIA found good)
              (r'C_PK$', 'W1'), (r'STAGEB$', 'W2-W4'), (r'C(23|3|21)[BC]$', 'W5'), (r'C3[US]$', 'W6'),   # (the standalone's)
              (r'SB_8F$', 'sbdone'), (r'TK_(L|PA)$', 'W10')]

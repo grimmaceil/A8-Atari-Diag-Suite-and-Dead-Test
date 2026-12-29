@@ -30,14 +30,24 @@ mm_1	lda mm_src-1,x
 	dex
 	bne mm_1
 	jsr XRAT
-	bne mm_2
-	ldx #mb_len
+	beq mm_4
+	cpy #RS_MMU_OSIN	; the OS stays in: right where bit 0 is a bank's (Newell's 4 MB; asked with bit 4 low, for its
+	bne mm_2		; 1 Meg by method 3, whose window that opens): then on to the banks (no other ROM is switched there)
+	lda #$EF
+	ldy #$EE
+	jsr pbtwo
+	beq mm_4
+	ldy #RS_MMU_OSIN
+mm_2	tya
+	rts
+mm_4	ldx #mb_len
 mm_3	lda mb_src-1,x
 	sta XRAT-1,x
 	dex
 	bne mm_3
 	jmp XRAT
-mm_2	rts
+PBT	= MM0
+	icl 'pbtwo.asm'
 
 mm_src	ldx #mm_n-1
 mm_l	lda MMM			; port B with the entry's bit low, and high

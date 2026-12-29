@@ -42,7 +42,14 @@ Real hardware faults can be simulated, independent of the FAULT build flag:
                            banks by bit 0, 0 main RAM: Buchholz's 64K 400
                            (his article's fig. 8:
                            archive.org/details/Atari40048KUpgrade), or by
-                           --axbanks
+                           --axbanks. mosaic: a Mosaic 64K RAM Select (its
+                           manual: archive.org/details/mosaic-64-k-select-ram-
+                           owners-manual-with-updates-and-insert): 48K, and 4K
+                           banks at $C000-$CFFF by a write of anything to $FFC0
+                           + the bank, any other write to $FFxx none; bank 0 in
+                           at power-on; a read of $FFxx is the OS's. With --xl,
+                           core and cfff: $CFFF alone, only with the OS in (the
+                           core's RAM XL 4MB(Axlon))
   --axstart N              the register at power-on (that 400's flip-flop has
                            no reset: 0 or 1)
   --axstuck BIT:LEVEL      a bit of that register (0-7) held where the card's
@@ -747,10 +754,14 @@ from share import SHARE
 
 LINES_PER_MS = 15.7
 # --xram: (port B's bank bits, high to low; ANTIC by its own bit 5, or with the CPU's bit 4; the lowest four values are main
-# RAM's own blocks): address_decoder.vhdl's sizes of the MiSTer core, and the 256K Rambo (ICD's manual: its $8x group)
-XRAM = {'rambo256': ((6, 5, 3, 2), False, True), 'rambo320': ((6, 5, 3, 2), False, False), 'compy320': ((7, 6, 3, 2), True, False),
-        'rambo576': ((6, 5, 3, 2, 1), False, False), 'compy576': ((7, 6, 3, 2, 1), True, False),
-        'meg1088': ((7, 6, 5, 3, 2, 1), False, False)}
+# RAM's own blocks; the window always open): address_decoder.vhdl's sizes of the MiSTer core, and the 256K Rambo (ICD's manual:
+# its $8x group). newell4128: Newell's 4 MB (its sheet, MEG XL 1-4 MB rev C): all eight bits the bank, for ANTIC too, $FF the one
+# in at the start, main $4000-$7FFF never; port B's lines cut from the ROMs' selects: the OS always in, BASIC and the self-test
+# out. newell4128sw: its PB7 switch closed, as Atari's OS wants it at power-up: the self-test in with bit 7 low. A name's number is the machine's K (48K, no RAM under the OS, and 255 banks more)
+XRAM = {'rambo256': ((6, 5, 3, 2), False, True, False), 'rambo320': ((6, 5, 3, 2), False, False, False),
+        'compy320': ((7, 6, 3, 2), True, False, False), 'rambo576': ((6, 5, 3, 2, 1), False, False, False),
+        'compy576': ((7, 6, 3, 2, 1), True, False, False), 'meg1088': ((7, 6, 5, 3, 2, 1), False, False, False),
+        'newell4128': (tuple(range(7, -1, -1)), False, False, True), 'newell4128sw': (tuple(range(7, -1, -1)), False, False, 'sw')}
 SER_BYTE = 1860                 # a byte at 9600 baud, POKEY cycles: 10 bits of 186
 SER_BAUD = 9600                 # the console's rate (BADCLOCK: 2% off it)
 
@@ -964,7 +975,7 @@ class Atari:
             return False
         if self.os_out():
             return not (self.ramtop >= 0xC000 and not 0xD000 <= a < 0xD800)
-        return not (self.ramc000 and not self.xl and a < 0xD000)
+        return not ((self.ramc000 or self._ext(a) is not None) and not self.xl and a < 0xD000)
 
     def font_empty(self):
         """The text font (CHBASE, chars 0-63) reads an empty socket: a
@@ -982,7 +993,7 @@ class Atari:
                 return True
             if a >= 0xD800 and not self.board.get(a >> 11):
                 return True
-            if a < 0xD000 and not (self.ramc000 or self.board.get(a >> 11)):
+            if a < 0xD000 and not (self.ramc000 or self._ext(a) is not None or self.board.get(a >> 11)):
                 return True
         return False
 
@@ -1568,21 +1579,24 @@ class Atari:
                 return self.rom_byte(a)
             if self.ramc000 and a < 0xD000:
                 return self.ram[a]   # --ramc000: an upgrade's RAM there
+            x = self._ext(a)
+            if x is not None:
+                return self._extread(x)      # (a Mosaic's bank)
             if self.board[a >> 11]:
                 return self.rom_byte(a)   # a chip in socket D that answers there
             if self.busnoise:
                 return random.randrange(256)
             return self.empty(a)   # 400/800: socket D selected, no chip answering
         if (self.xl and self.osrom is not None and len(self.osrom) == 0x4000
-                and 0x5000 <= a < 0x5800 and (self.mpb() & 0x81 == 0x01 or 'self' in self.mmufight and self.mpb() & 1)
-                and not (self.xram and 7 in self.xram[0] and self._ext(a) is not None)     # (bit 7 a bank's: no self-test in the window)
+                and 0x5000 <= a < 0x5800 and (self.rpb() & 0x81 == 0x01 or 'self' in self.mmufight and self.rpb() & 1)
+                and not (self.xram and 7 in self.xram[0] and self.xram[3] != 'sw' and self._ext(a) is not None)     # (bit 7 a bank's: no self-test in the window)
                 and (0xD000, 0xD800) not in self.nochip):
             v = self.chip_byte(a + 0x8000)      # the self-test ROM (PORTB bit 7 = 0)
             return v & self.ram[a] if self.mpb() & 0x80 else v      # (--mmufight self: out, and still answering with the RAM)
         if 0xA000 <= a < 0xC000:
             if self.caron:
                 return self.car[self.carbank * 0x2000 + a - 0xA000]
-            pb = self.mpb()
+            pb = self.rpb()
             if self.basic is not None and (not self.xl or self.slot or not pb & 0x02 or 'basic' in self.mmufight):
                 v = self.basic[a - 0xA000]  # BASIC (XL/XE: PORTB bit 1 = 0) or a cartridge
                 for lo, hi, m in self.basicflaky:
@@ -1606,13 +1620,7 @@ class Atari:
         if x is not None and x < 0:
             return self.ram[~x]          # (a 256K Rambo's main RAM through the window)
         if x is not None:
-            if x >> 14 in self.xgone:
-                return random.randrange(256)
-            v = self.ext[x]
-            for bank, am, om in self.xstuck:      # (none: no loop)
-                if bank in (x >> 14, 'ax'):
-                    v = (v & am) | om
-            return v
+            return self._extread(x)
         a = self._map(a)
         if self.leak:
             self._leak(a)
@@ -1626,6 +1634,16 @@ class Atari:
             v ^= self.flaky[2]
         return v
 
+    def _extread(self, x):
+        """The extended RAM's byte at the offset x (_ext's), with the bits stuck in its bank."""
+        if x >> 14 in self.xgone:
+            return random.randrange(256)
+        v = self.ext[x]
+        for bank, am, om in self.xstuck:      # (none: no loop)
+            if bank in (x >> 14, 'ax'):
+                v = (v & am) | om
+        return v
+
     def __setitem__(self, a, v):
         if 0xD380 <= a < 0xD400 and self.incog:      # its set-up registers: nothing of ours may ever write there
             print(f'incog: WRITE ${v:02X} to ${a:04X} at {self.line / LINES_PER_MS / 1000:.3f} s (pc ${self.mpu.pc:04X})')
@@ -1636,8 +1654,10 @@ class Atari:
         self.bankw += a == (0xD301 if self.xl else 0xCFFF)      # (--snapram's count: the writes to the bank register)
         if a >> 8 == 0xD7:
             self.d7n, self.d7v = self.d7n + 1, v
-        if self.axlon and (a >> 8 == 0xD7 if self.axlon == 'd7xx' else a == 0xCFFF or self.axlon == 'core' and a & 0x3FC0 == 0x0FC0 and a >> 14 in (0, 3)):
-            self.axbank = v      # (and on: the RAM at that address gets the byte too)
+        if self.axlon and (a >> 8 == 0xFF if self.axlon == 'mosaic' else a >> 8 == 0xD7 if self.axlon == 'd7xx' else a == 0xCFFF and not self.os_out()
+                           or self.axlon == 'core' and not self.xl and a & 0x3FC0 == 0x0FC0 and a >> 14 in (0, 3)):
+            self.axbank = v if self.axlon != 'mosaic' else a - 0xFFC0 & 0xFF     # (a Mosaic's: the address, not the byte; its RAM out: any above)
+            # (and on: the RAM at that address gets the byte too)
             self.axn += 1
         if self.pialog is not None and 0xD300 <= a < 0xD400:     # (the PIA write log)
             k = (self.carbank if self.caron else None, self.mpu.pc - 1 & 0xFFFF, a)
@@ -1799,11 +1819,11 @@ class Atari:
         if self.ramc000 and not self.xl and 0xC000 <= a < 0xD000:
             self.ram[a] = v
             return
-        if a >= self.ramtop or a >= 0xC000 or self.caron and a >= 0xA000:
-            return
-        if self.holes and any(lo <= a < hi for lo, hi in self.holes) and self._ext(a) is None:
-            return
         x = self._ext(a)
+        if a >= 0xC000 and x is None or 0xC000 > a >= self.ramtop or self.caron and 0xA000 <= a < 0xC000:
+            return
+        if self.holes and any(lo <= a < hi for lo, hi in self.holes) and x is None:
+            return
         if x is not None:
             if x >> 14 not in self.xgone:
                 (self.ram if x < 0 else self.ext)[~x if x < 0 else x] = v
@@ -1828,7 +1848,10 @@ class Atari:
         """The extended RAM offset for a, or None: a 130XE's by port B's pins (bit 4
         = 0: the CPU's $4000-$7FFF in bank bits 2-3; ANTIC's by bit 5), a port B expansion's
         (--xram: XRAM's bits; ~ the main RAM address, below 0, for a 256K Rambo's main group),
-        an Axlon's (--axlon: the register's axsel bits all 0 is main RAM, but the core's)."""
+        an Axlon's (--axlon: the register's axsel bits all 0 is main RAM, but the core's), a Mosaic's 4K at $C000."""
+        if self.axlon == 'mosaic':           # (its 4K banks 16K apart here, so a bank's number is the offset's top bits as the others')
+            n = self.axbank & self.axband | self.axbor
+            return n * 0x4000 + a - 0xC000 if 0xC000 <= a < 0xD000 and n <= self.axmask else None
         if not 0x4000 <= a < 0x8000:
             return None
         if self.axlon:
@@ -1836,8 +1859,8 @@ class Atari:
             return (n & self.axmask) * 0x4000 + a - 0x4000 if n & self.axsel or self.axlon == 'core' else None
         if self.xe or self.xram:
             pb = self.mpb()
-            bits, apart, main = self.xram or ((3, 2), True, False)
-            if pb & (0x20 if antic and apart else 0x10):
+            bits, apart, main, opened = self.xram or ((3, 2), True, False, False)
+            if not opened and pb & (0x20 if antic and apart else 0x10):
                 return None
             bank = sum((pb >> b & 1) << n for n, b in enumerate(reversed(bits)))
             if self.xealias and bank & 3 == 3:
@@ -1848,7 +1871,11 @@ class Atari:
         return None
 
     def os_out(self):
-        return self.xl and not self.mpb() & 1
+        return self.xl and not self.rpb() & 1
+
+    def rpb(self):
+        """Port B as the ROMs' selects see it: a Newell 4 MB has them cut from it, pulled up (bit 7 by a switch)."""
+        return self.mpb() | (0x7F if self.xram[3] == 'sw' else 0xFF) if self.xram and self.xram[3] else self.mpb()
 
     def mpb(self):
         """Port B as the MMU sees it: the pins, with --pbstuck's bits."""
@@ -2603,11 +2630,12 @@ def _main():
                     help='.xex: MEMLO as DOS leaves it (DOS 2.5: $1CFC)')
     ap.add_argument('--stuck', action='append', default=[],
                     help='BANK:BIT:LEVEL, LO-HI:BIT:LEVEL, xN:BIT:LEVEL or ax:BIT:LEVEL (repeatable)')
-    ap.add_argument('--axlon', choices=('core', 'cfff', 'd7xx'),
-                    help="a 400/800's Axlon-type RAM card: the MiSTer core's, or the Incognito's; d7xx: its register at $D700-$D7FF, 2 banks")
-    ap.add_argument('--axstart', type=int, help="--axlon: the register's byte at power-on (core, d7xx 0; cfff 255)")
-    ap.add_argument('--axbanks', type=int, choices=(2, 4, 8, 16, 32, 64, 128, 256),
-                    help='--axlon cfff, d7xx: a card of so many banks; the register\'s bits above them are not decoded, and bank 0 is main RAM')
+    ap.add_argument('--axlon', choices=('core', 'cfff', 'd7xx', 'mosaic'),
+                    help="a 400/800's Axlon-type RAM card: the MiSTer core's, or the Incognito's; d7xx: its register at $D700-$D7FF, 2 banks; "
+                         "mosaic: a Mosaic 64K's 4K banks at $C000, by a write to $FFC0 up. core and cfff with --xl: $CFFF, the OS in")
+    ap.add_argument('--axstart', type=int, help="--axlon: the register's byte at power-on (core, d7xx 0; cfff 255; a Mosaic's bank 0, 255 none in)")
+    ap.add_argument('--axbanks', type=int, choices=(2, 4, 8, 16, 32, 36, 64, 128, 256),
+                    help='--axlon cfff, d7xx, mosaic (4; 36 three boards): a card of so many banks; the register\'s bits above them are not decoded, and bank 0 is main RAM')
     ap.add_argument('--xram', choices=sorted(XRAM),
                     help='an XL/XE with a port B RAM expansion (the MiSTer core\'s decode, address_decoder.vhdl): the bank bits, ANTIC with the '
                          'CPU or by bit 5, a 256K Rambo\'s $8x group main RAM; --stuck xN:BIT:LEVEL a bit of its bank N (from 0)')
@@ -3228,11 +3256,13 @@ def _main():
     for b, lv in (x.split(':') for x in a.axstuck):
         hw.axband, hw.axbor = hw.axband & ~(1 << int(b)), hw.axbor | int(lv) << int(b)
     if a.axlon:
-        if hw.xl:
-            ap.error('--axlon: a 400/800 only (no --xl or --xe)')
+        if hw.xl and (a.xe or a.xram or a.axlon not in ('core', 'cfff')):
+            ap.error('--axlon: a 400/800 only; core and cfff with --xl too, no --xe or --xram')
         hw.axlon, hw.axbank = a.axlon, (0xFF if a.axlon == 'cfff' else 0) if a.axstart is None else a.axstart
         if a.incog:
             hw.axmask = 0x3F                     # (all eight bits open the window, six pick the bank: $40, $80, $C0 are bank 0)
+        elif a.axlon == 'mosaic':
+            hw.axmask = (a.axbanks or 4) - 1
         elif a.axbanks or a.axlon == 'd7xx':
             hw.axsel = hw.axmask = (a.axbanks or 2) - 1
         hw.ext = bytearray(random.Random(7).randbytes(256 * 0x4000))      # (4 MB; at power-on: anything)
@@ -3593,7 +3623,7 @@ def _main():
             if snapram[3] is None:
                 snapram[3] = now
             else:
-                skip = lambda k, i: k == 0 and (i >> 8 in (0, 1, 6) or i in (0x360, 0x361, 0x362, 0x366))
+                skip = lambda k, i: k == 0 and (i >> 8 in (0, 1, 6) or i in (0x360, 0x361, 0x362, 0x366, 0x367, 0x818, 0x81D))     # (the last two: MTMP, CNT, ramat's)
                 d = [f"main ${i:04X}" if k == 0 else f'bank {i >> 14} ${0x4000 + (i & 0x3FFF):04X}'
                      for k in (0, 1) for i, (x, y) in enumerate(zip(snapram[3][k], now[k])) if x != y and not skip(k, i)]
                 print(f"snapram: {'DIFFER: ' + str(len(d)) + ' bytes, ' + ', '.join(d[:4]) if d else 'the same'} "

@@ -1069,7 +1069,8 @@ sl_show	jsr clrrow
 	lda XBV
 	jsr puthex
 	lda XMORE
-	beq sl_d
+	cmp #2
+	bcc sl_d
 	lda #$0B		; '+'
 	jsr putc
 	bne sl_d		; (always: putc leaves A's code)
@@ -1663,13 +1664,15 @@ xpand	lda NXB			; (none at the start: no walk again, which would leave its 0 at 
 	jsr xrset
 	bcs xp_r
 	lda #0
-	sta XRV
 	sta XNO
+	lda XRM
+	sta XRV
 xp_n	jsr xp_d		; (the walk's own looks into the banks too)
 	jsr XR_NEXT
 	lda SCRON
 	sta DMACTL
 	lda XRV
+	cmp XRM
 	bne *+3
 xp_r	rts
 	jsr xfour
@@ -1700,9 +1703,12 @@ xp_r	rts
 	sta BANKOVR
 	lda #1
 	sta RNGN
-	lda #$40
+	lda XRP0
+	bit XRV
+	bmi *+4
+	lda XRPS		; (past a self-test in the bank: xrset)
 	sta RNGS
-	asl
+	lda XRP1
 	sta RNGE
 	jsr setfmask
 	jsr xp_d
@@ -1719,13 +1725,15 @@ xp_r	rts
 	tax
 	lda BADMASK+XRIDX
 	beq xp_k
-	ldy XBV			; a bad bank: the first one's value, or another too
+	ldy XRV			; a bad bank: the first one's value, or another too
+	lda XMORE
 	bne xp_m
-	ldy XRV
 	sty XBV
-xp_m	cpy XRV
+	inc XMORE
+xp_m	cpy XBV
 	beq xp_k
-	sty XMORE		; (not 0: its value)
+	lda #2
+	sta XMORE
 xp_k	txa
 	ora BADMASK+XRIDX
 	sta BADMASK+XRIDX
@@ -1743,7 +1751,7 @@ xp_q	rts
 
 ; showsize: row 7: the machine, or the board that it is (BOARDID), all its RAM and what it is made of:
 ; 800 INCOGNITO 1072K: 48K + EXP. 1024K; XL/XE 128K: 64K + 5-8 64K. The main RAM (boot.asm's RAMK; a 400/800's
-; RAM at $C000 4K more), 64K with all four of Atari's banks, 16K a bank of an expansion.
+; RAM at $C000 4K more), 64K with all four of Atari's banks, 2^XRU K a bank of an expansion.
 SZK	= $8D			; the main RAM, K
 showsize lda DISPOK
 	beq xp_x
@@ -1774,10 +1782,10 @@ sz_p	tax
 	lda SZK
 	adc #4			; (C clear)
 	sta SZK
-sz_t	lda NXB			; the total: 16 x NXB + the main RAM + 64 with Atari's four
+sz_t	lda NXB			; the total: 16 (a Mosaic's 4) x NXB + the main RAM + 64 with Atari's four
 	sta DVAL
 	lda #0
-	ldx #4
+	ldx XRU
 sz_x	asl DVAL
 	rol
 	dex

@@ -282,12 +282,12 @@ md_v	lda DT_OWN		; the program's own CRC32, and all the ROMs read
 	ora BADMASK+1
 	sta BADMASK+1
 	ldx #RS_BAD
-	stx MVER
 	.ifdef ROM
 	lda #<bv_cart
 	ldy #>bv_cart
 	bne md_bv		; (always)
 	.else
+	stx MVER
 	lda #<bv_fault
 	ldy #>bv_fault
 	jsr bverd

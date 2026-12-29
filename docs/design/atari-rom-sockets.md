@@ -384,6 +384,16 @@ What `xr.asm`'s second walk, the register at $D7FF, rests on (DEVELOPMENT.md, "T
 | Claus Buchholz's article on a 48K upgrade of the Atari 400 (one set of eight 64K chips) | "Suggestions for a 64K modification" and fig. 8: a write to $D700-$D7FF, bit 0 into a flip-flop, puts the extra 16K at $4000-$7FFF; no reset is drawn, and he had not built it then | https://archive.org/details/Atari40048KUpgrade |
 | Atari 400/800 Home Computer Field Service Manual, FD100001 rev 02, May 1983 | Fig 2-2A (the 400's schematic): the I/O decoder Z105's eighth output, $D7xx, goes nowhere on a stock 400 | https://archive.org/details/atari400800fieldservicemanualmay1983 |
 
+### Three more RAM boards (added 2026-12-29)
+
+What `xr.asm`'s walks at $FFC0 and at an XL/XE's $CFFF and of all of port B rest on (DEVELOPMENT.md, "Three more boards").
+
+| Document | Where in it | URL |
+|---|---|---|
+| Mosaic 64K RAM Select, owner's manual with updates and insert | 4K banks at $C000-$CFFF, a write to $FFC0 + the bank, any data; $FFE4 the RAM out; bank 0 at power-on; the straps for a second and third board | https://archive.org/details/mosaic-64-k-select-ram-owners-manual-with-updates-and-insert |
+| Newell Industries, MEG XL 1-4 MB, rev C (its instruction sheet) | 4 MB: port B's eight lines all to the board, cut from the MMU; both its enables grounded | https://www.strotmann.de/~cas/Infothek/NewellOneToFourMegRAM/Newell_RD_1to4MB.pdf |
+| Newell 1 Meg XL manual | the three ways to wire it: the second's window is always open, in the third bit 0 is a bank's too | http://atari.a8maestro.com/info/8ball/memory/wn1meg.htm |
+
 ### Not downloaded
 
 `1400xl.zip` on the same page (https://jsobola.atari8.info/DEREATARI/schematy.htm)

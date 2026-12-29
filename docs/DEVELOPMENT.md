@@ -1024,10 +1024,11 @@ a beep code for the expansion's and the MMU's faults.
   An Ultimate 1MB is not named: its document gives only zeros to read.
 - **The extra banks** (`common/xr.asm`; in a one-load image's library, `XR`; the cartridge has it in a bank of its
   own, below). A value of the bank register (an XL/XE's port B with bit 0 high and bit 4 low; a 400/800's $CFFF,
-  or $D7FF, below, every value) is a real bank when it is not main RAM, no value with one more bit set is the same bank and its
+  or $D7FF, below, every value; and "Three more boards") is a real bank when it is not main RAM, no value with one more bit set is the same bank and its
   cell keeps a byte (rule 3: a dead bank's every value passes the first two, 64 "banks" on a 130XE; Atari's four
   on an XL/XE stay banks without it, for line 12 to call BAD); "the
-  same" is asked with the cell $7FFF, turned over through one value and read through the other, put back at once
+  same" is asked with the cell $7FFF, turned over through one value and read through the other, put back at once, then asked the other way round, and only two yeses are one (a bus that is random passes for a changed
+  cell 1 time in 256); rule 3 is asked twice
   (rule 1 on an XL/XE with bits 3 and 2 made 01: a 256K Rambo's main group). The code is copied to page 6 (`XRAT`;
   page 7 in the long test, whose log is in pages 5 and 6) and runs there. `xcount` at every start, after `ucsize`:
   `X4` ($0361) counts $E3 $E7 $EB $EF, `NXB` ($0362) every other; kept to the menu beside `DTRES`; a tape's or
@@ -1040,8 +1041,8 @@ a beep code for the expansion's and the MMU's faults.
   reads, `--xgone`) read as changed, and so as the same as every other: `X4` was 3 up to v0.16.38 (`xr-count-xe-gone`).
 - **The register at $D7FF** (`xcount`; Mike, 2026-12-29: "yes add the extra 16K check to the diag"): a 400/800 that is
   no Incognito (`BOARDID`), with no bank at $CFFF, is walked once more, about 30 ms, with the register there. `XRG`
-  ($0366) is its high byte, $CF or $D7, which `xrset` puts into the copy, so both tests and the total work from the one
-  found; nothing found: $CF again. Two boards have it: Buchholz's 64K 400 (<https://archive.org/details/Atari40048KUpgrade>,
+  ($0366) is the register's number (0 port B, 1 $CFFF, 2 $D7FF, 3 a Mosaic's), by which `xrset` sets up the copy, so both tests
+  and the total work from the one found. Two boards have it: Buchholz's 64K 400 (<https://archive.org/details/Atari40048KUpgrade>,
   "Suggestions for a 64K modification", fig. 8: the 400's I/O decoder Z105, its eighth output with the late R/W, clocks bit 0 of any write
   to $D700-$D7FF into a flip-flop; 1 is the extra 16K at $4000-$7FFF, 0 main RAM; bits 1 to 7 aren't wired, so the bank's
   value is $FF; no read back, no reset: it wakes with either) and Byrd's Atari 800 Plus 256K (48K + 15 banks, 0 main RAM: 240K;
@@ -1050,6 +1051,32 @@ a beep code for the expansion's and the MMU's faults.
   BANK 2 is the 16K that woke in, and a bad bit of the extra one is then BANK 2's, for good (the same chip on Buchholz's
   board, one set of eight). `sim.py --axlon d7xx --axstart 0|1`; `xr-count-d7-*`, `op-d7-*`, `op-suite-ram-x-d7-*`,
   `op-join-d7`, `mem-d7*`, `ram16k-d7`, and `d7_wrong`: no write to $D7xx on an XL/XE, an Incognito or with a card at $CFFF.
+- **Three more boards** (`xcount`, `xrset`; Mike, 2026-12-29: the popular RAM boards; checks `xr-count-{mosaic,xl-axlon,newell}*`,
+  `op-suite-ram-x-{mosaic,xl-axlon,newell}*`, `mem-{mosaic,xl-axlon,newell}*`, `ram16k-{mosaic,xl-axlon}`, `op-mosaic`,
+  `op-mmu-good-{newell,xl-axlon}`, `op-mmu-newell-pb2`, `op-mmu-menu-{newell,mosaic}`, `op-suite-rom-newell-xl`). Their
+  documents: `docs/design/atari-rom-sockets.md`.
+  - **A Mosaic 64K RAM Select** (400/800, `XRG` 3, asked last): 4K at $C000-$CFFF, the bank by the ADDRESS of a write, $FFC0 + n, any
+    byte. The copy's one selection routine starts with a store to its own next store's low byte, so the value is that
+    byte: $C0-$C3 (more boards to $E3), "main RAM" $E4, the manual's own "off". The cell is $CFFF, the window's pages `XRP0`
+    and `XRP1`, a bank 2^`XRU` K (4, else 16). Asked only where RAM answers at $C000 once $FFC0 is written: on a stock 48K
+    machine that is one write to ROM; a 52K board's RAM is the same by every value, no bank, and stays BANK 4's 52K. A
+    walk that finds banks ends on $FFE4, so `b4c0`, the long test's size and the total see no RAM at $C000: one
+    thing is said, EXP. RAM 16K. Either select bit dead (`XNO` & 3 not 0) is BANK SWITCH. Not found: a board strapped
+    as the second and alone ($FFD0). An Incognito is never asked: $FFxx is its flash there, its own Mosaic mode's too.
+  - **$CFFF on an XL/XE** (`XRG` 1, after port B found nothing): written with the OS in, which on a stock machine changes nothing
+    (the RAM beneath is deselected, and holds nothing of ours). An Ultimate 1MB has flash there, where a lone byte is no command.
+  - **Newell's 4 MB**: `xrset` asks two questions of port B: is the window open with bit 4 high ($FF against bit 2 low: two
+    banks), and does bit 4 choose a bank too ($FF against $EF)? Two yeses, and all 255 values are walked (`XRA` 0), main RAM's own $FF
+    the start, down and round to it: $00 is a bank, so `XR_NEXT`'s end is Z by `XRM`, no longer 0. The second question keeps a
+    130XE whose PB4 is stuck low out of it. Bits 0, 1 and 7 switch no ROM on this board; the code is in page 6.
+    Its PB7 switch closed (the sheet: at power-up with Atari's OS; `newell4128sw`) puts the self-test over $5000-$57FF of the 128 banks with bit 7
+    low, each a good bank called BAD: `xrset` asks once, a byte at $5000 through $7F that doesn't stay, and those are tested from
+    $5800 up (`XRPS`), by both tests (`op-mmu-good-newell-sw`, `op-suite-ram-x-newell-sw*`; the long test only by a run by hand).
+  - **What was wrong with it, a good board called bad:** `mmu.asm` read `OS STAYS IN` (`mm_go` now asks `common/pbtwo.asm` whether bit
+    0 chooses a bank, with bit 4 low, so that Newell's 1 MB wired by its third way passes too), the dead test's `RT_SELF` `NOT THERE` and test
+    1's `UNKNOWN` (bit 7 a bank's: NONE). `pbtwo` turns a cell over through the other value, which must keep it while the first's stays: an empty bus or one cell never
+    says two. Not cured: the old ROM test (`t_rom8.asm`: the 8k ROM tape, the 16k system tape, the boot disk) sums the self-test's 2K
+    into the OS, unknown there, and the 16k tape has 52 bytes left; the 32k+ tape's program lies in the window, and dies at the first look at bit 0.
 - **A 400/800's dead select bit** (`xcount`; Mike, 2026-12-28, the fault core's "Bank select stuck": "no error
   detected"): `XNO` keeps the AND of every real bank's value. A value is the highest of its bank's, so a bit the card
   doesn't decode is 1 in all of them, and so is one that is stuck. Every $CFFF card with a document (Axlon 128K, the
@@ -1058,11 +1085,11 @@ a beep code for the expansion's and the MMU's faults.
   then, so the menu has it with the RAM test skipped; `xrow` leaves it. An Incognito's 64 banks make it $C0, and
   nothing else will do. Not told: a plain card's highest bit (half the size), and a 4-bank card with one of its two
   dead (a 2-bank card); a bigger port B board's bits 1, 5, 6 and 7, each lost one another documented size.
-- **The short test** (`xrun0`, `xstep`; stage2.asm's loop looks for S between two banks): `XR_FILL` writes every
-  byte of a bank with (its page EOR the bank's value) + its place in the page, every real bank, then `XR_READ`
-  reads every one: 15 and 16 cycles a byte, 0.28 s a bank for both. A miss in one of Atari's four, all four
+- **The short test** (`xrun0`, `xstep`; stage2.asm's loop looks for S between two banks): it writes every
+  byte of a bank with (its page EOR the bank's value) + its place in the page, every real bank, then
+  reads every one (`XR_RW`, `XPH` 0 and 1): 15 and 16 cycles a byte, 0.28 s a bank for both. A miss in one of Atari's four, all four
   there, goes to its bank's entry (5 to 8); any other to the expansion's, `XRIDX` (10), with the first bad bank's
-  value and bits kept (`XBV`, `DT_XRAM`+15) and whether another was bad too (`XMORE`). `XNOFF`: no expansion on a
+  value and bits kept (`XBV`, `DT_XRAM`+15) and how many were bad (`XMORE`: 0, 1, more). `XNOFF`: no expansion on a
   board `BOARDID` reads as an Incognito in its 800 map. Line 13 shows `WRITE n OF N`, `READ n OF N` meanwhile. A
   screen block in the window (`SCRPG` $40-$7F: the 32k+ tape's always, any format's with the blocks below bad):
   DMACTL 0 from `xrun0`, its walk too, to `xstep`'s end or S (`skip2`); the long test's `xpand` (`xp_d`, its
@@ -1105,9 +1132,9 @@ a beep code for the expansion's and the MMU's faults.
   xr.asm, undercart.asm with ramat.asm, screen.asm for line 13's progress, the font at `SFONT` with the keys' arrows at `SFONTX` (the RAM
   test's page is up while the bank is in: `op-suite-ram-x-font`). Bank 0 calls it by `XBGO` ($A006: `sta $D500+XRBK`; the bank has `jsr` its entry
   and `sta $D500` at the next addresses, and bank 0's `rts` follows): lib.asm's `xcount`, `xrun0`, `xstep`, `mmu`,
-  `ucsize`, `undercart`, `bmach` are `ldy #n` and a jump there. A, X, Y and the flags come back. Bank 0 has 137 bytes
-  left, the menu's 7.
-- **The total** is `mtotal` (common/mtotal.asm; the board's pages and the boot disk's older menu): `RAMK` + 64 with `X4` = 4 + 16 x `NXB`; `RAMK` no longer
+  `ucsize`, `undercart`, `bmach` are `ldy #n` and a jump there. A, X, Y and the flags come back. Bank 0 has 103 bytes
+  left, the menu's 2.
+- **The total** is `mtotal` (common/mtotal.asm; the board's pages and the boot disk's older menu): `RAMK` + 64 with `X4` = 4 + 2^`XRU` (16, a Mosaic's 4) x `NXB`; `RAMK` no longer
   holds a 130XE's 64K where `XR` is (boot.asm's probe of it is the 8K formats' alone), and a 400/800 with RAM at
   $C000 adds 4. menu8.asm (the boot disk, the 16k system tape) names the board by `BOARDID`; the total on the
   disk alone (the 16k system tape is a load of its own, with no count).
@@ -1116,13 +1143,13 @@ a beep code for the expansion's and the MMU's faults.
   and fails the run; 64 banks by $CFFF, $40 and $80 bank 0, only 0 main RAM); `--axstuck BIT:LEVEL` (a bit of that register or an Axlon's
   held where the card reads it: 2:1 is the fault core's "Bank select stuck"; an XL/XE's is `--pbstuck 2:1`); `--axbanks N` (a card of N banks,
   the register's higher bits not decoded, bank 0 main RAM); `--xram rambo256|rambo320|compy320|rambo576|compy576|
-  meg1088` (the MiSTer core's `address_decoder.vhdl`: the bank bits, ANTIC by bit 5 or with the CPU, no self-test
+  meg1088|newell4128|newell4128sw` (the MiSTer core's `address_decoder.vhdl`, and Newell's 4 MB: the bank bits, ANTIC by bit 5 or with the CPU, no self-test
   in a window whose bit 7 is a bank's; the 256K's $8x group main RAM's four blocks); `--stuck xN:BIT:LEVEL` (a bit
   of extra bank N of any of them); `--pbstuck BIT:LEVEL` (port B as the MMU sees it: the banks', the OS's, bit 0,
   BASIC's, 1, the game's, 6, the self-test's, 7; a read of port B still gives the latch); `--mmufight os|self|
   basic` (that ROM, out, still answers with the RAM beneath: each bit low if either has it low); `--snapram
   BANK:LO:HI` (all 64K of main RAM and every bank as the CPU first fetches at LO in that cartridge bank, against
-  the same at HI: not pages 0, 1, 6, the two counts and `XRG`; with the number of writes to the bank register between).
+  the same at HI: not pages 0, 1, 6, the two counts, `XRG`, `XRU` and `ramat`'s two; with the number of writes to the bank register between).
 - **Checks** (`deadtest.py`): every page check has the new rows (`mkrows.kinds`, the lines' colours; `mkrows.states`,
   a line as its fields come); `op-name-incog-{800,axlon,xl}` the dead test's page with the board's name and no
   write to its registers; `op-join-incog-{800,xl}`, `op-join-xe` and every `op-join-*` the menu's row 23;
@@ -3946,7 +3973,7 @@ cycles a scan line and a floating bus. It models:
 - an Axlon-type RAM card at $4000-$7FFF of a 400/800 (`--axlon core`: the MiSTer core's, 256 banks, the register at
   $0FC0-$0FFF and $CFC0-$CFFF, bank 0 the card's own; `cfff`: the Incognito's, $CFFF alone, awake in bank $FF, bank 0
   the main RAM; `d7xx`: any write to $D700-$D7FF, two banks by bit 0 or `--axbanks`, 0 the main RAM, `--axstart` its byte at
-  power-on); a `d7xx:` line counts the writes there on any machine; the card's last line says how often the register was written and the bank at the end
+  power-on; `mosaic`: 4K banks at $C000 by a write to $FFC0 up, `--axbanks` 4 or 36; `core` and `cfff` with `--xl`: $CFFF, the OS in); a `d7xx:` line counts the writes there on any machine; the card's last line says how often the register was written and the bank at the end
 - RAM faults: stuck bits (`--stuck`, given more than once for several:
   a bank's two bits, or main RAM and a 130XE bank, `xN`; `ax`: every bank of an Axlon-type card), flaky bits (`--flaky
   BANK:BIT:P[:FROM]`: wrong with chance P a read, from FROM s on), mirrored

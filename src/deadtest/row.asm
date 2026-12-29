@@ -521,7 +521,24 @@ se_k	OSSAME SELF,$5000,8,se_u
 	ldy #RS_OK
 	cpx #OSN_SELF-1
 	bne se_o
-se_n	ldy #RS_SELF_GONE
+se_n	lda #$3C		; no self-test: right where bit 7 is a bank's (Newell's 4 MB: common/pbtwo.asm's question, with no RAM to keep
+	sta PBCTL		; a byte in): $5000 with bit 7 high turned over through bit 7 low, which keeps that (an empty bus doesn't), and still what
+	lda #$FF		; it was: NONE
+	sta PORTB
+	ldx $5000
+	lda #$7F
+	sta PORTB
+	txa
+	eor #$FF
+	sta $5000
+	cmp $5000
+	bne se_g2
+	lda #$FF
+	sta PORTB
+	ldy #RS_NONE
+	cpx $5000
+	beq se_o
+se_g2	ldy #RS_SELF_GONE
 	lda OSBLANK
 	cmp #OSBLANKV
 	bne se_o
