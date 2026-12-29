@@ -9,8 +9,15 @@
 ; INOKS (the flow-first plan's Tasks 18, 19): POKEY's keyboard out (INOK
 ; bit 0, no key held: ntpart), NOT TESTED; it ends by START or a
 ; stick's right (the three-ways plan: one console key, one direction; no
-; key, the keys being what it tests), each while its chip answers, and
-; with neither left nothing can: NOIN, on by itself (tnoin).
+; key, the keys being what it tests), each while its chip answers.
+; The count (Mike, 2026-12-28: "15 seconds count down"): with START not usable (GTIA out, or its console keys
+; dropped) and a stick dropped as stuck (or the PIA out: no stick at all) a way out may be gone for good: a stuck
+; stick 1 with GTIA out was test 2 for ever, with no picture to say so. Then, and on no other machine, the test goes
+; on by itself after 15 s: row 16 says so and counts 15 down to 0, and each second ticks (the key's click, 30 ms on
+; POKEY and the speaker: with GTIA out there is no picture, and a tape or a disk has no voice; a fault's beep is
+; 0.2 s and more). A key seen for the first time starts it again at 15, so a keyboard that works can be tested in
+; full; a key held, stuck or pressed again doesn't. A way out still left (a stick's right in a good port) ends
+; it at once, as ever. A second is 60 frames, PAL 50 (ISPAL: by VCOUNT's top where GTIA's flag isn't read).
 
 KBSEEN	= TSCR+$00		; 8: KBCODEs seen, one bit each
 KBX	= TSCR+$08		; bit 0 SHIFT, 1 CONTROL, 2 BREAK seen
@@ -24,6 +31,8 @@ SHACT	= TSCR+$0F		; nonzero: SHIFT shown held
 BRKT	= TSCR+$10		; frames BREAK stays shown held (it has no key-up)
 LMODE	= TSCR+$11		; light: $80 inverse, 0 normal
 LXS	= TSCR+$12		; light: caller's X; kbinv: its Y (+1)
+KBSEC	= TSCR+$14		; the count: seconds left, and
+KBFR	= TSCR+$15		; frames left of this one
 
 KBROW	= 8			; first row of the on-screen keyboard
 
@@ -96,6 +105,7 @@ kb_go	lda #$80		; BREAK: latched by POKEY's IRQ status (masked)
 				; doesn't count; it leaves IRQEN $40, POKEY's key
 	lda #$80		; latch: BREAK's again)
 	sta IRQEN
+	jsr kb15		; (after the wait: up to 4 s, and its time-out may drop a stick)
 
 kb_lp	jsr tframe		; (no frame clock: a frame the CPU counts)
 	jsr showleft
@@ -159,10 +169,16 @@ kb_st
 	ora SLATCH		; right delay took in a key's click: SLATCH)
 	lsr
 	bcs kb_done
-	lda #6
-	jsr tnoin
-	bcs kb_done
-	jmp kb_lp
+	jsr kbcm		; the count, where a way out may be gone: a second a time
+	beq kb_w
+	dec KBFR
+	bne kb_w
+	dec KBSEC
+	jsr kb_f		; (its frames again, the row, the tick)
+	jsr click
+	lda KBSEC
+	beq kb_done
+kb_w	jmp kb_lp
 kb_done
 
 	lda #0
@@ -276,8 +292,9 @@ kd_bit	rol
 	sta KBSEEN,x
 	lda MTMP
 	and kbreq,x
-	beq kd_lit
+	beq kd_n
 	dec KBLEFT
+kd_n	jsr kb15		; (a key not seen before: the count from 15 again)
 kd_lit	lda KBCODE
 	and #$3F
 	tax
@@ -296,7 +313,46 @@ kbextra	tax
 	ora KBX
 	sta KBX
 	dec KBLEFT
+	jmp kb15		; (as a key not seen before)
 ke_x	rts
+
+; kbcm: does this machine count? NE: START isn't read (INOK bit 1) and a stick is dropped (INSTAT bits 2 and 3:
+; each port's trust) or none is read (INOK bit 2). Z: it waits for ever, as every other machine. Uses A.
+kbcm	lda INOK
+	lsr
+	lsr
+	bcs kc_w
+	lsr
+	bcc kc_c
+	lda INSTAT
+	and #$0C
+	eor #$0C
+	rts
+kc_w	lda #0
+	rts
+kc_c	lda #1
+	rts
+; kb15: the count at 15; kb_f: a second's frames, less the one more that each second's click takes (30 ms: two
+; frames in one turn of kb_lp), and row 16 where the machine counts.
+kb15	lda #15
+	sta KBSEC
+kb_f	lda #59
+	ldy ISPAL
+	beq *+4
+	lda #49
+	sta KBFR
+	jsr kbcm
+	beq ke_x
+	lda DISPOK
+	beq ke_x
+	PRINT 16, 0, s_kcnt
+	lda KBSEC
+	sta DVAL
+	lda #0
+	sta DVAL+1
+	jsr putdec
+	lda #0
+	jmp putc
 
 ; light: the key label at keyboard offset A (up to the next space) in
 ; inverse (done, or held and blinking on); unlit: back to normal video
@@ -399,3 +455,4 @@ s_kb3	dta d'INVERSE = PRESSED',$FF
 KL_DONE	= 5*40+13		; the legend's INVERSE=DONE, as a keyboard offset
 s_stuck	dta d'A KEY WAS DOWN AT THE START'*,$FF
 s_kleft	dta d'KEYS LEFT ',$FF
+s_kcnt	dta d'NO START OR STICK: GOING ON IN ',$FF

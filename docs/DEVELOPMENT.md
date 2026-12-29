@@ -2518,7 +2518,10 @@ image reads by `rdfn` since; that source went with Task 8's fix round).
   digits as before); `skipchk` and `skip2` (`KD_GO`'s bit 3, and POKEY's
   latch for an S tapped where nothing looks); `sk_keys` (test 1's count:
   SELECT, S and left each on its own, R28/R29: left by rdfn with the
-  console keys off for the call); test 2 `KD_NONE` bit 0; test 3 `KD_RUN`
+  console keys off for the call); test 2 `KD_NONE` bit 0 (and, since the build after v0.16.37, its own count in
+  place of `tnoin`: `kbcm`, START not read, `INOK` bit 1 clear, and a stick dropped, `INSTAT` bits 2 and 3, or
+  none read, `INOK` bit 2: 15 s, `ISPAL`'s 50 or 60 frames each (the click's 30 ms one of them), row 16 and `click` a second, again at 15 from
+  `kb15` at a key seen for the first time; `3w-count-*`); test 3 `KD_RUN`
   with `INOK` bit 1 off for the call (its console keys under test), bit 0
   go on, bit 3 skip, NOIN on keys and sticks (`tnoin #5`); tests 4 and 5's
   live end SPACE (KBCODE $21) or START inline; test 5's question `KD_GO`

@@ -28,6 +28,8 @@ checks(suite) makes, in that suite's own check format:
                                       (--emptyread noise) and the 64K XL/XE's $FF one (not
                                       GTIA in the suite: no picture, ruling T2c-1, no text
                                       to walk by: 3w-out-gtia judges it)
+  3w-count-<what>                     the keyboard test's 15 s count, where no way out may be
+                                      left (counts())
   3w-both                             SPACE and down together at test 1's result (the
                                       cartridge): go on, never the tones too
   3w-<ID>[.<walk>]-noalias[-...out]   every input the prompt has no function for: a plain
@@ -777,6 +779,7 @@ def checks(suite):
     C.update(nopics(suite))
     C.update(midcode(suite))
     C.update(latch(suite))
+    C.update(counts(suite))
     return dict(sorted(C.items()))
 
 
@@ -1032,6 +1035,91 @@ def outs(suite):
         if suite == 'deadtest' and len(out) == 1:
             C[f'3w-out-{out[0]}-noram'] = (image, merged(args + BUS800 + flags(out) + ['--ram', '0'] + acts(out, NORAM)),
                                            [(FN[suite], NORAM, functools.partial(_suite, NORAM, out, True))])
+    return C
+
+
+# The keyboard test's count (Mike, 2026-12-28: "15 seconds count down"; t_kb.asm): with START not usable (GTIA out)
+# and a stick dropped as stuck, test 2 goes on by itself after 15 s, a tick a second (the key's click: 30 ms at
+# 888 Hz), and a key seen for the first time starts it again; every other machine waits for ever. CNT: the image, its
+# options, SPACE's first press and the number of the press that is the first inside test 2, each 3.7 s after the one
+# before (measured on the build before the count, by the keys' clicks: the tape's at 18.8 s, the boot disk's at 51.0 s
+# (its start test's sample is at 12 s with a stick held: no press before 14 s), the cartridge's at 59.5 s).
+CNT = {'carttest': ('diag-16k-02-system.cas', [], 4, 4), 'disktest': ('diag-disk-fast.atr', [], 14, 10),
+       'deadtest': ('diag-cart-8mbit.car', NOPICK, 4, 15)}
+STUCK1 = ['--joy', 'UP:0:999']
+
+
+def _count(presses, again, end, go, screens, events, out):
+    """The count's misses: the ticks are voice 1's notes of 25 to 35 ms that are no key's click (none within 0.15 s
+    after a press). go: exactly 15 of them, 1 s apart, and the test over by end (TEST past 2: its result left by the
+    SPACE that counts() presses after the count, no way out of the test itself); with again, a new key's
+    time: some before it, then 15 from 1 s after it. Not go: none, and test 2 still running at end."""
+    import carttest
+    ticks = [t for t, hz, n in carttest.voice1_notes(events)
+             if n and 0.025 <= n <= 0.035 and t > presses[-1] + 0.5 and not any(0 <= t - p <= 0.15 for p in presses + [again or 0])]
+    test = (_peek(out, 0xE0) or [None])[0]
+    if not go:
+        return [f'{len(ticks)} ticks from {ticks[:1]} s: this machine does not count'] * bool(ticks) + \
+            [f'by {end} s TEST {test}, not 2: it waits for ever'] * (test != 2)
+    last = ticks[-15:]
+    miss = [f'by {end} s TEST {test}: test 2 never went on'] * (test is None or test < 3)
+    if len(last) < 15 or any(abs(b - a - 1) > 0.05 for a, b in zip(last, last[1:])):
+        miss.append(f'the last ticks {[round(t, 2) for t in last]}: not 15, a second apart')
+    if again is None:
+        miss += [f'{len(ticks)} ticks, not 15'] * (len(ticks) != 15)
+    else:
+        before = [t for t in ticks if t < again]
+        miss += [f'{len(before)} ticks before the new key at {again} s, {len(ticks) - len(before)} after it; the last 15 from '
+                 f'{last[:1]} s'] * (not 5 <= len(before) < 15 or len(ticks) - len(before) != 15 or abs(last[0] - again - 1) > 0.15)
+    return miss
+
+
+def _nocount(t1, screens, events, out):
+    """A machine with its picture: test 2 still up at t1 s, its count never on the screen."""
+    seen = [t for t, sc in screens.items() if 'GOING ON IN' in sc]
+    up = [t for t, sc in screens.items() if t >= t1 - 2 and 'PRESS EVERY KEY' in sc]
+    return [f'the count on the screen at {seen[:1]} s'] * bool(seen) + [f'test 2 not up at {t1} s'] * (not up)
+
+
+def _countseen(screens, events, out):
+    """The count on the screen: its line, 15 down to 0, nothing skipped, then the test's result."""
+    n = [int(m[1]) for t, sc in sorted(screens.items()) for m in re.finditer(r'(?m)^16\|NO START OR STICK: GOING ON IN (\d+)$', sc)]
+    seen = [a for a, b in zip(n, [None] + n) if a != b]
+    return [f'the count on the screen: {seen}'] * (not set(range(1, 16)) <= set(seen) or seen != sorted(seen, reverse=True)) + \
+        ['no result of test 2'] * (not any('INVERSE = PRESSED' in sc for sc in screens.values()))
+
+
+def counts(suite):
+    """3w-count-*: stick 1 stuck and GTIA out, on the cartridge, the boot disk and a tape: on after 15 ticks; the
+    tape's too on PAL (50 frames a second), with the last SPACE held through the count (a held key doesn't start it
+    again), with a new key at the count's tenth second (10.5 s after the last SPACE: A, SHIFT, BREAK, CONTROL by a
+    SPACE seen before: 15 again), with GTIA out and no stick stuck (it waits: the stick is the way out), and with its
+    picture: START and stick 1 held from power-on, the count on the screen; a good machine and one with stick 1 stuck
+    (START is the way out), test 2 from the menu still up 62 s on."""
+    image, args, t0, n = CNT[suite]
+    ts = [round(t0 + 3.7 * i, 1) for i in range(n + 1)]
+    kb = ','.join(f'21:{t}:0.5' for t in ts)
+    bss = ['--bss', bssof(Path(image).stem) if suite == 'carttest' else '0x0800', '--peek', 'E0-F0']
+    out, f = BUS800 + ['--nogtia'] + bss, FN[suite]
+    C = {}
+    def on(name, opt=(), again=None, code=None, hold=0.5):      # (the SPACE 19 s on leaves test 2's result: _count)
+        go = round((again or ts[-1]) + 19, 1)
+        keys = kb[:-3] + str(hold) + (f',{code}:{again}:0.5' if again else '') + f',21:{go}:0.5'
+        C[f'3w-count-{name}'] = (image, merged(args + out + STUCK1 + [*opt, '--kb', keys]),
+                                 [(f, go + 4, functools.partial(_count, ts, again, go + 4, True))])
+    on('stuck')
+    if suite == 'carttest':
+        on('stuck-pal', ['--pal'])
+        on('held', hold=17)
+        for k, code in (('key10', '3F'), ('shift10', 'SHIFT'), ('break10', 'BREAK'), ('control10', 'A1')):
+            on(k, again=round(ts[-1] + 10.5, 1), code=code)
+        C['3w-count-seen'] = (image, merged(args + BUS800 + STUCK1 + ['--con', 'START:0:999', '--on', '~PRESS 1-8', 'KB:1E:0.3', '--onend', '24']),
+                              [(f, 90, _countseen)])
+        C['3w-count-nostick'] = (image, merged(args + out + ['--kb', kb]),
+                                 [(f, ts[-1] + 62, functools.partial(_count, ts, None, ts[-1] + 62, False))])
+        for k, a in (('good', []), ('start', STUCK1)):
+            C[f'3w-count-{k}'] = (image, merged(args + BUS800 + a + ['--on', '~PRESS 1-8', 'KB:1E:0.3', '--onend', '64']),
+                                  [(f, 90, functools.partial(_nocount, 62))])
     return C
 
 

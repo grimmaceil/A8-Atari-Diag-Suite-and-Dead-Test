@@ -26,6 +26,15 @@ name, and the dead test's screen shows it at the right of its bottom line.
     - `BAD: BANK SWITCH` (a 130XE's bank select) stays the RAM test's alone: it needs the count of the banks.
     - One word more, "M M U" (the same voice), and one more word bank: the cartridge's own check counts 95
       banks. The 8K standalone dead test is as it was: it tests the RAM alone.
+    - **The keyboard test counts 15 seconds down where no way out may be left** (Mike: "15 seconds count
+      down"): START not readable (GTIA out, or a console key held at the start) and a stick dropped as stuck,
+      or no stick read. Until now such a machine stayed in test 2 for ever, with no picture to say so (a stuck
+      stick 1 with GTIA out; only a stick in port 2 got out). The screen says `NO START OR STICK: GOING ON IN
+      15` and counts to 0; each second ticks like a key's click, on the TV and the console speaker (no spoken
+      number: a tape or a disk has no voice, and one way serves every format). A key not pressed before starts
+      the count again at 15; a held, stuck or repeated key doesn't. With no input left at all the test took
+      about 4 seconds; it takes the same 15 now. Every other machine waits as before, and the other tests are
+      as they were.
   - **After v0.16.36:** after Mike's run of v0.16.36 ("Short ram test did not recognize the incognito but long test
     did. The menu shows incognito"). In the simulator only.
     - **The machine and all its RAM** stand at the right of the keys on the RAM test's and test 1's screens too,

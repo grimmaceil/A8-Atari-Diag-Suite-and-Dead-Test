@@ -173,7 +173,9 @@ the other two ways of every function answer:
   that fail) and the next test follows, and the menu runs the tests in
   order;
 - a test with nothing left to end it goes on by itself after about four
-  seconds;
+  seconds; the keyboard test (2) after a count of 15 seconds, also when
+  START can't be read and a stick was dropped as stuck (see
+  [Keyboard and console keys](#keyboard-and-console-keys-tests-2-and-3));
 - a test whose own part is out doesn't run: its line says `TEST n NOT
   TESTED`, with the notice (yellow): tests 2 and 5 with POKEY out,
   3 with GTIA's console port out, 4 with the PIA bad, 7 with no picture.
@@ -1942,8 +1944,20 @@ so the missing ones stand out:
 In every format, with POKEY's keyboard out the test doesn't run: `TEST 2
 NOT TESTED`. With GTIA out START can't be read, so the stick's
 right ends it: plug a joystick in (there is no picture then: the keys
-click as you press them). With the sticks out too it ends by itself about
-four seconds after it starts.
+click as you press them).
+
+**The 15 second count.** When START can't be read (GTIA out, or a console
+key held at the start) and a stick was dropped as stuck, or no stick is
+read at all, there may be no way left to end the test. Then, and only
+then, it ends by itself: a line under the map says `NO START OR STICK:
+GOING ON IN 15` and counts down to 0, and each second ticks, as a key's
+click does, on the TV and the console speaker, so it is heard with no
+picture. A key you have not pressed before starts the count again at 15, so
+a working keyboard can still be tested in full: keep pressing new keys. A
+key that is held or stuck, or one pressed again, doesn't. A stick's right
+in a good port still ends the test at once. After the count the test's result
+plays and waits for a key or a stick, as after any test. On every other
+machine the test waits for you, as before.
 
 **Console keys.** Press START, SELECT and OPTION. Then the console speaker
 plays a tone over and over until you answer.
