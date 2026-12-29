@@ -71,7 +71,7 @@ def since(ho, t1):
 # entered at 18.21 s on both: measured on Task 17's build);
 # SUITEPEEK: the cartridge suite's BSS bytes for suitebss (the plan's
 # helper: INOK $D7, NOCLK $EC)
-T_HO = 5.76        # (the one-page dead test: the hand-over at 5.56 s, 5.66 s on XL3 and XE3, by the
+T_HO = 5.9         # (the one-page dead test: the hand-over at 5.62 s, 5.82 s on XL3 and XE3: 5.72 to 5.74 before the MMU's row, by the
 #   simulator's START at 1 s as the first page is judged)
 SUITEPEEK = ['--bss', '0x0800', '--peek', '40-EC']
 BUILD = carttest.BUILD
@@ -761,7 +761,7 @@ CHECKS = {
                               f'START:{S(110):.3f}'],
                          # (the one-page dead test: on at its first page, 5.6 s; the RAM test's page names no chip, the menu's
                           # verdict does; the presses as they were, each still in its page: measured)
-                         [handed(5.4, 5.8), (S(50), ' 0|PASS\n'), (S(50), ' RAM TEST\n'),
+                         [handed(5.4, 5.9), (S(50), ' 0|PASS\n'), (S(50), ' RAM TEST\n'),
                           (S(98), 'CARTRIDGE  OK'), (S(98), S(103), '|0-7=TEST'), (S(98), S(103), found), (S(98), S(103), ' 0|FAULT: ANTIC\n'),
                           (S(104), S(110), '#2#keyboard\n'), (S(104), S(110), 'PRESS EVERY KEY'),
                           ('ev', S(111), S(116), 0xD200, 121, 'min', 1), never('NO FRAME CLOCK', S(116))])
@@ -795,7 +795,7 @@ CHECKS = {
     # mutant, which the menu's own gate hides from never('TEST [2-7] '))
     **{f'si-nopokey-{b}-s{n}': ('diag-cart-8mbit.car',
                                 bus + ['--bss', '0x0340', '--bssb', '0x08D0', '--peek', '0-D'] + GO8M + ['--nopokeyat', str(T_HO), '--seed', str(n)],
-                                [handed(5.55, 5.75), ('fn', 150, functools.partial(dt_is, 'POKEY', 'GONE')),
+                                [handed(5.55, 5.85), ('fn', 150, functools.partial(dt_is, 'POKEY', 'GONE')),
                                  never('RAM NOT TESTED', 150), never('TEST [2-7] ', 150),
                                  never(r'\|0-7=TEST', 150), suitebss(150, {'INOK': 0x06})])
        for b, bus in (('800', BUS800), ('xe', XE3)) for n in range(1, 13)},
@@ -3006,7 +3006,7 @@ def op_suite_text(screens, events, out):
             all_ok['XK'] = '1024'       # (line 13's size; a bad bank's bits and its value with its result: lines 12 and 13's runtime parts)
             part = lambda x, sym: ':41' * ('{bits}' in x['results'][sym][1]) + ':E5' * ('{bank}' in x['results'][sym][1])
             runs = [{}, all_ok] + [{**all_ok, x['sym']: sym + part(x, sym)} for x in rows for sym in x['results']
-                                   if machine in x['cant'].get(sym, machine) and not (sym.isdigit() and int(sym) % 37 and int(sym) & int(sym) - 1)]
+                                   if machine in x['cant'].get(sym, machine) and sym not in x['deadonly'] and not (sym.isdigit() and int(sym) % 37 and int(sym) & int(sym) - 1)]
             runs += [{**all_ok, 'BOARD': 'INCOG', 'XRAM': 'NONE'}] * (machine == '400/800' and any(x['sym'] == 'XRAM' for x in rows))
             for res in runs:
                 want, cols = r.draw(screen, res)
@@ -3327,12 +3327,14 @@ def op_suite_piabad(screens, events, out):
 
 
 def op_suite_dtnums(screens, events, out):
-    """vars.asm's DT_* numbers are rows.txt's: the rows' places (build/rows.asm's ROW_*); the results'
+    """vars.asm's DT_* numbers are rows.txt's: the rows' places (build/rows.asm's ROW_*, but the MMU's, which has its own: mkrows.py's
+    AT, and the rows after it one down: page.asm's pg_on); the results'
     numbers it only includes (build/results.asm)."""
     asm = {m[1]: int(m[2]) for m in re.finditer(r'(?m)^(\w+)\s*= (\d+)\b', '\n'.join(lines_of(BUILD / 'rows.asm')))}
     var = '\n'.join(lines_of(carttest.ROOT / 'src' / 'common' / 'vars.asm'))
     row = {m[1]: int(m[2]) for m in re.finditer(r'(?m)^DT_(\w+)\s*= DTRES\+(\d+)', var)}
-    return [f'DT_{k}: {row.get(k)}, not {asm["ROW_" + k]}' for k in DTROW if row.get(k) != asm['ROW_' + k]] + \
+    at = {k: n for n, k in enumerate(k[4:] for k, v in sorted(asm.items(), key=lambda kv: kv[1]) if k[:4] == 'ROW_' and k[4:] not in mkrows.AT)} | mkrows.AT
+    return [f'DT_{k}: {row.get(k)}, not {at[k]}' for k in (*DTROW, 'MMU') if row.get(k) != at[k]] + \
         ['a result number written out in vars.asm'] * bool(re.search(r'(?m)^(DR|RS)_\w+\s*=', var))
 
 
@@ -3722,7 +3724,8 @@ def op_suite_rom(machine, res, own, given, last, screens, events, out):
             elif n == 20:
                 m = re.fullmatch(r'CARTRIDGE(?:  BANK (\d+) OF (\d+)|  OK|  BAD)?', p[n])
                 k = int(m[1] or at[n]) if m else 0
-                ok = m and k >= at[n] and m[2] in (None, str(banks)) or not p[n]
+                ok = m and k >= at[n] and m[2] in (None, str(banks)) or not p[n] or \
+                    p[n].lstrip() == (x := f'CARTRIDGE  BANK {at[n]} OF {banks}')[len(p[n]) - len(p[n].lstrip()):]   # (a look in the redraw at its end: brow's clrrow, from the left)
                 at[n] = max(k, at[n])
             else:
                 steps = [want[n][:11 if n < 16 else 16].rstrip(), had[n] or want[n], want[n]]
