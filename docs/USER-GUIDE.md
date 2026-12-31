@@ -577,7 +577,7 @@ Only then think of a new chip.
 | | `REGISTERS` | it answers but doesn't keep what is written: its socket, then the chip |
 | | `UNSTABLE` | good in its own test, not when another part needed it: a loose contact |
 | `ZP` (zero page), `STACK` | `BAD` and the bits' digits | the first two pages of bank 1, which everything needs: read it as `BANK 1`. The three share one line |
-| `BANK 1` to `BANK 3` | `BIT n`, `BITS 0 2 5` | these data bits read wrong in $0000-$3FFF, $4000-$7FFF or $8000-$9FFF. One bit is one RAM chip or one line to it: see [When something fails](#when-something-fails) and the [RAM chip map](design/ram-chip-map.md). Many bits: a RAM board's contacts, a RAM chip select, the supply |
+| `BANK 1` to `BANK 3` | `BIT n`, `BITS 0 2 5` | these data bits read wrong in $0000-$3FFF, $4000-$7FFF or $8000-$9FFF. One bit is one RAM chip or one line to it: see [When something fails](#when-something-fails) and the [RAM chip map](design/ram-chip-map.md). Many bits: a RAM board's contacts, a RAM chip select, the supply. With a RAM expansion fitted, `BANK 2` can be the expansion's RAM: see [On an upgraded machine](#on-an-upgraded-machine) |
 | | `NO RAM` | nothing answers where RAM must be. On an 800, reseat the RAM boards, the first slot's most of all |
 | | `UNSTABLE` | it passed one test and failed the next: contacts, then the supply |
 | `OS $D800`, `$E000`, `$F000`; `OS` on an XL/XE | `NOT THERE` | nothing answers: an empty socket or a chip not making contact |
@@ -939,8 +939,27 @@ the diag called it bad (`MMU        BAD: OS STAYS IN`, `SELF-TEST  BAD: NOT THER
 cartridge: the 32k+ tape's program lies in that window and doesn't run with this board, and the ROM test of the
 8k and 16k tapes and the boot disk calls the OS unknown.
 
-All of these are from the boards' documents and the simulator: none has been tried on
-a real one.
+All of these are from the boards' documents, the simulator and the MiSTer fault core,
+where each was found, sized and tested right: none has been tried on a real one.
+
+**An expansion's faults on the dead test.** It has no line for an expansion, but a bad
+one can stop there:
+
+- **`BANK 2     BAD`** (a bit, or `NO RAM`): on an Axlon-type card in an 800, a
+  register at $CFFF in some XL/XEs (the MiSTer core's), a Newell 4 MB and a 64K 400, the RAM at $4000-$7FFF *is* the
+  expansion's. Look at that board, its contacts and its 5 V before the machine's
+  own RAM.
+- **`MMU        BAD: BANK SWITCH`** (XL/XE): port B's bank bits don't reach the extra RAM.
+  On an upgraded machine that is the expansion's wiring as well as the MMU's or the PIA's.
+
+**A weak 5 V supply** is likelier with an expansion: every board takes its share of
+it, and old supplies have little to spare. It shows as wrong bits that come and
+go, in different places each time. The dead test and the RAM test mostly pass; the
+long memory test finds it (`INTERMITTENT`). A memory-only board (48K, 52K) can fail in any bank
+above the first 16K, `BANK 2` first.
+
+**Compare the size with what the board should have.** A dead select line can look
+like a smaller board, with nothing red: a 64K 400 as `48K`, a 128K Axlon as `96K`.
 
 **A 400 with one set of eight 64K RAM chips** (Claus Buchholz's upgrade,
 <https://archive.org/details/Atari40048KUpgrade>; other one-board 48K upgrades
@@ -961,7 +980,7 @@ It is `EXP. RAM   OK   16K` and the total `400/800 64K`; a bad bit in it reads
 dead the line says `NONE` and the total `48K`: the diag can't tell that from the 48K
 version, so on a board that should have 64K it is a fault. The 32k+ tape doesn't look for
 it. An Atari 800 Plus 256K (Byrd's), whose register is there too, should show `240K`.
-All this is from the article and the simulator: no such board has been tried.
+All this is from the article, the simulator and the MiSTer fault core: no such board has been tried.
 
 **A RAM disk in an expansion is lost.** The RAM test and the long memory test
 write every byte of every extra bank. (The count at each start writes one byte a
@@ -2238,8 +2257,16 @@ cartridge's and the boot disk's count the screen's frames themselves, with
 no interrupt and nothing from the OS ROM, so the cartridge's runs with an
 OS chip missing too), counts passes, and logs every bad
 bit: in which pass it first failed, and in how many passes since. A bit
-that failed every time is **solid**; one that only fails sometimes is
-**intermittent**.
+that failed in every pass since is a dead part or a broken line (`EVERY PASS`); one
+that only fails sometimes is **intermittent** (`INTERMITTENT`): a weak supply, a
+contact, or a chip about to go. One pass can't tell the two apart: let it run
+several.
+
+**The dead test and the RAM test (line 0) passing is not proof that the RAM is good.**
+They look at each byte once or twice, in seconds. A supply that sags, or a chip that slips now
+and then, mostly gets past them. To validate a machine, after a repair or
+with a new RAM board, run this test: at least three passes, better half an hour, on a warm machine, and
+only `NO ERRORS` counts.
 
 What each one covers:
 - **`diag-16k-memtest`** (16K or more; also line 9 of the cartridge and
@@ -2308,12 +2335,12 @@ the refresh check.
 2. What it's testing now (see the list above).
 3. The log: bank (B1-B8; B9 is the memory test's own RAM, when it tests it
    page by page), bit, the first pass it failed in, and failed/passes.
-   Here bit D2 of bank 2 has failed in all three passes: a solid fault.
+   Here bit D2 of bank 2 has failed in all three passes.
 4. SPACE, START or a stick's right ends the test after the pass in
    progress (`SPACE/START/→=END AFTER PASS`): the line then says
    `ENDING AFTER PASS`.
 
-The border shows the state so far: green no errors, red solid errors only,
+The border shows the state so far: green no errors, red errors in every pass only,
 yellow if anything intermittent has been seen.
 
 With the PIA bad the test reaches main RAM only (see [The top and the bottom of every
@@ -2322,10 +2349,13 @@ alone.
 
 ![Memory test summary](img/memtest-02-summary.png)
 
-1. The passes done, the time and the result.
+1. The passes done, the time and the result: how many bits failed in `EVERY PASS`,
+   and how many are `INTERMITTENT`.
 2. The log: a line for each bad bit, 12 shown, then `+n MORE` for the rest (the
    test keeps up to 72: eight bits in each of nine banks).
-3. What to do (`FIX SOLID FIRST`, or `ALL PASSED`), then the keys: R, START or right
+3. What to do first: `CHECK 5V & CONTACTS FIRST` when any bit failed (measure the
+   5 V, clean and reseat the boards and chips, run it again; a bit that then still
+   fails in every pass is most likely a dead chip), or `ALL PASSED`. Then the keys: R, START or right
    starts the memory test again (the cartridge's and the boot disk's:
    SPACE, START or right back to the menu); T, SELECT or down plays the
    tones again; F, OPTION or up the flashes.
@@ -2368,9 +2398,9 @@ blaming a chip.
   socket, or a buffer chip (on a 400 upgraded with one set of eight chips: that
   bit's chip). The same bits bad in two banks: a select or
   address fault, not those chips.
-- **Run the memory test** on a machine that passes but misbehaves, or
-  after a repair. Intermittent faults often only show when the machine is
-  warm.
+- **Run the long memory test** (line 9) on a machine that passes but misbehaves, after a
+  repair, and with any added RAM: the dead test and the RAM test miss faults that
+  come and go. Those often only show when the machine is warm.
 - **Fall back to the 8k set** (tapes or the disk set) when a machine can't
   get through the boot disk or its own tapes. It only needs the first 8K
   of RAM. In particular:

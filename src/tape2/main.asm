@@ -1188,7 +1188,7 @@ su_bad	lda NSOLID
 	jsr puts
 	PRINT 8, 0, s_legend
 	jsr showlog
-	PRINT 21, 0, s_nextbad
+	PRINT 21, 0, s_nextbad	; (the supply and the contacts before any chip, whether the bit fails always or now and then)
 su_end
 	PRINT 22, 0, s_rt
 	PRINT 23, 0, s_toggle2
@@ -1890,12 +1890,12 @@ s_int	dta d' INTERMITTENT',$FF
 s_more2	dta d' MORE',$FF
 s_result dta d'RESULT: ',$FF
 s_noerr	dta d'NO ERRORS',$FF
-s_nsol	dta d' SOLID, ',$FF
+s_nsol	dta d' EVERY PASS, ',$FF
 s_nextok dta d'ALL PASSED',$FF
 	.ifdef XSWEEP
 s_os4nc	dta d'RAM PASSED  BANK 4 NOT CHECKED',$FF
 	.endif
-s_nextbad dta d'FIX SOLID FIRST',$FF
+s_nextbad dta d'CHECK 5V & CONTACTS FIRST',$FF	; (disk-mem's image must stay under $3100: on 16K a page more doesn't start)
 				; the three ways (the three-ways plan): back to
 	.ifdef CART		; the menu (the boot disk's: CART) or the test
 s_rt	dta d'SPACE/START/',AR_RT,d'=MENU',$FF	; again (row 22), the tones

@@ -9,6 +9,9 @@ name, and the dead test's screen shows it at the right of its bottom line.
   Where one of them describes the dead test's screens, keys or lines, or the
   results page of the cartridge and the 32k+ tape, the first entry has taken
   its place.
+  - **After v0.16.41:** the long memory test's summary in plain words: how many bits failed in `EVERY PASS` (it said `SOLID`), and
+    `CHECK 5V & CONTACTS FIRST` (it said `FIX SOLID FIRST`, even with nothing solid). The guide: only the long memory test
+    proves RAM good; what a bad RAM expansion looks like on the dead test.
   - **After v0.16.40:** in the simulator only (and the banks' count in the MiSTer core's own logic, simulated).
     - **Three more RAM boards are found and tested**, in the RAM test, the long memory test and the totals. A Mosaic 64K
       RAM Select in a 400/800, 4K banks at $C000: `EXP. RAM   OK   16K`, `400/800 64K` (one bank was `BANK 4     OK   52K`,

@@ -918,6 +918,11 @@ CHECKS = {
        for x, s, (w, bad) in zip(('', '-bit'), ((), ('--stuck', 'ax:3:1')), runs)},
     'mem-page0f': ('diag-16k-memtest.cas', ['--stuck', '0F00-1000:5:1', '--stuckat', '29:32'],
                    [(50, 'B1 D4  FIRST 1'), *((50, f'!B{b} D') for b in (2, 3, 4, 9))]),
+    # the summary's result and advice (a key at 40 s, two passes, it is up from 71 s): a bit bad in both; one bad in the first alone; none
+    **{f'mem-advice-{x}': ('diag-16k-memtest.cas', o + ['--kb', '21:40:0.25'], [(80, w) for w in ws])
+       for x, o, ws in (('every', ['--stuck', '6FFC-6FFF:3:1'], ('RESULT: 1 EVERY PASS, 0 INTERMITTENT', '21|CHECK 5V & CONTACTS FIRST')),
+                        ('now', ['--stuck', '0F00-1000:5:1', '--stuckat', '29:32'], ('RESULT: 0 EVERY PASS, 1 INTERMITTENT', '21|CHECK 5V & CONTACTS FIRST')),
+                        ('good', [], ('RESULT: NO ERRORS', '21|ALL PASSED')))},
 
     # the RAM test with a cartridge over RAM (a 48K 800, BASIC in): the
     # warning (nine white clicks) before the test, bank 3 CART IN WAY, the

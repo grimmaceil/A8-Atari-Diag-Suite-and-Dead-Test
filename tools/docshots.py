@@ -108,7 +108,7 @@ RUNS = {
     'memtest': ('diag-16k-memtest', ['--ram', '0x8000', '--stuck', '6FFC-6FFF:3:1',
                                  '--kb', '21:100:0.25', '--until', '220'], [
         ('PASSES 3', 3, 'memtest-01-running'),
-        ('FIX SOLID', 1, 'memtest-02-summary')]),
+        ('CHECK 5V', 1, 'memtest-02-summary')]),
     # the screen sweep is timed, not text-triggered: at 103.0 s on 8K its bar is
     # on row 14 (the save-page churn and the sweep alternate every pass)
     'memtest-sweep': ('diag-8k-memtest', ['--ram', '0x2000', '--until', '104.6',
