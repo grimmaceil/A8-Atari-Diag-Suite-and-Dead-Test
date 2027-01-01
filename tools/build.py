@@ -12,7 +12,7 @@ G2, the dead test's tune positions and the guide's tables against it.
                                         --deploy)")
   python tools/build.py --deploy        raise the build number (VERSION's third part, N), build,
                                         and copy the release files to the share; the known gaps
-                                        (deadtest.py's KNOWN_GAPS) and "v0.16.N deployed" after.
+                                        (deadtest.py's KNOWN_GAPS) and "v0.17.N deployed" after.
                                         A build or deploy that fails puts the number back
   python tools/build.py --fault 2,5     also tapes with an injected fault
                                         (0 = low RAM, 4 = under the XL OS,
@@ -59,11 +59,11 @@ CARTS = ROOT / 'carts'          # the release cartridges (.bin, .car, .rom; in g
 DEPLOY = Path(os.environ.get('ATARI_DEPLOY_DIR') or f'{SHARE}/_diag')   # where a deploy copies: the share's _diag (buildtest.py: scratch)
 # The version: in every release file's name (diag-...-v0.16.1.cas) and at
 # the right of every screen's title bar, so a file and what it shows can be
-# matched. One digit before the point, one or two after (the release, v0.16),
-# then the build number N, one or two digits after a second point (v0.16.N:
+# matched. One digit before the point, one or two after (the release, v0.17),
+# then the build number N, one or two digits after a second point (v0.17.N:
 # the build-number design, 2026-12-12; the assembler's VPAT): it goes up by
 # one with each deploy to the share. build/ keeps the plain names.
-VERSION = '0.16.42'
+VERSION = '0.17.0'
 VDEFS = dict(zip(('VMAJ', 'VMIN', 'VPAT'), VERSION.split('.')))
 VERLINE = re.compile(rb"^VERSION = '(\d+)\.(\d+)\.(\d+)'", re.M)   # (--deploy rewrites it)
 
@@ -1600,7 +1600,7 @@ def deploy(rel, rmap):
     A number never holds two builds: where the share has a file of this
     number with other bytes, nothing is copied. Then the known gaps
     (deadtest.py's KNOWN_GAPS: a deploy is never silent about them) and
-    'v0.16.N deployed'. Its status: 0 every file there; 1 some not copied
+    'v0.17.N deployed'. Its status: 0 every file there; 1 some not copied
     (the share offline or a file in use) and some copied; 2 refused; 3
     none copied."""
     dep = [(c, c.name) for c in rel] + [(f, f'{f.stem}-v{VERSION}{f.suffix}') for f in rmap]

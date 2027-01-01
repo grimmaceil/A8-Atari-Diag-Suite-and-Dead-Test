@@ -4,11 +4,11 @@ By **Michael Grimm**, written with Claude (Anthropic's AI). Free to use,
 copy, change and share under the [MIT license](../LICENSE); please keep
 the credit when you pass it on.
 
-Version 0.16. Every file has its version in its name
-(`diag-disk-v0.16.N.atr`), and the dead test's screen shows it at the right
-of its bottom line, after the machine (`XL/XE V0.16.N`). N is the build number: it goes up by one with
-every test build of 0.16, so the newest file has the highest. This guide leaves the
-`-v0.16.N` out of the names. (The pictures here come from earlier builds:
+Version 0.17. Every file has its version in its name
+(`diag-disk-v0.17.N.atr`), and the dead test's screen shows it at the right
+of its bottom line, after the machine (`XL/XE V0.17.N`). N is the build number: it goes up by one with
+every test build of 0.17, so the newest file has the highest. This guide leaves the
+`-v0.17.N` out of the names. (The pictures here come from earlier builds:
 they still have a title bar along the top, which no screen has any more, and where a screen has changed since,
 the guide shows it as text.)
 
@@ -446,7 +446,7 @@ POKEY      OK
 
 
 
-SPACE/START/→=GO ON       XL/XE V0.16.N
+SPACE/START/→=GO ON       XL/XE V0.17.N
 ```
 
 And a 400/800 with a bad bit in bank 2:
@@ -466,7 +466,7 @@ POKEY      OK
 
 
 
-SPACE/START/→=GO ON     400/800 V0.16.N
+SPACE/START/→=GO ON     400/800 V0.17.N
 T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
 
@@ -486,7 +486,7 @@ the others for three). The line is red when any of the three is bad, and green
 once the last of them is good; while bank 1 is still being tested it has no colour.
 `UNSTBL` is `BAD: UNSTABLE`. On an 8K machine bank 1 reads `OK 8K`.
 
-**An Incognito board is named** in place of the machine: `INCOGNITO V0.16.N`,
+**An Incognito board is named** in place of the machine: `INCOGNITO V0.17.N`,
 in an 800's map or its XL/XE one (the OS lines show which: three of them, or
 `OS` and `SELF-TEST`). The dead test finds it by reading two bytes the board
 always answers with, $D383 and $D384; it never writes there. With no good
@@ -719,7 +719,7 @@ POKEY
 
 
 
-NO GO ON: BANK 1 BAD    400/800 V0.16.N
+NO GO ON: BANK 1 BAD    400/800 V0.17.N
 T/SELECT/↓=TONES  F/OPTION/↑=FLASH
 ```
 
@@ -829,7 +829,7 @@ OS $F000   OK   REV B
 ANTIC      OK
 GTIA       OK
 POKEY      OK
-SPACE/START/>=GO ON     400/800 V0.16.N
+SPACE/START/>=GO ON     400/800 V0.17.N
 ```
 
 Every line means what it means on the screen (see [What each line
@@ -890,7 +890,7 @@ it can draw anything or start a cartridge, so the dead test may never get
 its turn. It doesn't mean the cartridge is bad.
 
 **The name and the size.** An Incognito is named at the right of the dead test's
-bottom line (`INCOGNITO V0.16.N`), and at the right of the RAM test's, test 1's and
+bottom line (`INCOGNITO V0.17.N`), and at the right of the RAM test's, test 1's and
 the menu's (`800 INCOGNITO 1072K`) with all the RAM that answers ([The top and the bottom of every
 screen](#the-top-and-the-bottom-of-every-screen)). `800 INCOGNITO 48K` means its
 extra RAM is off in its BIOS set-up.
@@ -1097,7 +1097,7 @@ keys**. At the right edge of the upper one the RAM test and test 1 have
 the menu has it at the right of its last line. The test's name (`RAM TEST`,
 `TEST 1: ROM`) stands just above it. A test's older screen has its name, inverse
 (`2 KEYBOARD`), at the right of the keys and no machine; the dead test has
-**the machine and the version** there (`400/800 V0.16.N`). The boot disk's older menu has the same at the
+**the machine and the version** there (`400/800 V0.17.N`). The boot disk's older menu has the same at the
 left of the line with its name (`800 INCOGNITO 1072K` ... `MENU`); the 16k system
 tape's the machine or the board alone (it is a load of its own and has no count). The
 long memory test has it on a line of its own with the sum written out
@@ -2797,10 +2797,10 @@ OS chips and of ANTIC, GTIA, POKEY and the PIA with no RAM has run in that
 800, and the console speaker in the 800 and the 800XL. Since then the dead
 test, the RAM test's page, test 1's page and the menu have been made anew:
 they passed on a MiSTer, set as a 400/800 and as an XL/XE (v0.16.33,
-2026-12-27), and have not run on a real machine yet. The changes of v0.16.34
-(the arrows of the long memory test and the menu, the menu's way to the long
-test without a keyboard, the text's colours after the MiSTer core's pause)
-have so far run in the simulator only. So have the 8k tapes in parts, test 1's skip and its repeated
+2026-12-27), and have not run on a real machine yet. The RAM expansions passed there
+too, with the MiSTer fault core (v0.16.41, 2026-12-31): an Incognito and every
+RAM board that core has, good and with faults; no real one has been tried.
+In the simulator only so far: the 8k tapes in parts, test 1's skip and its repeated
 reads, the serial log, the check of the chips after the RAM test (its GTIA
 check rests on emulators alone: a good machine showing `GTIA BAD` there
 would be the check's fault, not the chip's), the PIA checked first on the

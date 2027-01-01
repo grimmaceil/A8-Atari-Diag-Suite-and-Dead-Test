@@ -3,7 +3,8 @@
 Every release, newest first. Each release file has its version in its
 name, and the dead test's screen shows it at the right of its bottom line.
 
-- **0.16** (in work on branch `rom-id`; not yet released), against 0.15.
+- **0.17** (in work; not yet released), against 0.15. Its test builds up to v0.16.42 were numbered 0.16, which was
+  never released; v0.17.1 is v0.16.42's program with the new number.
   The first entry is what the dead test and the pages are now. The entries
   after it are the history of the test builds up to v0.16.30, newest first.
   Where one of them describes the dead test's screens, keys or lines, or the
@@ -12,7 +13,7 @@ name, and the dead test's screen shows it at the right of its bottom line.
   - **After v0.16.41:** the long memory test's summary in plain words: how many bits failed in `EVERY PASS` (it said `SOLID`), and
     `CHECK 5V & CONTACTS FIRST` (it said `FIX SOLID FIRST`, even with nothing solid). The guide: only the long memory test
     proves RAM good; what a bad RAM expansion looks like on the dead test.
-  - **After v0.16.40:** in the simulator only (and the banks' count in the MiSTer core's own logic, simulated).
+  - **After v0.16.40:** run on the MiSTer fault core v0.10 (2026-12-31), every RAM board of both machines: named, sized and tested right.
     - **Three more RAM boards are found and tested**, in the RAM test, the long memory test and the totals. A Mosaic 64K
       RAM Select in a 400/800, 4K banks at $C000: `EXP. RAM   OK   16K`, `400/800 64K` (one bank was `BANK 4     OK   52K`,
       the others not seen). A card with its bank register at $CFFF in an XL/XE, as the MiSTer core's "RAM XL 4MB(Axlon)"

@@ -223,7 +223,7 @@ before anything runs from it, the keyboard before a question.
   ATR and CAR writers, a cycle-timed simulator on py65, the documentation
   pictures.
 - **Deploy:** `build.py --deploy` copies the release files to the share
-  the MiSTer reads, each deploy with the next build number (v0.16.N); a
+  the MiSTer reads, each deploy with the next build number (v0.17.N); a
   plain build doesn't deploy.
 - **Test order:** the simulator for what it can show; then the MiSTer
   (cartridge first, then disk, then tape); then real machines (an 800 and

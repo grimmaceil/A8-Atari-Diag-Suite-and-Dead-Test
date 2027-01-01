@@ -1,16 +1,18 @@
 # Roadmap
 
 Where the project stands, what is next, and what comes later. Updated
-2026-12-27. The decision log for the work in progress is the SDD ledger in
+2026-12-31. The decision log for the work in progress is the SDD ledger in
 `.superpowers/sdd/` (on disk, not in git).
 
 ## Released
 
-**v0.15** (main = origin, tag `v0.15`): the dead test in front of the
+**v0.15** (tag `v0.15`; `main` has 0.17's source since 2026-12-31, the release files are still 0.15's): the dead test in front of the
 cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
 8K dead test, the boot disk, the disk set and the cassettes.
 
-## Version 0.16, in progress (branch `rom-id`, local)
+## Version 0.17, in progress (branch `rom-id`, and `main`)
+
+- **0.17 from 2026-12-31** (Mike: "Bump to 0.17 for diag"): v0.17.1 is v0.16.42 with the new number. 0.16 was never released.
 
 - **The version is 0.16 from 2026-11-27.** Builds are named `-v0.16` from then on, so a new
   build can't overwrite the `-v0.15` images on `_diag` that Mike tested.
@@ -22,7 +24,7 @@ cartridge (diag mode, no RAM), spoken results on the 8 Mbit, the standalone
   (128K, no longer made). Every other `-v0.16` file there matched that build. (Since
   2026-12-23 every build before v0.16.27 is in `_diag/old/`.)
 
-## Now (2026-12-27): one board on every screen
+## Now (2026-12-31): one board on every screen
 
 Mike's rules of 2026-12-24 (`docs/superpowers/specs/2026-12-23-one-flow-one-page.md`):
 every part has one line, the same on every screen; green is a pass, red a
@@ -34,11 +36,15 @@ are `docs/superpowers/specs/2026-12-24-board-pictures.md`.
   400/800 and as an XL/XE: all of it passed.
 - **v0.16.34** (2026-12-27) has what he found: the long memory test's arrow,
   the menu's arrows for MOVE, MOVE reaching `9=LONG RAM TEST` (with POKEY out
-  it couldn't be run), and the text's colours after the MiSTer core's pause
-  key. Mike hasn't tested it yet.
-- **After v0.16.34, not yet on the MiSTer or a machine:** RAM expansions. An Axlon-type card in an 800 passes the
-  dead test and the long memory test; four OSes of the Incognito and the Ultimate 1MB are named; a page in the guide.
-  To see it: the MiSTer as an 800 with RAM 4MB (Axlon), the dead test's BANK 2, then menu 9.
+  it couldn't be run), and the text's colours after the MiSTer core's pause key.
+- **v0.16.35 to v0.16.42, RAM expansions** (2026-12-28 to 31): every extra bank counted and tested
+  (`BANKS 5-8`, `EXP. RAM`), the MMU on the dead test, the Incognito named, the boards of the fault core v0.10 (Axlon,
+  Mosaic, Claus, Byrd, Newell, Rambo, Compy, Hias). Mike ran them all on the MiSTer on 2026-12-31, both
+  machines, good and with faults: as designed. Left to look at: "OS stays in" on a 128K XL/XE, and a
+  good 4MB(Newell), on the dead test. No real expansion has been tried.
+- **Known gaps there:** the tapes' and the boot disk's ROM test call a Newell 4 MB's OS unknown; the 32k+ tape
+  doesn't look for a register at $CFFF on an XL/XE; an Incognito's Mosaic banks, a Mosaic strapped as the second
+  board and ANTIC's own bank access are not tested.
 - **Next, in this order:** tests 2 to 6 on the board; test 7; then the tapes
   and the disks. These still have their old screens.
 - **For the tapes and disks:** the 32K tape shows garbage from about 11.6 to
@@ -396,7 +402,7 @@ Then: Task 17, the part colours; 18, `PASS` for `OK`; 19, the words on the conso
 
 ## Side project: the MiSTer fault core (2026-11-28)
 
-A separate repo, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`. Public as the **A8 MiSTer Fault Test Core**, <https://github.com/grimmaceil/A8-Mister-Fault-Test-Core> (`faults` pushed as `main`, remote `public`; never push to `origin`, which is upstream), with the release `.rbf`, the nine sample `.flt` files and `docs/TEST-SCRIPT.txt`. The diag side's notes: `docs/DEVELOPMENT.md`, "The MiSTer fault core".
+A separate repo, a fork of MiSTer-devel/Atari800_MiSTer, branch `faults`. Public as the **A8 MiSTer Fault Test Core**, <https://github.com/grimmaceil/A8-Mister-Fault-Test-Core> (pushed as `main`, remote `public`; never push to `origin`, which is upstream; v0.10 since 2026-12-31), with the release `.rbf`, the 47 sample `.flt` files and `docs/TEST-SCRIPT.txt`. The diag side's notes: `docs/DEVELOPMENT.md`, "The MiSTer fault core".
 
 - **What it is:** `Atari800_Faults.rbf`, a separately named core with a Faults menu. It injects the dead test's faults, so Mike can test them with no chip pulling:
   - RAM stuck bits;

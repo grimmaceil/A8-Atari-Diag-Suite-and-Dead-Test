@@ -74,7 +74,7 @@ How a change is tested:
 
 ```
 python tools/build.py              # everything: build/ (all output), and the releases in cassettes/, disks/, disk-set/, carts/; no deploy
-python tools/build.py --deploy     # the build number raised (v0.16.N), the same build, then the release files to the MiSTer share
+python tools/build.py --deploy     # the build number raised (v0.17.N), the same build, then the release files to the MiSTer share
 python tools/build.py --fault 2,5  # extra builds with a stuck bit 5 in bank 2, to hear a fail code
 python tools/build.py --fast       # skip the $55/$AA march pass (quicker simulator runs); build/ only
 python tools/build.py --signals v16     # v0.16's sounds back, every one kept (an experiment build)
@@ -88,20 +88,20 @@ from `src/common/signals.txt`, and checks G2, the dead test's tune
 positions and the guide's tables against it ([The signals
 file](#the-signals-file)).
 
-The version is `VERSION` in `tools/build.py`, `'0.16.N'`: the release
-(0.16) and the build number N, 1 to 99, which goes up by one with each
+The version is `VERSION` in `tools/build.py`, `'0.17.N'`: the release
+(0.17) and the build number N, 1 to 99, which goes up by one with each
 deploy to the share (the build-number design,
 `docs/superpowers/specs/2026-12-12-build-number-design.md`). `VDEFS` gives
 the assembler its three parts (`VMAJ`, `VMIN`, `VPAT`). It goes into every
-release file's name (`cassettes/diag-...-v0.16.N.cas`; `build/` keeps the
+release file's name (`cassettes/diag-...-v0.17.N.cas`; `build/` keeps the
 plain names, which the simulator examples below use) and onto every title
-row: `screen.asm`'s header (`V0.16.N` in seven columns, eight from
+row: `screen.asm`'s header (`V0.17.N` in seven columns, eight from
 v0.16.10, `VERLEN`; a title longer than 33 columns, 32 from v0.16.10,
 leaves the version out: test 3 on `diag-16k-02-system`, say), the dead
 test's (`screen0.asm`, the 8 Mbit's and the standalone's: its fill
 shorter by the version's columns, so the row stays 40 and nothing after
 it moves), its serial title line (`conram.asm`'s `ca`, `DEAD TEST
-V0.16.N`) and the ROM map's (`main.asm`'s `title`). The build number
+V0.17.N`) and the ROM map's (`main.asm`'s `title`). The build number
 costs every suite program 2 bytes (3 from v0.16.10): the boot disk's
 ROM piece has 1 byte left at v0.16.1 and none from v0.16.10, and the
 disk set's RAM disk none at v0.16.1, so from v0.16.10 its part 1 left
@@ -128,7 +128,7 @@ For a deploy the environment variable `ATARI_DEPLOY_DIR` names another folder, a
 rewrites `build.py`'s `VERSION` line: commit that with the deploy and its
 `CHANGELOG.md` line), builds, copies, and then prints the dead test's known
 gaps (`KNOWN GAPS (n): name ...`, `deadtest.py`'s `KNOWN_GAPS`: a deploy
-is never silent about them) and `v0.16.N deployed`. A build that fails
+is never silent about them) and `v0.17.N deployed`. A build that fails
 puts the old number back (no gap, no number lost), and so does a deploy
 that copies nothing. A number never holds two builds: where the share has
 a file of this number with other bytes, nothing is copied (`REFUSED`, exit
@@ -147,7 +147,7 @@ it isn't one of the suites (three builds): run it after a change to these
 rules.
 The ROM map (`build/diag-rommap.car`, `.rom`, `-8mbit.bin`: [The ROM
 map](#the-rom-map)) is built and copied too, named as a release file
-(`diag-rommap-v0.16.N.car`), but isn't one yet: it stays out of `carts/`.
+(`diag-rommap-v0.17.N.car`), but isn't one yet: it stays out of `carts/`.
 
 ## The programs
 
@@ -1174,7 +1174,7 @@ reads ($D000-$D7FF, the I/O chips', left out: 56 pages), to measure a
 1) and `diag-rommap-8mbit.bin` (the 8 Mbit MaxFlash's raw 1 MB: the 8K in
 all 128 banks, as the program never switches banks, so it starts whether
 the cartridge powers up in bank 0 or, as older ones do, in bank 127). They are deployed with the release files, named as
-those are (`diag-rommap-v0.16.N.car`), but not copied to `carts/`: that
+those are (`diag-rommap-v0.17.N.car`), but not copied to `carts/`: that
 waits for a release.
 
 - **Start:** the diag flag ($BFFD = $80, init at `cold`), as the dead
@@ -5279,9 +5279,11 @@ cycle by cycle: a second opinion beside `tools/sim.py`. Both are models;
 where they disagree, a real machine or the Altirra Hardware Reference
 Manual decides.
 
-- **The faults.** Its Faults page in the OSD takes one RAM fault and one
-  chip fault at a time: stuck RAM bits, a bank missing, OS chips out or
-  flaky, POKEY, PIA, GTIA and VCOUNT faults, a flaky cartridge byte. A
+- **The faults.** Its Faults page in the OSD takes one RAM fault and two
+  chip faults at a time: stuck RAM bits, a bank missing, OS chips out or
+  flaky, POKEY, PIA, GTIA, ANTIC and MMU faults, a flaky cartridge byte, a RAM
+  expansion's banks, bank select and supply ("Exp"). It has the popular RAM
+  boards and an Incognito to put them in (v0.10; its `docs/FAULTS-MENU.md`). A
   48-byte `.flt` faults file sets any number at once and adds more:
   several RAM bits, bits stuck on OS, cartridge or all reads, GTIA or
   ANTIC not there, PORTB bit 0 low, TRIG3 low, RDY held, supply noise. A
@@ -5289,10 +5291,10 @@ Manual decides.
   popup shows at each reset while it is in force.
 - **How the dead test is checked with it.** The core's
   `docs/TEST-SCRIPT.txt` is the step-by-step run on a MiSTer with
-  the newest `diag-cart-8mbit-v0.16.N.car` (v0.16.29 at part 1; the
+  the newest `diag-cart-8mbit-v0.17.N.car` (v0.16.29 at part 1; the
   `.bin` beside it is the MaxFlash's), genuine OS ROMs and CPU speed 1x. Each
   step picks a fault on the Faults page or loads one of the sample files
-  in its `faults/` (37 since the scout's part 1), presses F10, and says what the dead test should
+  in its `faults/` (47 in v0.10), presses F10, and says what the dead test should
   show and say: "VCOUNT stuck at 0" gives `ANTIC      BAD: VCOUNT`,
   `pia-out.flt` gives `PIA        BAD: NOT THERE`, `bad-version.flt` must be
   refused. To end a file's

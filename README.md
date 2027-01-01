@@ -56,10 +56,14 @@ RAM, so the tapes still load on a machine too sick to boot a disk. Tape is
 slow (about 3K a minute), so they come in sets by RAM size: the more RAM,
 the fewer tapes.
 
-Version 0.16. Every file has its version in its name
-(`diag-disk-v0.16.N.atr`) and the dead test's screen shows it at the right
-of its bottom line (`XL/XE V0.16.N`). N is the build number: it goes up with every test
-build of 0.16. The names here leave the `-v0.16.N` out.
+Version 0.17. Every file has its version in its name
+(`diag-disk-v0.17.N.atr`) and the dead test's screen shows it at the right
+of its bottom line (`XL/XE V0.17.N`). N is the build number: it goes up with every test
+build of 0.17. The names here leave the `-v0.17.N` out.
+
+**The ready-made files in this repository are still 0.15's** (`-v0.15` in their names);
+0.17 isn't released yet. This page and the guide describe 0.17: to run it, build it
+([DEVELOPMENT.md](docs/DEVELOPMENT.md)).
 
 ## Get started
 
@@ -128,14 +132,19 @@ the dead test's naming of the OS chips, ANTIC, GTIA, POKEY and the PIA with
 no RAM has run in that 800, and the console speaker in the 800 and the
 800XL. The dead test's new page and spoken lines and the new pages of the
 RAM test, test 1 and the menu passed on a MiSTer, set as a 400/800 and as an
-XL/XE (v0.16.33, 2026-12-27); they have not run on a real machine yet. The
-changes of v0.16.34 (the long memory test's arrows, the menu's arrows and its
-way to the long test without a keyboard, the text's colours after the MiSTer
-core's pause), the 8k tapes in parts and the serial log have so far run in
-the simulator only. Not tried yet: a physical disk drive, and the cassettes on
+XL/XE (v0.16.33, 2026-12-27); they have not run on a real machine yet. The RAM
+expansions passed there too, with the
+[MiSTer fault core](https://github.com/grimmaceil/A8-Mister-Fault-Test-Core)
+(v0.16.41, 2026-12-31): an Incognito and every RAM board that core has, on a
+400/800 and on an XL/XE, was named, sized and tested right, and bad ones were
+caught. No real RAM expansion has been tried. The 8k tapes in parts and the serial log have
+so far run in the simulator only. Not tried yet: a physical disk drive, and the cassettes on
 a real machine. Reports from other machines are welcome.
 
-## New in 0.16 (in work, not yet released)
+## New in 0.17 (in work, not yet released)
+
+Against 0.15. Its test builds up to v0.16.42 were numbered 0.16, which was never
+released.
 
 The cartridge is now the 8 Mbit one only (`carts/diag-cart-8mbit.car`
 for emulators, `.bin` for the MaxFlash); the 128K is no
@@ -214,13 +223,11 @@ longer made.
   $C000 to $FFFF reads, for sorting out an 800's ROM board.
 - **A 130XE's bad extended bank 5** is caught by the RAM test.
 - **Upgraded machines:** a good Axlon-type RAM card in an 800 passes, and
-  the OSes an Incognito and an Ultimate 1MB come with are known by name
-  (simulator only so far). What to set in their BIOS first:
+  the OSes an Incognito and an Ultimate 1MB come with are known by name. What to set in their BIOS first:
   [On an upgraded machine](docs/USER-GUIDE.md#on-an-upgraded-machine).
 - **The machine and all its RAM** on the RAM test's, test 1's and the menu's
   screens (`XL/XE 128K`, `800 INCOGNITO 1072K`) and in the long memory test,
-  with the bank it is in: counted bank by bank, a RAM expansion's too, and an Incognito named
-  (simulator only so far). No screen has a title line any more: the top
+  with the bank it is in: counted bank by bank, a RAM expansion's too, and an Incognito named. No screen has a title line any more: the top
   line is the verdict, the bottom two the keys.
 - **Every extra bank tested**, on three lines: `BANK 4` (the main RAM's
   last part), `BANKS 5-8` (a 130XE's own four) and `EXP. RAM` (an
@@ -229,6 +236,11 @@ longer made.
   the OS, the self-test and BASIC, and the bank select bits work. The
   cartridge's dead test tests the ROMs' part of it first, shows and says
   it, and goes on.
+- **The long memory test proves the RAM, the quick ones don't.** A weak 5 V
+  supply or a chip that slips now and then mostly gets past the dead test
+  and the RAM test. Run the long one after a repair and with any added RAM:
+  [Memory test](docs/USER-GUIDE.md#memory-test-line-9). Its summary says how many bits failed in
+  `EVERY PASS`, how many are `INTERMITTENT`, and what to check first.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 
