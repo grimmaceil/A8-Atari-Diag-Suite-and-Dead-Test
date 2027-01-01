@@ -1202,7 +1202,7 @@ def op_page_text(screens, events, out):
     *pics, listed = [b.splitlines() for b in OPDOC.read_text(encoding='utf-8').replace('\r', '').split('```\n')[1::2]]
     pics = [[r[4:44].rstrip() for r in p] for p in pics]
     for n, (want, (m, res, screen)) in enumerate(zip(pics, OPPICS, strict=True), 1):
-        want = [re.sub(r'^HELD: \w+', lambda h: ' ' * len(h[0]), w.replace('V0.16.xx', v)) for w in want]      # (the dead test's name; HELD:, the RAM test's own)
+        want = [re.sub(r'^HELD: \w+', lambda h: ' ' * len(h[0]), re.sub(r'(\S+ )V0\.16\.xx', lambda m: ' ' * (8 - len(v)) + m[1] + v, w)) for w in want]      # (the dead test's name; HELD:, the RAM test's own)
         got = mkrows.page(m, res, screen)
         miss += [f'picture {n}: {len(got)} and {len(want)} lines'] * (not len(got) == len(want) == 24)
         miss += [f'picture {n} line {i}: {g!r}, not {w!r}' for i, (g, w) in enumerate(zip(got, want))
